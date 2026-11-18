@@ -1,0 +1,235 @@
+<UserControl x:Class="TurboPC.Views.FolderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="32,28,32,32">
+      <TextBlock Text="Analisi cartella" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap"
+                 Text="Scegli una cartella: TurboPC trova duplicati, file più pesanti e disordine, e ti suggerisce come riorganizzarla." />
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap">
+            <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            <Run Text="un'unica scansione che misura i tipi di file, le sottocartelle più pesanti, i file più grandi e i duplicati (confrontando il contenuto, non il nome)." />
+          </TextBlock>
+          <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" TextWrapping="Wrap">
+            <Run Text="Sicurezza: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+            <Run Text="niente viene toccato senza conferma. Le eliminazioni vanno nel Cestino e la riorganizzazione si può annullare." />
+          </TextBlock>
+          <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox Name="FolderBox" IsReadOnly="True" />
+            <Button Grid.Column="1" Content="Sfoglia…" Style="{StaticResource Ghost}" Margin="10,0,0,0" Click="Browse_Click" />
+          </Grid>
+          <WrapPanel Margin="0,10,0,0">
+            <TextBlock Text="Rapido:" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" Margin="0,0,10,8" />
+            <Button Content="Download" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Downloads" Click="Quick_Click" />
+            <Button Content="Documenti" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Documents" Click="Quick_Click" />
+            <Button Content="Desktop" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Desktop" Click="Quick_Click" />
+            <Button Content="Immagini" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Pictures" Click="Quick_Click" />
+            <Button Content="Video" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Videos" Click="Quick_Click" />
+          </WrapPanel>
+          <WrapPanel Margin="0,6,0,0">
+            <Button Name="AnalyzeBtn" Content="Analizza cartella" Style="{StaticResource Primary}" Margin="0,0,10,0" Click="Analyze_Click" />
+            <Button Name="CancelBtn" Content="Annulla" Style="{StaticResource Ghost}" Visibility="Collapsed" Margin="0,0,10,0" Click="Cancel_Click" />
+            <Button Name="UndoBtn" Content="Annulla l'ultima riorganizzazione" Style="{StaticResource Ghost}" Visibility="Collapsed" Click="Undo_Click" />
+          </WrapPanel>
+          <ProgressBar Name="Busy" IsIndeterminate="True" Height="4" Margin="0,12,0,0" Visibility="Collapsed" />
+          <TextBlock Name="StatusText" Foreground="{StaticResource SubBrush}" Margin="0,10,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Name="Results" Visibility="Collapsed">
+        <!-- Riepilogo -->
+        <UniformGrid Columns="4" Margin="-6,14,-6,0">
+          <Border Style="{StaticResource Card}" Margin="6">
+            <StackPanel>
+              <TextBlock Text="Spazio totale" Foreground="{StaticResource SubBrush}" />
+              <TextBlock Name="TotalText" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Margin="6">
+            <StackPanel>
+              <TextBlock Text="File" Foreground="{StaticResource SubBrush}" />
+              <TextBlock Name="FilesText" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Margin="6">
+            <StackPanel>
+              <TextBlock Text="Duplicati recuperabili" Foreground="{StaticResource SubBrush}" />
+              <TextBlock Name="DupText" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{StaticResource DangerBrush}" />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Margin="6">
+            <StackPanel>
+              <TextBlock Text="Sottocartelle" Foreground="{StaticResource SubBrush}" />
+              <TextBlock Name="FoldersText" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" />
+            </StackPanel>
+          </Border>
+        </UniformGrid>
+
+        <!-- Suggerimenti -->
+        <TextBlock Text="Suggerimenti" Style="{StaticResource H2}" FontSize="17" Margin="0,18,0,8" />
+        <ItemsControl Name="SuggestionList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16,12">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <Border Style="{StaticResource IconTile}" Width="36" Height="36">
+                    <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" Foreground="{Binding Brush}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
+                    <TextBlock FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
+                    <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding Detail}" />
+                  </StackPanel>
+                  <Button Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource Primary}" Padding="14,7"
+                          Content="{Binding ActionLabel}" Click="Suggestion_Click"
+                          Visibility="{Binding HasAction, Converter={StaticResource BoolVis}}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid Margin="0,10,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="14" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <!-- Tipi di file -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Tipi di file" Style="{StaticResource H2}" Margin="0,0,0,10" />
+              <ItemsControl Name="CategoryList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,0,10">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="14" Foreground="{Binding Brush}" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Name}" />
+                        <TextBlock Grid.Column="2" FontWeight="SemiBold" Text="{Binding BytesText}" />
+                      </Grid>
+                      <ProgressBar Maximum="100" Value="{Binding Percent, Mode=OneWay}" Foreground="{Binding Brush}" Margin="0,5,0,3" />
+                      <TextBlock Foreground="{StaticResource SubBrush}" FontSize="11" Text="{Binding Detail}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <!-- Sottocartelle -->
+          <Border Grid.Column="2" Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Sottocartelle più pesanti" Style="{StaticResource H2}" Margin="0,0,0,10" />
+              <TextBlock Name="NoSubText" Text="Nessuna sottocartella con file." Foreground="{StaticResource SubBrush}" Visibility="Collapsed" />
+              <ItemsControl Name="FolderList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,0,10">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" ToolTip="{Binding FullPath}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding BytesText}" Margin="8,0" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Content="Analizza" Style="{StaticResource Ghost}" Padding="8,2" FontSize="11" Click="DrillDown_Click" />
+                      </Grid>
+                      <ProgressBar Maximum="100" Value="{Binding Percent, Mode=OneWay}" Margin="0,5,0,3" />
+                      <TextBlock Foreground="{StaticResource SubBrush}" FontSize="11" Text="{Binding Detail}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- File più grandi -->
+        <TextBlock Text="File più grandi" Style="{StaticResource H2}" FontSize="17" Margin="0,18,0,8" />
+        <ItemsControl Name="LargeList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,6" Padding="16,10">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="100" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                    <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}">
+                      <Run Text="{Binding ModifiedText, Mode=OneWay}" />
+                      <Run Text="  •  " />
+                      <Run Text="{Binding Folder, Mode=OneWay}" />
+                    </TextBlock>
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,16,0" Text="{Binding SizeText}" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Mostra" Style="{StaticResource Ghost}" Padding="12,6" Margin="0,0,8,0" Click="Reveal_Click" />
+                    <Button Content="Nel Cestino" Style="{StaticResource Danger}" Padding="12,6" Click="Delete_Click" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Duplicati -->
+        <TextBlock Name="DupHeader" Text="Duplicati" Style="{StaticResource H2}" FontSize="17" Margin="0,18,0,4" />
+        <TextBlock Name="DupHint" Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"
+                   Text="Per ogni gruppo la prima riga è la copia più vecchia, quella che TurboPC propone di tenere." />
+        <ItemsControl Name="DupList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="16,12">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource H2}" Text="{Binding Title}" />
+                  <TextBlock Foreground="{StaticResource OkBrush}" FontSize="12" Margin="0,2,0,8" Text="{Binding Wasted}" />
+                  <ItemsControl ItemsSource="{Binding Files}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid Margin="0,4">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}">
+                            <Run Text="{Binding ModifiedText, Mode=OneWay}" Foreground="{StaticResource TextBrush}" />
+                            <Run Text="  " />
+                            <Run Text="{Binding FullPath, Mode=OneWay}" />
+                          </TextBlock>
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                            <Button Content="Mostra" Style="{StaticResource Ghost}" Padding="10,4" Margin="0,0,8,0" Click="Reveal_Click" />
+                            <Button Content="Nel Cestino" Style="{StaticResource Danger}" Padding="10,4" Click="Delete_Click" />
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

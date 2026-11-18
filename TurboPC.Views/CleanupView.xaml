@@ -1,0 +1,63 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="TurboPC.Views.CleanupView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:TurboPC.Views;assembly=TurboPC">
+  <Grid Margin="32,28,32,20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <StackPanel>
+      <TextBlock Text="Pulizia" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,18" Text="Scegli cosa eliminare: per ogni voce trovi cosa contiene e cosa ci guadagni. Documenti, foto, programmi e password non vengono mai toccati." />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="CatList" Margin="0,0,10,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16,14">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}" />
+                <Border Grid.Column="1" Style="{StaticResource IconTile}" Margin="14,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" Text="{Binding Icon}" />
+                </Border>
+                <StackPanel Grid.Column="2" Margin="14,0">
+                  <TextBlock Style="{StaticResource H2}" Text="{Binding Name}" />
+                  <TextBlock Style="{StaticResource Sub}" Margin="0,3,0,0">
+                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    <Run Text="{Binding WhatItDoes, Mode=OneWay}" />
+                  </TextBlock>
+                  <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
+                    <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+                    <Run Text="{Binding Benefit, Mode=OneWay}" />
+                  </TextBlock>
+                </StackPanel>
+                <TextBlock Grid.Column="3" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="90" TextAlignment="Right" Text="{Binding SizeText}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="18,14">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Name="TotalText" Text="Analisi in corso…" FontSize="17" FontWeight="SemiBold" />
+          <TextBlock Name="StatusText" Foreground="{StaticResource SubBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Name="ScanBtn" Grid.Column="1" Content="Analizza di nuovo" Style="{StaticResource Ghost}" Margin="0,0,10,0" VerticalAlignment="Center" Click="Scan_Click" />
+        <Button Name="CleanBtn" Grid.Column="2" Content="Pulisci selezionati" Style="{StaticResource Primary}" Padding="22,10" VerticalAlignment="Center" Click="Clean_Click" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

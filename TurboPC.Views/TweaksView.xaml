@@ -1,0 +1,86 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="TurboPC.Views.TweaksView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:TurboPC.Views;assembly=TurboPC">
+  <Grid Margin="32,28,32,20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <StackPanel>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="Ottimizzazioni" Style="{StaticResource H1}" />
+          <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="Ogni interruttore è una modifica a Windows: leggi cosa fa e che vantaggio porta, poi decidi. Tutto è reversibile: spegnendo l'interruttore tornano i valori originali." />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
+          <Button Name="RestoreBtn" Content="Crea punto di ripristino" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="RestorePoint_Click" />
+          <Button Name="RecommendedBtn" Content="Applica le consigliate" Style="{StaticResource Primary}" Click="ApplyRecommended_Click" />
+        </StackPanel>
+      </Grid>
+      <Border Style="{StaticResource Card}" Margin="0,14,0,14" Padding="16,12">
+        <WrapPanel>
+          <TextBlock Name="SummaryText" FontWeight="SemiBold" Margin="0,0,24,0" VerticalAlignment="Center" />
+          <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource OkBrush}">
+            <TextBlock Text="Sicuro" Foreground="{StaticResource OkBrush}" FontSize="11" FontWeight="SemiBold" />
+          </Border>
+          <TextBlock Text="nessun effetto collaterale" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" Margin="0,0,18,0" />
+          <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource WarnBrush}">
+            <TextBlock Text="Moderato" Foreground="{StaticResource WarnBrush}" FontSize="11" FontWeight="SemiBold" />
+          </Border>
+          <TextBlock Text="rinunci a una funzione" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" Margin="0,0,18,0" />
+          <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource DangerBrush}">
+            <TextBlock Text="Avanzato" Foreground="{StaticResource DangerBrush}" FontSize="11" FontWeight="SemiBold" />
+          </Border>
+          <TextBlock Text="utile solo in casi specifici" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" />
+        </WrapPanel>
+      </Border>
+      <WrapPanel Name="ChipPanel" Margin="0,0,0,6" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="TweakList" Margin="0,0,10,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <WrapPanel>
+                    <TextBlock Style="{StaticResource H2}" Margin="0,0,10,0" VerticalAlignment="Center" Text="{Binding Title}" />
+                    <Border Style="{StaticResource Badge}" BorderBrush="{Binding RiskBrush}">
+                      <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding RiskText}" Foreground="{Binding RiskBrush}" />
+                    </Border>
+                    <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource AccentBrush}" Visibility="{Binding Recommended, Converter={StaticResource BoolVis}}">
+                      <TextBlock Text="Consigliata" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="SemiBold" />
+                    </Border>
+                    <Border Style="{StaticResource Badge}" Visibility="{Binding HasRestart, Converter={StaticResource BoolVis}}">
+                      <TextBlock Foreground="{StaticResource SubBrush}" FontSize="11" Text="{Binding RestartText}" />
+                    </Border>
+                  </WrapPanel>
+                  <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0">
+                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    <Run Text="{Binding WhatItDoes, Mode=OneWay}" />
+                  </TextBlock>
+                  <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0">
+                    <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+                    <Run Text="{Binding Benefit, Mode=OneWay}" />
+                  </TextBlock>
+                  <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Visibility="{Binding HasNote, Converter={StaticResource BoolVis}}">
+                    <Run Text="Da sapere: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+                    <Run Text="{Binding Note, Mode=OneWay}" />
+                  </TextBlock>
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" IsChecked="{Binding IsOn, Mode=OneWay}" Click="Toggle_Click" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

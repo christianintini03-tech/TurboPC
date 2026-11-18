@@ -1,0 +1,66 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="TurboPC.Views.ProcessesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:TurboPC.Views;assembly=TurboPC">
+  <Grid Margin="32,28,32,20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <StackPanel>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="Processi" Style="{StaticResource H1}" />
+          <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="I programmi aperti in questo momento, ordinati per memoria occupata." />
+        </StackPanel>
+        <Button Grid.Column="1" Content="Aggiorna elenco" Style="{StaticResource Ghost}" VerticalAlignment="Top" Click="Refresh_Click" />
+      </Grid>
+      <Border Style="{StaticResource Card}" Margin="0,14,0,14" Padding="16,12">
+        <StackPanel>
+          <TextBlock Name="SummaryText" FontWeight="SemiBold" />
+          <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
+            <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            <Run Text="«Termina» chiude subito il programma e tutti i suoi processi." />
+          </TextBlock>
+          <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
+            <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+            <Run Text="libera all'istante la RAM e la CPU che stava usando; utile con programmi bloccati o dimenticati aperti." />
+          </TextBlock>
+          <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
+            <Run Text="Da sapere: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+            <Run Text="il lavoro non salvato in quel programma va perso. I processi di sistema sono nascosti e non possono essere chiusi da qui." />
+          </TextBlock>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="ItemsList" Margin="0,0,10,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,6" Padding="16,10">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="110" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding DisplayName}" />
+                  <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,2,0,0">
+                    <Run Text="{Binding Name, Mode=OneWay}" />
+                    <Run Text="  •  " />
+                    <Run Text="{Binding CountText, Mode=OneWay}" />
+                  </TextBlock>
+                </StackPanel>
+                <TextBlock Grid.Column="1" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,16,0" Text="{Binding MemoryText}" />
+                <Button Grid.Column="2" Content="Termina" Style="{StaticResource Danger}" Padding="12,6" VerticalAlignment="Center" Click="Kill_Click" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

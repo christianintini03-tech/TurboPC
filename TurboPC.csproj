@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>TurboPC</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>True</UseWPF>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion><Nullable>annotations</Nullable>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ApplicationDefinition Remove="TurboPC\App.xaml" />
+    <ApplicationDefinition Include="TurboPC\App.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="app.xaml" />
+    <Page Remove="themes\theme.xaml" />
+    <Page Remove="TurboPC.Views\ActionsView.xaml" />
+    <Page Remove="TurboPC.Views\AppsView.xaml" />
+    <Page Remove="TurboPC.Views\CleanupView.xaml" />
+    <Page Remove="TurboPC.Views\HistoryView.xaml" />
+    <Page Remove="TurboPC.Views\HomeView.xaml" />
+    <Page Remove="TurboPC.Views\ProcessesView.xaml" />
+    <Page Remove="TurboPC.Views\StartupView.xaml" />
+    <Page Remove="TurboPC.Views\StorageView.xaml" />
+    <Page Remove="TurboPC.Views\TweaksView.xaml" />
+    <Page Remove="TurboPC\MainWindow.xaml" />
+    <Page Include="themes\theme.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="themes/theme.xaml" />
+    <Page Include="TurboPC.Views\ActionsView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/actionsview.xaml" />
+    <Page Include="TurboPC.Views\AppsView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/appsview.xaml" />
+    <Page Include="TurboPC.Views\CleanupView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/cleanupview.xaml" />
+    <Page Include="TurboPC.Views\HistoryView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/historyview.xaml" />
+    <Page Include="TurboPC.Views\HomeView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/homeview.xaml" />
+    <Page Include="TurboPC.Views\ProcessesView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/processesview.xaml" />
+    <Page Include="TurboPC.Views\StartupView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/startupview.xaml" />
+    <Page Include="TurboPC.Views\StorageView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/storageview.xaml" />
+    <Page Include="TurboPC.Views\TweaksView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/tweaksview.xaml" />
+    <Page Include="TurboPC\MainWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="mainwindow.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+  </ItemGroup>
+</Project>

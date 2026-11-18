@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="TurboPC.Views.DiagnosticsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="32,28,32,24">
+        <TextBlock Text="Diagnosi problemi" Style="{StaticResource H1}" />
+        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,14" TextWrapping="Wrap" Text="Legge il registro eventi di Windows, riconosce i problemi più comuni (crash, spegnimenti, disco, driver, aggiornamenti) e ti spiega cosa fare. Gli errori innocui vengono separati, così non ti spaventano." />
+        <Grid Margin="0,0,0,12">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <RadioButton Name="Days7" Content="Ultimi 7 giorni" Style="{StaticResource Chip}" GroupName="DiagDays" Margin="0,0,8,0" Checked="Days_Changed" />
+            <RadioButton Name="Days30" Content="Ultimi 30 giorni" Style="{StaticResource Chip}" GroupName="DiagDays" IsChecked="True" Margin="0,0,14,0" Checked="Days_Changed" />
+            <Button Name="AnalyzeBtn" Content="Analizza di nuovo" Style="{StaticResource Primary}" Click="Analyze_Click" />
+          </StackPanel>
+          <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0">
+            <Button Name="RestoreBtn" Style="{StaticResource Ghost}" Padding="12,6" Margin="0,0,8,0" Visibility="Collapsed" Click="Restore_Click" ToolTip="Rimette nell'elenco i problemi che avevi eliminato." />
+            <Button Name="ClearLogBtn" Content="Svuota il registro eventi…" Style="{StaticResource Ghost}" Padding="12,6" Click="ClearLog_Click" ToolTip="Cancella tutti gli eventi di Sistema e Applicazioni (con copia di sicurezza) e riparte da zero." />
+          </WrapPanel>
+          <TextBlock Name="StatusText" Grid.Column="1" Foreground="{StaticResource SubBrush}" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </Grid>
+        <Border Name="SummaryCard" Style="{StaticResource Card}" Margin="0,0,0,14" Padding="18,14" Visibility="Collapsed">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource IconTile}" Width="44" Height="44">
+              <TextBlock Name="VerdictIcon" Style="{StaticResource Icon}" FontSize="20" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+              <TextBlock Name="VerdictText" Style="{StaticResource H2}" FontSize="17" TextWrapping="Wrap" />
+              <TextBlock Name="VerdictSub" Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <ItemsControl Name="FindingsList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="0">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Border Background="{Binding SeverityBrush}" CornerRadius="4,0,0,4" />
+                  <Grid Grid.Column="1" Margin="16,14,16,14">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="2" Style="{StaticResource Ghost}" Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Top" Click="Dismiss_Click" ToolTip="Toglie questo problema dall'elenco (ad esempio dopo averlo risolto). Ricompare solo se si ripresenta.">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Elimina" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Border Style="{StaticResource IconTile}" VerticalAlignment="Top">
+                      <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" Foreground="{Binding SeverityBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                      <WrapPanel>
+                        <TextBlock Style="{StaticResource H2}" Margin="0,0,10,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Title}" />
+                        <Border Style="{StaticResource Badge}" BorderBrush="{Binding SeverityBrush}" VerticalAlignment="Center">
+                          <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding SeverityText}" Foreground="{Binding SeverityBrush}" />
+                        </Border>
+                      </WrapPanel>
+                      <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,3,0,0" Text="{Binding WhenText}" />
+                      <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" TextWrapping="Wrap">
+                        <Run Text="Cosa significa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                        <Run Text="{Binding Meaning, Mode=OneWay}" />
+                      </TextBlock>
+                      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding HasCause, Converter={StaticResource BoolVis}}">
+                        <Run Text="Causa probabile: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+                        <Run Text="{Binding Cause, Mode=OneWay}" />
+                      </TextBlock>
+                      <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding DetailsText}" Visibility="{Binding HasDetails, Converter={StaticResource BoolVis}}" />
+                      <StackPanel Margin="0,10,0,0" Visibility="{Binding HasFixes, Converter={StaticResource BoolVis}}">
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" Text="Soluzioni proposte" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding Fixes}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Button Style="{StaticResource Ghost}" Padding="12,6" Margin="0,0,8,8" Content="{Binding ButtonText}" ToolTip="{Binding WhatItDoes}" Click="Fix_Click" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <Expander Margin="0,2,0,0" Foreground="{StaticResource SubBrush}" Visibility="{Binding HasSample, Converter={StaticResource BoolVis}}">
+                        <Expander.Header>
+                          <TextBlock Text="Dettagli tecnici (testo originale di Windows)" FontSize="12" Foreground="{StaticResource SubBrush}" />
+                        </Expander.Header>
+                        <TextBox Margin="0,6,0,0" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" MaxHeight="220" VerticalScrollBarVisibility="Auto" Background="#0B0F14" Text="{Binding TechText, Mode=OneWay}" />
+                      </Expander>
+                    </StackPanel>
+                  </Grid>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Name="OutputPanel" Grid.Row="1" Visibility="Collapsed" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="32,12,32,16">
+      <StackPanel>
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Name="OutputTitle" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="Chiudi" Style="{StaticResource Ghost}" Padding="12,4" Click="CloseOutput_Click" />
+        </Grid>
+        <TextBox Name="OutputBox" Height="170" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" FontFamily="Consolas" FontSize="12" Background="#0B0F14" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>
