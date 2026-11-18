@@ -56,7 +56,7 @@ public partial class BenchmarkView : UserControl, IPage
 		catch
 		{
 		}
-		ShowSaved("cpu", CpuResult);
+		ShowSaved("cpu2", CpuResult);
 		ShowSaved("ram", RamResult);
 		ShowSaved("gpu", GpuResult);
 		try
@@ -167,9 +167,17 @@ public partial class BenchmarkView : UserControl, IPage
 		{
 			return;
 		}
-		string text = $"Single-core: {r.Single:N0} punti\nMulti-core: {r.Multi:N0} punti ({r.Threads} thread)\nFascia: {Benchmark.CpuTier(r.Single)}  •  i core insieme rendono {r.Multi / Math.Max(1, r.Single):0.0}× un core solo";
-		string cmp = Compare("cpu", r.Single);
-		Save("cpu", text, r.Single);
+		string name = "questo processore";
+		try
+		{
+			name = (await HardwareInfo.LoadAsync()).CpuShortName;
+		}
+		catch
+		{
+		}
+		string text = $"Processore testato: {name}\nSingle-core: {r.Single:N0} punti ({r.Single / 1000.0 * 100.0:0}% del {Benchmark.CpuRefName})\nMulti-core: {r.Multi:N0} punti ({r.Multi / Benchmark.CpuRefMulti * 100.0:0}% del {Benchmark.CpuRefName}, {r.Threads} thread)\nFascia: {Benchmark.CpuTier(r.Single)}  •  i core insieme rendono {r.Multi / Math.Max(1, r.Single):0.0}× un core solo";
+		string cmp = Compare("cpu2", r.Single);
+		Save("cpu2", text, r.Single);
 		CpuResult.Text = text + cmp;
 		History.Add(PageTitle, $"Benchmark CPU: {r.Single:N0} single-core, {r.Multi:N0} multi-core");
 	}

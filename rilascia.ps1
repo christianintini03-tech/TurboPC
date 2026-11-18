@@ -25,10 +25,16 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 if ($LASTEXITCODE -ne 0) { throw "Compilazione non riuscita." }
 
 Write-Host "3/4 Salvo su GitHub"
-git add -A
+# git scrive avvisi (es. fine riga LF/CRLF) su stderr: non devono fermare lo script, contano i codici di uscita.
+$ErrorActionPreference = 'Continue'
+git add -A 2>$null
 git commit -m "Versione $Versione"
+if ($LASTEXITCODE -ne 0) { throw "Commit non riuscito." }
 git tag -a "v$Versione" -m "TurboPC $Versione"
-git push --follow-tags
+if ($LASTEXITCODE -ne 0) { throw "Tag non riuscito." }
+git push --follow-tags 2>&1 | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "Invio a GitHub non riuscito." }
+$ErrorActionPreference = 'Stop'
 
 Write-Host "4/4 Creo la release"
 $notesFile = New-TemporaryFile

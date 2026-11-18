@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
@@ -25,8 +27,16 @@ public record DiskBenchResult(string Volume, double SeqReadMBs, double SeqWriteM
 
 public static class Benchmark
 {
-	// Riferimento: un AMD Ryzen 9 9900X fa circa 1000 punti in single-core.
-	private const double CpuRefOpsPerSec = 290_000_000.0;
+	// Punteggio: 1000 = un AMD Ryzen 9 9900X in single-core (media geometrica di tre prove).
+	// Valori misurati su quel processore: interi/rami, calcolo vettoriale, accessi in memoria (al secondo, un core).
+	private const double RefIntOps = 321_000_000.0;
+	private const double RefFpOps = 24_040_000_000.0;
+	private const double RefMemOps = 440_000_000.0;
+
+	public const string CpuRefName = "AMD Ryzen 9 9900X";
+
+	// Punteggio multi-core dello stesso Ryzen 9 9900X (12 core / 24 thread).
+	public const double CpuRefMulti = 10_900.0;
 
 	public static string CpuTier(double single)
 	{
@@ -34,11 +44,11 @@ public static class Benchmark
 		{
 			return "fascia alta";
 		}
-		if (single >= 550)
+		if (single >= 600)
 		{
 			return "buona";
 		}
-		if (single >= 300)
+		if (single >= 400)
 		{
 			return "media";
 		}
@@ -47,49 +57,135 @@ public static class Benchmark
 
 	// ---------------- CPU ----------------
 
-	private static long CpuKernel(ulong seed, long iterations)
+	private const int CpuIntBuf = 256 * 1024;
+	private const int CpuFpLen = 4096;
+	private const int CpuMemLen = 1 << 20;
+
+	private sealed class CpuState
 	{
-		ulong x = seed | 1;
-		double f = 1.0;
-		long acc = 0;
-		int[] small = new int[64];
-		for (long i = 0; i < iterations; i++)
+		public readonly byte[] Buf = new byte[CpuIntBuf];
+		public readonly float[] A = new float[CpuFpLen];
+		public readonly float[] B = new float[CpuFpLen];
+		public readonly int[] Next = new int[CpuMemLen];
+
+		public CpuState(int seed)
 		{
-			x ^= x << 13;
-			x ^= x >> 7;
-			x ^= x << 17;
-			int idx = (int)(x & 63);
-			small[idx] += (int)(x >> 40);
-			if ((x & 4) != 0)
+			Random r = new Random(seed);
+			r.NextBytes(Buf);
+			for (int i = 0; i < CpuFpLen; i++)
 			{
-				acc += small[(idx * 7) & 63];
+				A[i] = 0.5f + (float)r.NextDouble() * 0.5f;
+				B[i] = (float)r.NextDouble() * 1e-3f;
+			}
+			// Ciclo unico casuale su 4 MB: ogni lettura dipende dalla precedente.
+			int[] perm = new int[CpuMemLen];
+			for (int i = 0; i < CpuMemLen; i++)
+			{
+				perm[i] = i;
+			}
+			for (int i = CpuMemLen - 1; i > 0; i--)
+			{
+				int j = r.Next(i + 1);
+				(perm[i], perm[j]) = (perm[j], perm[i]);
+			}
+			for (int i = 0; i < CpuMemLen; i++)
+			{
+				Next[perm[i]] = perm[(i + 1) & (CpuMemLen - 1)];
+			}
+		}
+	}
+
+	// Lavoro "da programma normale": lettura di dati, salti imprevedibili, hash, istogramma.
+	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
+	private static long CpuIntKernel(CpuState s, long n)
+	{
+		byte[] buf = s.Buf;
+		ulong h1 = 1, h2 = 2, h3 = 3, h4 = 4;
+		int pos = 0;
+		int[] hist = new int[256];
+		for (long i = 0; i < n; i++)
+		{
+			byte b = buf[pos];
+			hist[b]++;
+			if (b < 96)
+			{
+				h1 = (h1 ^ b) * 0x100000001B3UL;
+				pos += 1;
+			}
+			else if (b < 192)
+			{
+				h2 = BitOperations.RotateLeft(h2 + b, 13);
+				pos += 3;
 			}
 			else
 			{
-				acc -= (long)(x >> 50);
+				h3 ^= h1 + (h2 >> 3);
+				h4 += h3 * 3;
+				pos += 7;
 			}
-			f = f * 0.9999999 + (double)(x & 0xFFFF) * 1e-9;
+			pos &= CpuIntBuf - 1;
 		}
-		return acc + (long)f;
+		return (long)(h1 ^ h2 ^ h3 ^ h4) + hist[7];
 	}
 
-	private static double MeasureOps(int threads, double seconds, CancellationToken ct)
+	// Calcolo vettoriale in virgola mobile (come grafica, audio, video).
+	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
+	private static long CpuFpKernel(CpuState s, long n)
 	{
-		const long chunk = 2_000_000;
+		float[] a = s.A;
+		float[] b = s.B;
+		Vector256<float> c0 = Vector256<float>.Zero, c1 = c0, c2 = c0, c3 = c0;
+		for (long done = 0; done < n; done += CpuFpLen)
+		{
+			for (int j = 0; j < CpuFpLen; j += 32)
+			{
+				c0 += Vector256.Create(a, j) * Vector256.Create(b, j);
+				c1 += Vector256.Create(a, j + 8) * Vector256.Create(b, j + 8);
+				c2 += Vector256.Create(a, j + 16) * Vector256.Create(b, j + 16);
+				c3 += Vector256.Create(a, j + 24) * Vector256.Create(b, j + 24);
+			}
+		}
+		return (long)Vector256.Sum(c0 + c1 + c2 + c3);
+	}
+
+	// Accessi sparsi in memoria (cache e RAM): quattro catene indipendenti.
+	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
+	private static long CpuMemKernel(CpuState s, long n)
+	{
+		int[] nx = s.Next;
+		int p0 = 0, p1 = CpuMemLen / 4, p2 = CpuMemLen / 2, p3 = 3 * CpuMemLen / 4;
+		for (long i = 0; i < n; i += 4)
+		{
+			p0 = nx[p0];
+			p1 = nx[p1];
+			p2 = nx[p2];
+			p3 = nx[p3];
+		}
+		return p0 + p1 + p2 + p3;
+	}
+
+	private static double MeasureOps(Func<CpuState, long, long> kernel, long chunk, int threads, double seconds, CancellationToken ct)
+	{
 		long total = 0;
-		Stopwatch sw = Stopwatch.StartNew();
-		Thread[] workers = new Thread[threads];
 		long sink = 0;
+		using CountdownEvent ready = new CountdownEvent(threads);
+		using ManualResetEventSlim go = new ManualResetEventSlim();
+		Stopwatch sw = new Stopwatch();
+		Thread[] workers = new Thread[threads];
 		for (int t = 0; t < threads; t++)
 		{
 			int id = t;
 			workers[t] = new Thread(() =>
 			{
+				CpuState s = new CpuState(id + 1);
+				kernel(s, chunk); // riscaldamento
+				ready.Signal();
+				go.Wait();
 				long local = 0;
 				long done = 0;
 				while (sw.Elapsed.TotalSeconds < seconds && !ct.IsCancellationRequested)
 				{
-					local += CpuKernel((ulong)(id * 7919 + done + 1), chunk);
+					local += kernel(s, chunk);
 					done += chunk;
 				}
 				Interlocked.Add(ref total, done);
@@ -104,6 +200,9 @@ public static class Benchmark
 		{
 			w.Start();
 		}
+		ready.Wait();
+		sw.Start();
+		go.Set();
 		foreach (Thread w in workers)
 		{
 			w.Join();
@@ -112,16 +211,22 @@ public static class Benchmark
 		return total / sw.Elapsed.TotalSeconds;
 	}
 
+	private static double CpuScore(int threads, double seconds, CancellationToken ct)
+	{
+		double i = MeasureOps(CpuIntKernel, 1_000_000, threads, seconds, ct) / RefIntOps;
+		double f = MeasureOps(CpuFpKernel, CpuFpLen * 200, threads, seconds, ct) / RefFpOps;
+		double m = MeasureOps(CpuMemKernel, 400_000, threads, seconds, ct) / RefMemOps;
+		return Math.Cbrt(i * f * m) * 1000.0;
+	}
+
 	public static CpuResult RunCpu(Action<string> progress, CancellationToken ct)
 	{
-		progress("CPU: riscaldamento…");
-		MeasureOps(1, 0.5, ct);
 		progress("CPU: test single-core (un solo core)…");
-		double single = MeasureOps(1, 4.0, ct);
+		double single = CpuScore(1, 1.2, ct);
 		int threads = Environment.ProcessorCount;
 		progress($"CPU: test multi-core ({threads} thread)…");
-		double multi = MeasureOps(threads, 5.0, ct);
-		return new CpuResult(single / CpuRefOpsPerSec * 1000.0, multi / CpuRefOpsPerSec * 1000.0, threads);
+		double multi = CpuScore(threads, 1.5, ct);
+		return new CpuResult(single, multi, threads);
 	}
 
 	// ---------------- RAM ----------------

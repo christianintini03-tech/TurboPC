@@ -1,5 +1,8 @@
 # Novità di TurboPC
 
+## 2.0.1 — 18/11/2026
+- **Benchmark CPU** rifatto: tre prove (numeri interi con salti, calcolo vettoriale, accessi in memoria) che distinguono meglio i processori. Il risultato mostra il processore testato e la percentuale rispetto al riferimento (Ryzen 9 9900X). I vecchi punteggi CPU non sono confrontabili e vengono ignorati.
+
 ## 2.0.0 — 18/11/2026
 - **Benchmark e salute** (nuova pagina): test di CPU (single e multi-core), RAM (lettura, scrittura, copia, latenza), GPU (TFLOPS e memoria video, per ogni scheda) e dischi (sequenziale e casuale 4K), con confronto col test precedente.
 - **Salute dei dischi**: vita residua, TB scritti, ore di accensione, temperatura, spegnimenti non sicuri ed errori letti dal controller degli SSD.

@@ -46,7 +46,7 @@
               <TextBlock Text="CPU" Style="{StaticResource H2}" VerticalAlignment="Center" />
               <Button Name="CpuBtn" Content="Avvia" Style="{StaticResource Ghost}" Padding="14,5" HorizontalAlignment="Right" Click="Cpu_Click" />
             </Grid>
-            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Calcoli su un core e poi su tutti i core insieme (circa 10 secondi). Riferimento: un AMD Ryzen 9 9900X fa circa 1000 punti in single-core." />
+            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Name="CpuInfo" Text="Calcoli con numeri interi, calcolo vettoriale e accessi in memoria, su un core e poi su tutti i core insieme (circa 10 secondi). Il punteggio è confrontato con un processore di riferimento (AMD Ryzen 9 9900X = 1000 punti in single-core)." />
             <TextBlock Name="CpuResult" Style="{StaticResource BigNum}" Text="Non ancora eseguito." />
           </StackPanel>
         </Border>
