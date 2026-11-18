@@ -129,6 +129,9 @@ public partial class BenchmarkView : UserControl, IPage
 		ShowSaved(CpuKey, CpuResult);
 		ShowSaved(RamKey, RamResult);
 		ShowSaved(GpuKey, GpuResult);
+		LoadHistory();
+		UpdateScore();
+		InitHistoryUi();
 		try
 		{
 			HardwareSpecs h = await HardwareInfo.LoadAsync();
@@ -215,6 +218,7 @@ public partial class BenchmarkView : UserControl, IPage
 		catch
 		{
 		}
+		AppendHistory(key, metrics);
 	}
 
 	private void SetBusy(bool busy)
@@ -433,6 +437,11 @@ public partial class BenchmarkView : UserControl, IPage
 			sb.AppendLine(kv.Key + ": " + kv.Value);
 		}
 		sb.AppendLine();
+		BenchScoreResult? score = BenchScore.Compute(_saved);
+		if (score != null)
+		{
+			sb.AppendLine("Punteggio complessivo: " + score.Score.ToString("N0", CultureInfo.CurrentCulture) + " (riferimento 1000)" + ((score.Missing.Count > 0) ? (" — parziale, mancano: " + string.Join(", ", score.Missing)) : ""));
+		}
 		foreach (Metric m in Metrics)
 		{
 			if (_saved.TryGetValue(m.Key, out var s) && s.Metrics.TryGetValue(m.Name, out double v))
@@ -506,85 +515,210 @@ public partial class BenchmarkView : UserControl, IPage
 	{
 		OpenFileDialog dlg = new OpenFileDialog
 		{
-			Title = "Scegli i risultati dell'altro PC",
+			Title = "Scegli i risultati degli altri PC (puoi sceglierne più di uno)",
 			Filter = "Risultati TurboPC (*.json)|*.json",
+			Multiselect = true,
 			InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
 		};
 		if (dlg.ShowDialog() != true)
 		{
 			return;
 		}
-		ExportFile? other;
-		try
+		List<ExportFile> others = new List<ExportFile>();
+		List<string> rejected = new List<string>();
+		foreach (string path in dlg.FileNames)
 		{
-			other = JsonSerializer.Deserialize<ExportFile>(File.ReadAllText(dlg.FileName));
+			ExportFile? other;
+			try
+			{
+				other = JsonSerializer.Deserialize<ExportFile>(File.ReadAllText(path));
+			}
+			catch
+			{
+				other = null;
+			}
+			if (other == null || other.App != "TurboPC")
+			{
+				rejected.Add(Path.GetFileName(path) + ": non contiene risultati di TurboPC");
+			}
+			else if (other.Method != Benchmark.MethodVersion)
+			{
+				rejected.Add(Path.GetFileName(path) + $": misurato con un'altra versione dei test (TurboPC {other.Version}), non confrontabile. Aggiorna TurboPC su quel PC e ripeti i test");
+			}
+			else
+			{
+				others.Add(other);
+			}
 		}
-		catch
+		if (rejected.Count > 0)
 		{
-			other = null;
+			MessageBox.Show("Alcuni file sono stati esclusi:\n\n" + string.Join("\n\n", rejected), PageTitle, MessageBoxButton.OK, MessageBoxImage.Information);
 		}
-		if (other == null || other.App != "TurboPC")
+		if (others.Count > 0)
 		{
-			MessageBox.Show("Il file non contiene risultati di TurboPC.", PageTitle, MessageBoxButton.OK, MessageBoxImage.Exclamation);
-			return;
+			await ShowComparisonAsync(others);
 		}
-		if (other.Method != Benchmark.MethodVersion)
-		{
-			MessageBox.Show($"Questi risultati sono stati misurati con un'altra versione dei test (TurboPC {other.Version}), quindi i numeri non sono confrontabili.\n\nAggiorna TurboPC anche sull'altro PC, ripeti i test lì ed esporta di nuovo.", PageTitle, MessageBoxButton.OK, MessageBoxImage.Information);
-			return;
-		}
-		await ShowComparisonAsync(other);
 	}
 
-	private async Task ShowComparisonAsync(ExportFile other)
+	private class Column
 	{
-		List<CompareRow> rows = new List<CompareRow>();
-		foreach (Metric m in Metrics)
+		public string Title { get; init; } = "";
+
+		public string Sub { get; init; } = "";
+
+		public string Description { get; init; } = "";
+
+		public Dictionary<string, Saved> Results { get; init; } = new Dictionary<string, Saved>();
+	}
+
+	private TextBlock Cell(string text, int row, int col, bool right = true, Brush? brush = null, bool bold = false, double size = 13)
+	{
+		TextBlock t = new TextBlock
 		{
-			bool hasMine = _saved.TryGetValue(m.Key, out var mineS) && mineS.Metrics.ContainsKey(m.Name);
-			bool hasOther = other.Results.TryGetValue(m.Key, out var otherS) && otherS.Metrics.ContainsKey(m.Name);
-			if (!hasMine && !hasOther)
+			Text = text,
+			FontSize = size,
+			Margin = new Thickness(col == 0 ? 0 : 10, 5, 0, 0),
+			HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+			TextWrapping = TextWrapping.Wrap,
+			FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal
+		};
+		if (brush != null)
+		{
+			t.Foreground = brush;
+		}
+		Grid.SetRow(t, row);
+		Grid.SetColumn(t, col);
+		return t;
+	}
+
+	// Tabella: una colonna per PC (questo PC per primo). Il migliore di ogni riga è in verde.
+	private async Task ShowComparisonAsync(List<ExportFile> others)
+	{
+		Dictionary<string, string> me = await PcInfoAsync();
+		List<Column> cols = new List<Column>
+		{
+			new Column
 			{
-				continue;
+				Title = "Questo PC",
+				Sub = me.TryGetValue("Nome", out string? n) ? n : "",
+				Description = "Questo PC: " + Describe(me),
+				Results = _saved
 			}
-			double mine = hasMine ? mineS!.Metrics[m.Name] : 0;
-			double oth = hasOther ? otherS!.Metrics[m.Name] : 0;
-			string diff = "";
-			Brush brush = Palette.Accent;
-			if (hasMine && hasOther && oth > 0 && mine > 0)
+		};
+		foreach (ExportFile o in others)
+		{
+			cols.Add(new Column
 			{
-				// "Quanto è più veloce questo PC": per la latenza conta il rapporto inverso.
-				double ratio = m.HigherBetter ? (mine / oth) : (oth / mine);
+				Title = o.Pc.TryGetValue("Nome", out string? on) ? on : "Altro PC",
+				Sub = $"test del {o.Date:dd/MM/yyyy}",
+				Description = Describe(o.Pc) + $"\nTest del {o.Date:dd/MM/yyyy}, TurboPC {o.Version}",
+				Results = o.Results
+			});
+		}
+		bool pair = cols.Count == 2;
+		Brush sub = (Brush)FindResource("SubBrush");
+		Grid g = new Grid();
+		g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.2, GridUnitType.Star) });
+		foreach (Column _ in cols)
+		{
+			g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+		}
+		if (pair)
+		{
+			g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
+		}
+		int row = 0;
+		g.RowDefinitions.Add(new RowDefinition());
+		g.Children.Add(Cell("Test", row, 0, right: false, brush: sub, size: 12));
+		for (int c = 0; c < cols.Count; c++)
+		{
+			g.Children.Add(Cell(cols[c].Title + "\n" + cols[c].Sub, row, c + 1, brush: sub, size: 12));
+		}
+		if (pair)
+		{
+			g.Children.Add(Cell("Più veloce", row, cols.Count + 1, brush: sub, size: 12));
+		}
+
+		void AddRow(string label, List<double?> values, Func<double, string> fmt, bool higherBetter, List<double> spreads, bool bold)
+		{
+			row++;
+			g.RowDefinitions.Add(new RowDefinition());
+			g.Children.Add(Cell(label, row, 0, right: false, bold: bold));
+			List<double> present = values.Where((double? v) => v > 0).Select((double? v) => v!.Value).ToList();
+			double? best = (present.Count > 1) ? (higherBetter ? present.Max() : present.Min()) : null;
+			for (int c = 0; c < values.Count; c++)
+			{
+				double? v = values[c];
+				bool isBest = best.HasValue && v == best;
+				g.Children.Add(Cell((v > 0) ? fmt(v!.Value) : "—", row, c + 1, brush: isBest ? Palette.Ok : null, bold: isBest || bold));
+			}
+			if (pair && values[0] > 0 && values[1] > 0)
+			{
+				double ratio = higherBetter ? (values[0]!.Value / values[1]!.Value) : (values[1]!.Value / values[0]!.Value);
 				double pct = (ratio - 1) * 100;
-				double noise = Math.Max(3, (mineS!.Spread + otherS!.Spread) * 1.5);
+				double noise = Math.Max(3, spreads.Sum() * 1.5);
 				if (Math.Abs(pct) < noise)
 				{
-					diff = "uguale";
-					brush = (Brush)FindResource("SubBrush");
+					g.Children.Add(Cell("uguale", row, 3, brush: sub, bold: true));
 				}
 				else
 				{
-					diff = pct > 0 ? $"+{pct:0}% questo PC" : $"+{-pct:0}% altro PC";
-					brush = pct > 0 ? Palette.Ok : Palette.Warn;
+					g.Children.Add(Cell(pct > 0 ? $"+{pct:0}% questo PC" : $"+{-pct:0}% {cols[1].Title}", row, 3, brush: pct > 0 ? Palette.Ok : Palette.Warn, bold: true));
 				}
 			}
-			rows.Add(new CompareRow
+		}
+
+		// Punteggio calcolato solo sui test che tutti i PC hanno fatto, così il confronto è equo.
+		HashSet<string> shared = BenchScore.Present(cols[0].Results);
+		foreach (Column c in cols.Skip(1))
+		{
+			shared.IntersectWith(BenchScore.Present(c.Results));
+		}
+		List<BenchScoreResult?> scores = cols.Select((Column c) => BenchScore.Compute(c.Results)).ToList();
+		if (shared.Count > 0)
+		{
+			List<BenchScoreResult?> sharedScores = cols.Select((Column c) => BenchScore.Compute(c.Results, shared)).ToList();
+			bool partialShared = sharedScores.Any((BenchScoreResult? s) => s != null && s.Missing.Count > 0);
+			AddRow(partialShared ? "Punteggio complessivo (solo test in comune)" : "Punteggio complessivo", sharedScores.Select((BenchScoreResult? s) => s?.Score).ToList(), (double v) => v.ToString("N0", CultureInfo.CurrentCulture), true, new List<double> { 1, 1 }, bold: true);
+		}
+		foreach (Metric m in Metrics)
+		{
+			List<double?> values = cols.Select((Column c) => (c.Results.TryGetValue(m.Key, out var s) && s.Metrics.TryGetValue(m.Name, out double v)) ? v : (double?)null).ToList();
+			if (values.All((double? v) => v == null))
 			{
-				Label = m.Label,
-				Mine = hasMine ? Fmt(m, mine) : "—",
-				Other = hasOther ? Fmt(m, oth) : "—",
-				Diff = diff,
-				DiffBrush = brush
+				continue;
+			}
+			List<double> spreads = cols.Take(2).Select((Column c) => c.Results.TryGetValue(m.Key, out var s) ? s.Spread : 0).ToList();
+			AddRow(m.Label, values, (double v) => Fmt(m, v), m.HigherBetter, spreads, bold: false);
+		}
+		CompareHost.Content = g;
+
+		CompareDescriptions.Children.Clear();
+		foreach (Column c in cols)
+		{
+			CompareDescriptions.Children.Add(new TextBlock
+			{
+				Text = c.Description,
+				Foreground = sub,
+				TextWrapping = TextWrapping.Wrap,
+				LineHeight = 19,
+				Width = 280,
+				Margin = new Thickness(0, 0, 16, 10)
 			});
 		}
-		Dictionary<string, string> me = await PcInfoAsync();
-		CompareMine.Text = "Questo PC: " + Describe(me);
-		CompareOther.Text = "Altro PC: " + Describe(other.Pc) + $"\nTest del {other.Date:dd/MM/yyyy}, TurboPC {other.Version}";
-		CompareList.ItemsSource = rows;
-		bool mineWarn = Metrics.Select((Metric m) => m.Key).Distinct().Any((string k) => _saved.TryGetValue(k, out var x) && x.Warnings.Count > 0);
-		bool otherWarn = other.Results.Values.Any((Saved x) => x.Warnings.Count > 0);
-		CompareNote.Text = (mineWarn || otherWarn) ? ("⚠ Alcuni test " + ((mineWarn && otherWarn) ? "su entrambi i PC" : (mineWarn ? "di questo PC" : "dell'altro PC")) + " sono stati fatti in condizioni non ideali (programmi aperti, batteria o risparmio energetico): ripetili per un confronto corretto.") : "";
-		CompareNote.Visibility = (CompareNote.Text.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+		List<string> partial = cols.Zip(scores, (Column c, BenchScoreResult? s) => (c, s)).Where(((Column c, BenchScoreResult? s) x) => x.s != null && x.s.Missing.Count > 0).Select(((Column c, BenchScoreResult? s) x) => x.c.Title + " (mancano: " + string.Join(", ", x.s!.Missing) + ")").ToList();
+		List<string> warned = cols.Where((Column c) => Metrics.Select((Metric m) => m.Key).Distinct().Any((string k) => c.Results.TryGetValue(k, out var x) && x.Warnings.Count > 0)).Select((Column c) => c.Title).ToList();
+		List<string> notes = new List<string>();
+		if (warned.Count > 0)
+		{
+			notes.Add("⚠ Test fatti in condizioni non ideali (programmi aperti, batteria o risparmio energetico) su: " + string.Join(", ", warned) + ". Ripetili per un confronto corretto.");
+		}
+		if (partial.Count > 0)
+		{
+			notes.Add("⚠ Punteggio complessivo parziale per: " + string.Join("; ", partial) + ". Fai «Avvia tutti i test» per un punteggio completo.");
+		}
+		CompareNote.Text = string.Join("\n", notes);
+		CompareNote.Visibility = (notes.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
 		CompareCard.Visibility = Visibility.Visible;
 		CompareCard.BringIntoView();
 	}
@@ -668,5 +802,215 @@ public partial class BenchmarkView : UserControl, IPage
 	{
 		_cts?.Cancel();
 		StatusText.Text = "Annullamento…";
+	}
+
+	// ---------------- Punteggio e cronologia ----------------
+
+	public class HistoryEntry
+	{
+		public DateTime Date { get; set; }
+
+		public string Key { get; set; } = "";
+
+		public Dictionary<string, double> Metrics { get; set; } = new Dictionary<string, double>();
+	}
+
+	private const string ScoreKey = "score";
+
+	private List<HistoryEntry> _history = new List<HistoryEntry>();
+
+	private static string HistoryFile => Path.Combine(History.DataDir, "benchmark-storico.json");
+
+	private void LoadHistory()
+	{
+		try
+		{
+			if (File.Exists(HistoryFile))
+			{
+				_history = JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(HistoryFile)) ?? new List<HistoryEntry>();
+			}
+		}
+		catch
+		{
+			_history = new List<HistoryEntry>();
+		}
+	}
+
+	// Ogni test salvato finisce nello storico; quando ci sono tutti i test anche il punteggio complessivo.
+	private void AppendHistory(string key, Dictionary<string, double> metrics)
+	{
+		if (!Metrics.Any((Metric m) => m.Key == key))
+		{
+			return;
+		}
+		DateTime now = DateTime.Now;
+		_history.Add(new HistoryEntry { Date = now, Key = key, Metrics = new Dictionary<string, double>(metrics) });
+		BenchScoreResult? score = BenchScore.Compute(_saved);
+		if (score != null && score.Missing.Count == 0)
+		{
+			// Un solo punto per sessione di test: se l'ultimo punteggio è di meno di 30 minuti fa, lo aggiorna.
+			HistoryEntry? lastScore = _history.LastOrDefault((HistoryEntry h) => h.Key == ScoreKey);
+			if (lastScore != null && now - lastScore.Date < TimeSpan.FromMinutes(30))
+			{
+				_history.Remove(lastScore);
+			}
+			_history.Add(new HistoryEntry { Date = now, Key = ScoreKey, Metrics = new Dictionary<string, double> { ["score"] = score.Score } });
+		}
+		if (_history.Count > 1000)
+		{
+			_history.RemoveRange(0, _history.Count - 1000);
+		}
+		try
+		{
+			File.WriteAllText(HistoryFile, JsonSerializer.Serialize(_history));
+		}
+		catch
+		{
+		}
+		UpdateScore();
+		RefreshHistoryChart();
+	}
+
+	private void UpdateScore()
+	{
+		BenchScoreResult? s = BenchScore.Compute(_saved);
+		if (s == null)
+		{
+			ScoreValue.Text = "—";
+			ScoreNote.Text = "Fai «Avvia tutti i test» per ottenere il punteggio complessivo di questo PC.";
+			return;
+		}
+		ScoreValue.Text = s.Score.ToString("N0", CultureInfo.CurrentCulture);
+		ScoreNote.Text = (s.Missing.Count > 0) ? ("Parziale: mancano " + string.Join(", ", s.Missing) + ". Fai «Avvia tutti i test» per il punteggio completo.") : "Media pesata di tutti i test: processore 30%, scheda video 30%, dischi 25%, RAM 15%.";
+	}
+
+	private void InitHistoryUi()
+	{
+		List<string> items = new List<string> { "Punteggio complessivo" };
+		items.AddRange(Metrics.Select((Metric m) => m.Label));
+		HistoryMetric.ItemsSource = items;
+		HistoryMetric.SelectedIndex = 0;
+		HistoryMetric.SelectionChanged += (object _, SelectionChangedEventArgs _) => RefreshHistoryChart();
+		HistoryChart.XFormat = (double x) => DateTime.FromOADate(x).ToString("dd/MM", CultureInfo.CurrentCulture);
+		HistoryChart.EmptyText = "Nessun test ancora: lo storico si riempie ogni volta che fai un test";
+		RefreshHistoryChart();
+	}
+
+	private void RefreshHistoryChart()
+	{
+		int idx = HistoryMetric.SelectedIndex;
+		if (idx < 0)
+		{
+			return;
+		}
+		string key;
+		string name;
+		string unit;
+		string format;
+		bool higherBetter = true;
+		if (idx == 0)
+		{
+			key = ScoreKey;
+			name = "score";
+			unit = "punti";
+			format = "N0";
+		}
+		else
+		{
+			Metric m = Metrics[idx - 1];
+			key = m.Key;
+			name = m.Name;
+			unit = m.Unit;
+			format = m.Format;
+			higherBetter = m.HigherBetter;
+		}
+		List<(DateTime Date, double Value)> pts = _history.Where((HistoryEntry h) => h.Key == key && h.Metrics.ContainsKey(name)).Select((HistoryEntry h) => (h.Date, h.Metrics[name])).ToList();
+		ChartSeries series = new ChartSeries { Name = (string)HistoryMetric.SelectedItem, Brush = Palette.Accent, Unit = unit, Format = format };
+		foreach (var p in pts)
+		{
+			series.Points.Add(new Point(p.Date.ToOADate(), p.Value));
+		}
+		HistoryChart.Series.Clear();
+		HistoryChart.Series.Add(series);
+		HistoryChart.YFormat = format;
+		HistoryChart.Refresh();
+		if (pts.Count == 0)
+		{
+			HistoryInfo.Text = "";
+		}
+		else if (pts.Count == 1)
+		{
+			HistoryInfo.Text = $"Un solo test, del {pts[0].Date:dd/MM/yyyy}. Ripeti i test nel tempo (ad esempio dopo aggiornamenti o pulizie) per vedere l'andamento.";
+		}
+		else
+		{
+			double first = pts[0].Value;
+			double last = pts[^1].Value;
+			double pct = (first > 0) ? ((last - first) / first * 100) : 0;
+			bool better = higherBetter ? (pct > 0) : (pct < 0);
+			string trend = (Math.Abs(pct) < 3) ? "stabile" : ($"{(pct > 0 ? "+" : "")}{pct:0}% ({(better ? "migliorato" : "peggiorato")})");
+			HistoryInfo.Text = $"{pts.Count} test dal {pts[0].Date:dd/MM/yyyy} al {pts[^1].Date:dd/MM/yyyy}: dal primo all'ultimo {trend}.";
+		}
+	}
+}
+
+public record BenchScoreResult(double Score, List<string> Missing);
+
+// Punteggio complessivo: media geometrica pesata dei test, rispetto al PC di riferimento (= 1000):
+// Ryzen 9 9900X, DDR5-6000, RTX 5070 Ti, SSD NVMe PCIe 4.0.
+public static class BenchScore
+{
+	private record Part(string Key, string Name, string Group, double Ref, double Weight, bool HigherBetter);
+
+	private static readonly Part[] Parts =
+	{
+		new Part("cpu3", "single", "processore", 1000, 0.15, true),
+		new Part("cpu3", "multi", "processore", 12300, 0.15, true),
+		new Part("ram3", "read", "RAM", 76, 0.075, true),
+		new Part("ram3", "latency", "RAM", 70, 0.075, false),
+		new Part("gpu3", "tflops", "scheda video", 28.2, 0.2, true),
+		new Part("gpu3", "bandwidth", "scheda video", 745, 0.1, true),
+		new Part("disk3_sys", "seqread", "disco di Windows", 7400, 0.05, true),
+		new Part("disk3_sys", "seqwrite", "disco di Windows", 6600, 0.05, true),
+		new Part("disk3_sys", "rnd1", "disco di Windows", 19000, 0.1, true),
+		new Part("disk3_sys", "rndq16", "disco di Windows", 280000, 0.025, true),
+		new Part("disk3_sys", "rndw", "disco di Windows", 64000, 0.025, true)
+	};
+
+	// Test presenti in un insieme di risultati (chiave + nome della misura).
+	public static HashSet<string> Present(Dictionary<string, BenchmarkView.Saved> results)
+	{
+		return Parts.Where((Part p) => results.TryGetValue(p.Key, out var s) && s.Metrics.TryGetValue(p.Name, out double v) && v > 0).Select((Part p) => p.Key + "/" + p.Name).ToHashSet();
+	}
+
+	// only: se indicato, usa solo questi test (per confrontare PC con test diversi in modo equo).
+	public static BenchScoreResult? Compute(Dictionary<string, BenchmarkView.Saved> results, HashSet<string>? only = null)
+	{
+		double sumW = 0;
+		double sumLog = 0;
+		HashSet<string> missing = new HashSet<string>();
+		foreach (Part p in Parts)
+		{
+			if (only != null && !only.Contains(p.Key + "/" + p.Name))
+			{
+				missing.Add(p.Group);
+				continue;
+			}
+			if (results.TryGetValue(p.Key, out var s) && s.Metrics.TryGetValue(p.Name, out double v) && v > 0)
+			{
+				double ratio = p.HigherBetter ? (v / p.Ref) : (p.Ref / v);
+				sumLog += p.Weight * Math.Log(Math.Max(ratio, 0.001));
+				sumW += p.Weight;
+			}
+			else
+			{
+				missing.Add(p.Group);
+			}
+		}
+		if (sumW <= 0)
+		{
+			return null;
+		}
+		return new BenchScoreResult(Math.Exp(sumLog / sumW) * 1000, missing.ToList());
 	}
 }

@@ -40,8 +40,38 @@ public class VolumeInfo
 	public Brush BarBrush => (Size > 0 && Free * 100 / Size < 10) ? Palette.Danger : ((Size > 0 && Free * 100 / Size < 20) ? Palette.Warn : Palette.Accent);
 }
 
-public class DiskInfo
+public class DiskInfo : System.ComponentModel.INotifyPropertyChanged
 {
+	private int? _liveTemp;
+
+	public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+	// Temperatura letta in tempo reale (solo SSD NVMe), aggiornata dalla Home.
+	public int? LiveTemp
+	{
+		get => _liveTemp;
+		set
+		{
+			if (_liveTemp != value)
+			{
+				_liveTemp = value;
+				foreach (string n in new string[] { "LiveTemp", "LiveTempText", "LiveTempBrush", "HasLiveTemp", "Extra" })
+				{
+					PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
+				}
+			}
+		}
+	}
+
+	public bool HasLiveTemp => _liveTemp.HasValue;
+
+	public string LiveTempText => _liveTemp.HasValue ? (_liveTemp + " °C" + ((_liveTemp >= SsdHotC) ? " • caldo" : "")) : "";
+
+	public Brush LiveTempBrush => (_liveTemp >= SsdHotC + 10) ? Palette.Danger : ((_liveTemp >= SsdHotC) ? Palette.Warn : Palette.Ok);
+
+	// Oltre questa temperatura molti SSD NVMe iniziano a rallentare per proteggersi.
+	public const int SsdHotC = 70;
+
 	public int Number { get; init; }
 
 	public string Name { get; init; } = "";
@@ -111,7 +141,7 @@ public class DiskInfo
 		get
 		{
 			List<string> p = new List<string>();
-			if (Temp > 0)
+			if (Temp > 0 && !_liveTemp.HasValue)
 			{
 				p.Add(Temp + " °C");
 			}

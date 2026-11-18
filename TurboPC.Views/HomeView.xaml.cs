@@ -25,6 +25,16 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 
 	private bool _analyzing;
 
+	private int _tick;
+
+	private bool _tempBusy;
+
+	private List<DiskInfo>? _disks;
+
+	private (long Junk, int Startup, int Todo)? _lastAnalysis;
+
+	private bool _ssdHot;
+
 	public event Action<string>? NavigateRequested;
 
 	public HomeView()
@@ -38,6 +48,11 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 		_timer.Tick += (object? _, EventArgs _) =>
 		{
 			UpdateLive();
+			// Temperatura degli SSD ogni 20 secondi.
+			if (++_tick % 10 == 0)
+			{
+				_ = UpdateDiskTempsAsync();
+			}
 		};
 		Loaded += (object _, RoutedEventArgs _) =>
 		{
@@ -75,9 +90,47 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 			}
 			DisksList.ItemsSource = h.Disks;
 			DisksSection.Visibility = (h.Disks.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+			_disks = h.Disks;
+			_ = UpdateDiskTempsAsync();
 		}
 		catch
 		{
+		}
+	}
+
+	private async Task UpdateDiskTempsAsync()
+	{
+		List<DiskInfo>? disks = _disks;
+		if (disks == null || _tempBusy)
+		{
+			return;
+		}
+		_tempBusy = true;
+		try
+		{
+			List<DiskInfo> nvme = disks.Where((DiskInfo d) => d.Bus.Equals("NVMe", StringComparison.OrdinalIgnoreCase)).ToList();
+			List<int?> temps = await Task.Run(() => nvme.Select((DiskInfo d) => DiskHealth.ReadNvmeTemp(d.Number)).ToList());
+			for (int i = 0; i < nvme.Count; i++)
+			{
+				nvme[i].LiveTemp = temps[i];
+			}
+			// Isteresi: l'avviso compare a 70 °C e sparisce solo sotto i 67 °C, così non lampeggia.
+			bool hot = _ssdHot ? disks.Any((DiskInfo d) => d.LiveTemp >= DiskInfo.SsdHotC - 3) : disks.Any((DiskInfo d) => d.LiveTemp >= DiskInfo.SsdHotC);
+			if (hot != _ssdHot)
+			{
+				_ssdHot = hot;
+				if (_lastAnalysis.HasValue)
+				{
+					BuildHealth(_lastAnalysis.Value.Junk, _lastAnalysis.Value.Startup, _lastAnalysis.Value.Todo);
+				}
+			}
+		}
+		catch
+		{
+		}
+		finally
+		{
+			_tempBusy = false;
 		}
 	}
 
@@ -207,6 +260,7 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 
 	private void BuildHealth(long junk, int startup, int todo)
 	{
+		_lastAnalysis = (junk, startup, todo);
 		List<HealthItem> list = new List<HealthItem>();
 		int num = 100;
 		if (junk > 314572800)
@@ -309,6 +363,35 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 		else if (item >= 70)
 		{
 			num -= 5;
+		}
+		DiskInfo? hotDisk = !_ssdHot ? null : _disks?.Where((DiskInfo d) => d.LiveTemp.HasValue).OrderByDescending((DiskInfo d) => d.LiveTemp).FirstOrDefault();
+		if (hotDisk != null)
+		{
+			bool veryHot = hotDisk.LiveTemp >= DiskInfo.SsdHotC + 10;
+			num -= veryHot ? 10 : 5;
+			list.Add(new HealthItem
+			{
+				Icon = "",
+				StateBrush = veryHot ? Palette.Danger : Palette.Warn,
+				Title = $"SSD caldo: {hotDisk.Name} a {hotDisk.LiveTemp} °C",
+				Detail = "Sopra i 70 °C l'SSD rallenta per proteggersi e invecchia prima. Aggiungi un dissipatore sull'SSD (spesso la scheda madre ne ha uno da montare) o migliora il ricircolo d'aria nel case.",
+				ButtonText = "Salute dischi",
+				Target = "bench"
+			});
+		}
+		StressInterruption? stress = StressMarker.Interrupted();
+		if (stress != null && stress.PowerLoss)
+		{
+			num -= 15;
+			list.Add(new HealthItem
+			{
+				Icon = "",
+				StateBrush = Palette.Danger,
+				Title = "Il PC si è spento all'improvviso durante lo stress test",
+				Detail = $"Il test del {stress.Data.Start:dd/MM HH:mm} si è interrotto dopo {(int)(stress.Data.ElapsedSec / 60)} minuti. Con il PC sotto sforzo la causa più probabile è l'alimentatore o il calore: apri la pagina per i dettagli.",
+				ButtonText = "Dettagli",
+				Target = "stress"
+			});
 		}
 		int? hot = GpuMonitor.HottestRecent;
 		if (hot >= 85)

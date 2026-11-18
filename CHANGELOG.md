@@ -1,5 +1,12 @@
 # Novità di TurboPC
 
+## 2.2.0 — 18/11/2026
+- **Stress test** (nuova pagina): processore e scheda video al massimo per 5, 10 o 15 minuti (la scheda video con un carico grafico da gioco pesante, vicino al suo limite di consumo). Grafici in tempo reale di temperature e prestazioni, si ferma da solo se le temperature diventano pericolose. Se il PC si spegne o si riavvia durante il test, alla riaccensione TurboPC mostra cosa è stato registrato e la causa più probabile (alimentatore o calore).
+- **Temperatura degli SSD in tempo reale** nella Home (aggiornata ogni 20 secondi), con avviso se un SSD supera i 70 °C.
+- **Andamento nel tempo**: ogni benchmark viene salvato e mostrato su un grafico, per vedere se il PC peggiora o migliora.
+- **Punteggio complessivo**: un solo numero per confrontare i PC (1000 = PC di riferimento).
+- **Confronto di più PC insieme**: scegli più file esportati e vedi tutti i PC affiancati, con il migliore di ogni test in verde.
+
 ## 2.1.0 — 18/11/2026
 - **Benchmark più affidabili e confrontabili tra PC**: ogni misura viene ripetuta più volte e si tiene il valore centrale; per ogni test è indicata l'affidabilità (±%).
 - Prima dei test TurboPC controlla che il PC sia pronto (programmi in background, batteria, piano energetico) e avvisa se i risultati potrebbero essere falsati.

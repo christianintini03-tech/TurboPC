@@ -125,6 +125,8 @@ public partial class MainWindow : Window, IComponentConnector
 			return new DriversView();
 		case "bench":
 			return new BenchmarkView();
+		case "stress":
+			return new StressView();
 		case "repair":
 			return new ActionsView("Protezione e riparazione", "Controlla la sicurezza del PC e ripara Windows quando qualcosa non funziona. Ogni azione usa gli strumenti ufficiali di Windows.", ActionCatalog.Repair());
 		case "network":

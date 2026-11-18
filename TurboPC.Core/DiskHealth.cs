@@ -267,6 +267,15 @@ public static class DiskHealth
 		}
 	}
 
+	// Temperatura attuale di un SSD NVMe (letta dal controller, veloce: si può chiamare spesso).
+	// Null per dischi SATA/HDD o se il disco non risponde.
+	public static int? ReadNvmeTemp(int diskNumber)
+	{
+		DiskHealthReport r = new DiskHealthReport { Number = diskNumber };
+		TryReadNvme(r);
+		return r.HasNvmeLog ? r.TempC : null;
+	}
+
 	private const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400;
 
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

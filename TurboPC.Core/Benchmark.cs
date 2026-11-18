@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -919,6 +920,335 @@ void main(uint3 id : SV_DispatchThreadID)
 			catch
 			{
 			}
+		}
+	}
+
+	// ---------------- STRESS TEST ----------------
+
+	// Carico continuo su tutti i thread (calcolo vettoriale + interi): ogni giro completato
+	// incrementa il contatore, così si vede se col calore il processore rallenta.
+	public static Thread[] StartCpuStress(CancellationToken ct, Action addRound)
+	{
+		int threads = Environment.ProcessorCount;
+		Thread[] ws = new Thread[threads];
+		for (int t = 0; t < threads; t++)
+		{
+			int id = t;
+			ws[t] = new Thread(() =>
+			{
+				CpuState s = new CpuState(id + 1);
+				long sink = 0;
+				while (!ct.IsCancellationRequested)
+				{
+					sink += CpuFpKernel(s, CpuFpLen * 100);
+					sink += CpuIntKernel(s, 200_000);
+					addRound();
+				}
+				GC.KeepAlive(sink);
+			})
+			{
+				IsBackground = true,
+				// Sotto la priorità normale: il PC resta usabile e l'interfaccia reattiva.
+				Priority = ThreadPriority.BelowNormal
+			};
+			ws[t].Start();
+		}
+		return ws;
+	}
+
+	private static IDXGIAdapter1? PickMainAdapter(IDXGIFactory1 factory)
+	{
+		IDXGIAdapter1? chosen = null;
+		ulong bestMem = 0;
+		for (uint i = 0; factory.EnumAdapters1(i, out IDXGIAdapter1 a).Success; i++)
+		{
+			AdapterDescription1 d = a.Description1;
+			ulong mem = (ulong)(nuint)d.DedicatedVideoMemory;
+			if ((d.Flags & AdapterFlags.Software) != 0 || d.VendorId == 0x1414 || (chosen != null && mem <= bestMem))
+			{
+				a.Dispose();
+				continue;
+			}
+			chosen?.Dispose();
+			chosen = a;
+			bestMem = mem;
+		}
+		return chosen;
+	}
+
+	// Nome della scheda video più potente (quella usata dallo stress test).
+	public static string? MainGpuName()
+	{
+		try
+		{
+			using IDXGIFactory1 factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
+			using IDXGIAdapter1? a = PickMainAdapter(factory);
+			return a?.Description1.Description.Replace("(TM)", "").Trim();
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	// Carico grafico per lo stress test: un'immagine 3D disegnata di continuo (come un gioco
+	// pesante o FurMark) con calcoli e letture di texture. Porta la scheda vicino al suo limite
+	// di consumo, che è quello che mette alla prova alimentatore e raffreddamento.
+	private const string StressVs = "float4 main(uint id : SV_VertexID) : SV_Position { float2 uv = float2((id << 1) & 2, id & 2); return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1); }";
+
+	private const string StressPs = @"
+Texture2D tex : register(t0);
+SamplerState smp : register(s0);
+cbuffer C : register(b0) { float t; uint loops; uint p0; uint p1; };
+float4 main(float4 pos : SV_Position) : SV_Target
+{
+    float2 uv = pos.xy / 1024.0;
+    float4 acc = 0;
+    float4 a = float4(uv, t, 1);
+    [loop] for (uint i = 0; i < loops; i++)
+    {
+        float4 s = tex.SampleLevel(smp, uv + a.xy * 0.001, 0);
+        a = mad(a, 0.9999, s * 0.001);
+        acc += a * s;
+        uv = uv * 1.0001 + s.zw * 0.01;
+        a = mad(a, 1.0001, acc * 0.0001);
+        a = mad(a, 0.9998, s);
+        a = mad(a, 0.9997, acc * 0.0002);
+    }
+    return acc;
+}";
+
+	// Tiene la scheda video più potente al massimo finché ct non viene annullato.
+	// report(valore) viene chiamato circa ogni secondo con la velocità di disegno (unità relative,
+	// servono solo a vedere se col tempo cala). Blocca: va eseguito in un Task.
+	public static unsafe void RunGpuStress(CancellationToken ct, Action<double> report)
+	{
+		using IDXGIFactory1 factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
+		using IDXGIAdapter1? chosen = PickMainAdapter(factory);
+		if (chosen == null)
+		{
+			throw new InvalidOperationException("Nessuna scheda video trovata.");
+		}
+		D3D11.D3D11CreateDevice(chosen, DriverType.Unknown, DeviceCreationFlags.None, new FeatureLevel[] { FeatureLevel.Level_11_0 }, out ID3D11Device? device, out ID3D11DeviceContext? ctx).CheckError();
+		using (device)
+		using (ctx)
+		{
+			using ID3D11VertexShader vs = device!.CreateVertexShader(Compiler.Compile(StressVs, "main", "stress_vs.hlsl", "vs_5_0").Span);
+			using ID3D11PixelShader ps = device.CreatePixelShader(Compiler.Compile(StressPs, "main", "stress_ps.hlsl", "ps_5_0").Span);
+			ushort[] data = new ushort[1024 * 1024 * 4];
+			Random rnd = new Random(1);
+			for (int i = 0; i < data.Length; i++)
+			{
+				data[i] = (ushort)rnd.Next(0x3000, 0x3C00);
+			}
+			ID3D11Texture2D tex;
+			fixed (ushort* pd = data)
+			{
+				tex = device.CreateTexture2D(new Texture2DDescription(Format.R16G16B16A16_Float, 1024, 1024, 1, 1, BindFlags.ShaderResource), new SubresourceData((IntPtr)pd, 1024 * 8));
+			}
+			using (tex)
+			using (ID3D11ShaderResourceView srv = device.CreateShaderResourceView(tex))
+			using (ID3D11SamplerState smp = device.CreateSamplerState(SamplerDescription.LinearWrap))
+			using (ID3D11Buffer cb = device.CreateBuffer(new Cb[] { new Cb { K = 0.5f, Iters = 64 } }, BindFlags.ConstantBuffer))
+			{
+				ctx!.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+				ctx.VSSetShader(vs);
+				ctx.PSSetShader(ps);
+				ctx.PSSetShaderResource(0, srv);
+				ctx.PSSetSampler(0, smp);
+				ctx.PSSetConstantBuffer(0, cb);
+
+				void WaitFor(ID3D11Query q)
+				{
+					while (ctx.GetData(q, IntPtr.Zero, 0, AsyncGetDataFlags.None).Code == 1)
+					{
+						Thread.Yield();
+					}
+				}
+
+				// Risoluzione adatta alla scheda: ogni disegno deve durare pochi millisecondi,
+				// così anche una scheda debole non fa scattare il blocco del driver.
+				(uint W, uint H)[] sizes = { (1280, 720), (1920, 1080), (2560, 1440), (3840, 2160) };
+				ID3D11Texture2D? rt = null;
+				ID3D11RenderTargetView? rtv = null;
+				double drawMs = 0;
+				(uint W, uint H) size = sizes[0];
+				try
+				{
+					foreach ((uint W, uint H) s in sizes)
+					{
+						rtv?.Dispose();
+						rt?.Dispose();
+						rt = device.CreateTexture2D(new Texture2DDescription(Format.R16G16B16A16_Float, s.W, s.H, 1, 1, BindFlags.RenderTarget));
+						rtv = device.CreateRenderTargetView(rt);
+						ctx.OMSetRenderTargets(rtv);
+						ctx.RSSetViewport(new Vortice.Mathematics.Viewport(s.W, s.H));
+						size = s;
+						using ID3D11Query q = device.CreateQuery(new QueryDescription(QueryType.Event));
+						ctx.Draw(3, 0);
+						ctx.End(q);
+						ctx.Flush();
+						WaitFor(q);
+						long t0 = Stopwatch.GetTimestamp();
+						ctx.Draw(3, 0);
+						ctx.End(q);
+						ctx.Flush();
+						WaitFor(q);
+						drawMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+						if (drawMs > 6 || ct.IsCancellationRequested)
+						{
+							break;
+						}
+					}
+					int batch = Math.Max(1, (int)Math.Round(30 / Math.Max(drawMs, 0.5)));
+					double pixelsPerBatch = (double)size.W * size.H * batch;
+
+					// Il thread che "alimenta" la scheda ha priorità alta: con il processore al 100%
+					// la scheda altrimenti resterebbe a tratti senza lavoro.
+					ThreadPriority oldPriority = Thread.CurrentThread.Priority;
+					Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
+					Queue<ID3D11Query> pending = new Queue<ID3D11Query>();
+					long windowStart = Stopwatch.GetTimestamp();
+					int batchesInWindow = 0;
+					try
+					{
+						while (!ct.IsCancellationRequested)
+						{
+							for (int k = 0; k < batch; k++)
+							{
+								ctx.Draw(3, 0);
+							}
+							ID3D11Query q = device.CreateQuery(new QueryDescription(QueryType.Event));
+							ctx.End(q);
+							ctx.Flush();
+							pending.Enqueue(q);
+							if (pending.Count >= 3)
+							{
+								using ID3D11Query done = pending.Dequeue();
+								WaitFor(done);
+								batchesInWindow++;
+							}
+							double sec = Stopwatch.GetElapsedTime(windowStart).TotalSeconds;
+							if (sec >= 1.0)
+							{
+								report(batchesInWindow * pixelsPerBatch / sec / 1e9);
+								batchesInWindow = 0;
+								windowStart = Stopwatch.GetTimestamp();
+							}
+						}
+					}
+					finally
+					{
+						while (pending.Count > 0)
+						{
+							using ID3D11Query q = pending.Dequeue();
+							WaitFor(q);
+						}
+						Thread.CurrentThread.Priority = oldPriority;
+					}
+				}
+				finally
+				{
+					ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null);
+					rtv?.Dispose();
+					rt?.Dispose();
+				}
+			}
+		}
+	}
+}
+
+// Segnaposto scritto durante lo stress test: se al riavvio di TurboPC esiste ancora, il test
+// non è finito normalmente (PC spento, riavviato o bloccato).
+public class StressMarkerData
+{
+	public DateTime Start { get; set; }
+
+	public DateTime Updated { get; set; }
+
+	public int Minutes { get; set; }
+
+	public bool Cpu { get; set; }
+
+	public bool Gpu { get; set; }
+
+	public double ElapsedSec { get; set; }
+
+	public double? CpuMhz { get; set; }
+
+	public double? AcpiTemp { get; set; }
+
+	public double? GpuTemp { get; set; }
+
+	public double? GpuWatt { get; set; }
+
+	public double? SsdTemp { get; set; }
+}
+
+public record StressInterruption(StressMarkerData Data, bool Rebooted, bool PowerLoss);
+
+public static class StressMarker
+{
+	// true mentre questo processo sta eseguendo il test (il file è "suo", non un residuo).
+	public static bool Running { get; set; }
+
+	private static string FilePath => Path.Combine(History.DataDir, "stress-in-corso.json");
+
+	public static void Write(StressMarkerData d)
+	{
+		try
+		{
+			d.Updated = DateTime.Now;
+			File.WriteAllText(FilePath, System.Text.Json.JsonSerializer.Serialize(d));
+		}
+		catch
+		{
+		}
+	}
+
+	public static void Clear()
+	{
+		try
+		{
+			File.Delete(FilePath);
+		}
+		catch
+		{
+		}
+	}
+
+	public static StressInterruption? Interrupted()
+	{
+		if (Running || !File.Exists(FilePath))
+		{
+			return null;
+		}
+		try
+		{
+			StressMarkerData? d = System.Text.Json.JsonSerializer.Deserialize<StressMarkerData>(File.ReadAllText(FilePath));
+			if (d == null)
+			{
+				return null;
+			}
+			DateTime boot = DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+			bool rebooted = boot > d.Start;
+			bool power = false;
+			try
+			{
+				string since = (d.Updated > d.Start ? d.Updated.AddMinutes(-1) : d.Start).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.000Z");
+				EventLogQuery q = new EventLogQuery("System", PathType.LogName, "*[System[(EventID=41 or EventID=6008) and TimeCreated[@SystemTime>='" + since + "']]]");
+				using EventLogReader r = new EventLogReader(q);
+				using EventRecord? e = r.ReadEvent();
+				power = e != null;
+			}
+			catch
+			{
+			}
+			return new StressInterruption(d, rebooted, power);
+		}
+		catch
+		{
+			return null;
 		}
 	}
 }

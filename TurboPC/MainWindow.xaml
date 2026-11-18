@@ -33,6 +33,7 @@
             <RadioButton Style="{StaticResource Nav}" Content="Diagnosi problemi" Tag="&#xE9D9;" CommandParameter="diagnosis" Checked="Nav_Checked" />
             <RadioButton Style="{StaticResource Nav}" Content="Driver e aggiornamenti" Tag="&#xE895;" CommandParameter="drivers" Checked="Nav_Checked" />
             <RadioButton Style="{StaticResource Nav}" Content="Benchmark e salute" Tag="&#xEC4A;" CommandParameter="bench" Checked="Nav_Checked" />
+            <RadioButton Style="{StaticResource Nav}" Content="Stress test" Tag="&#xE945;" CommandParameter="stress" Checked="Nav_Checked" />
             <RadioButton Style="{StaticResource Nav}" Content="Protezione e riparazione" Tag="" CommandParameter="repair" Checked="Nav_Checked" />
             <RadioButton Style="{StaticResource Nav}" Content="Rete" Tag="" CommandParameter="network" Checked="Nav_Checked" />
             <RadioButton Style="{StaticResource Nav}" Content="Strumenti" Tag="" CommandParameter="tools" Checked="Nav_Checked" />
