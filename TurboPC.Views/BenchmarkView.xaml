@@ -25,8 +25,9 @@
           <StackPanel VerticalAlignment="Center">
             <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap">
               <Run Text="Prima di iniziare: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
-              <Run Text="chiudi giochi e programmi pesanti, così i risultati sono affidabili. Durante i test il PC lavora al massimo per alcuni secondi e le ventole possono accelerare: è normale. Il test dei dischi scrive un file temporaneo di 1 GB che viene subito eliminato." />
+              <Run Text="chiudi giochi e programmi pesanti, così i risultati sono affidabili. Durante i test il PC lavora al massimo per alcuni secondi e le ventole possono accelerare: è normale. Il test dei dischi scrive un file temporaneo di 1 GB che viene subito eliminato. Ogni misura viene ripetuta più volte e si tiene il valore centrale, così i risultati sono confrontabili tra PC diversi." />
             </TextBlock>
+            <TextBlock Name="ConditionsText" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Visibility="Collapsed" />
             <StackPanel Name="BusyPanel" Margin="0,10,0,0" Visibility="Collapsed">
               <TextBlock Name="StatusText" FontWeight="SemiBold" />
               <ProgressBar IsIndeterminate="True" Height="4" Margin="0,8,0,0" />
@@ -38,6 +39,74 @@
           </StackPanel>
         </Grid>
       </Border>
+      <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8">
+        <StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+              <TextBlock Text="Confronta con altri PC" FontWeight="SemiBold" />
+              <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" TextWrapping="Wrap" Text="Esporta i risultati in un file, aprilo con TurboPC su un altro PC (dopo aver fatto i test anche lì) e vedi le differenze voce per voce." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Name="ExportBtn" Content="Esporta risultati…" Style="{StaticResource Ghost}" Padding="12,5" Click="Export_Click" />
+              <Button Name="CompareBtn" Content="Confronta con un altro PC…" Style="{StaticResource Ghost}" Padding="12,5" Margin="8,0,0,0" Click="Compare_Click" />
+              <Button Name="CopyBtn" Content="Copia risultati" Style="{StaticResource Ghost}" Padding="12,5" Margin="8,0,0,0" Click="Copy_Click" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Name="StatusLine" Foreground="{StaticResource SubBrush}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+        </StackPanel>
+      </Border>
+      <Border Name="CompareCard" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,0,8" Visibility="Collapsed">
+        <StackPanel>
+          <Grid>
+            <TextBlock Text="Confronto tra PC" Style="{StaticResource H2}" VerticalAlignment="Center" />
+            <Button Content="Chiudi" Style="{StaticResource Ghost}" Padding="12,4" HorizontalAlignment="Right" Click="CloseCompare_Click" />
+          </Grid>
+          <Grid Margin="0,10,0,10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Name="CompareMine" Style="{StaticResource Sub}" TextWrapping="Wrap" LineHeight="19" Margin="0,0,12,0" />
+            <TextBlock Name="CompareOther" Grid.Column="1" Style="{StaticResource Sub}" TextWrapping="Wrap" LineHeight="19" />
+          </Grid>
+          <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="2.2*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="1.2*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Test" Foreground="{StaticResource SubBrush}" FontSize="12" />
+            <TextBlock Grid.Column="1" Text="Questo PC" Foreground="{StaticResource SubBrush}" FontSize="12" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="2" Text="Altro PC" Foreground="{StaticResource SubBrush}" FontSize="12" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="3" Text="Più veloce" Foreground="{StaticResource SubBrush}" FontSize="12" HorizontalAlignment="Right" />
+          </Grid>
+          <ItemsControl Name="CompareList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="0,5,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2.2*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.2*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Text="{Binding Mine}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="2" Text="{Binding Other}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Text="{Binding Diff}" Foreground="{Binding DiffBrush}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Name="CompareNote" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Visibility="Collapsed" />
+          <TextBlock Style="{StaticResource Sub}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12" Text="«uguale» = differenza entro la normale variazione delle misure. Il disco confrontato è sempre quello di Windows." />
+        </StackPanel>
+      </Border>
 
       <UniformGrid Columns="2" Margin="-6,4,-6,0">
         <Border Style="{StaticResource BenchCard}">
@@ -46,7 +115,8 @@
               <TextBlock Text="CPU" Style="{StaticResource H2}" VerticalAlignment="Center" />
               <Button Name="CpuBtn" Content="Avvia" Style="{StaticResource Ghost}" Padding="14,5" HorizontalAlignment="Right" Click="Cpu_Click" />
             </Grid>
-            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Name="CpuInfo" Text="Calcoli con numeri interi, calcolo vettoriale e accessi in memoria, su un core e poi su tutti i core insieme (circa 10 secondi). Il punteggio è confrontato con un processore di riferimento (AMD Ryzen 9 9900X = 1000 punti in single-core)." />
+            <TextBlock Name="CpuName" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Calcoli con numeri interi, calcolo vettoriale e accessi in memoria, su un core e poi su tutti i core insieme (circa 12 secondi). Punteggio di riferimento: AMD Ryzen 9 9900X = 1000 in single-core." />
             <TextBlock Name="CpuResult" Style="{StaticResource BigNum}" Text="Non ancora eseguito." />
           </StackPanel>
         </Border>
@@ -56,7 +126,7 @@
               <TextBlock Text="RAM" Style="{StaticResource H2}" VerticalAlignment="Center" />
               <Button Name="RamBtn" Content="Avvia" Style="{StaticResource Ghost}" Padding="14,5" HorizontalAlignment="Right" Click="Ram_Click" />
             </Grid>
-            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Velocità di lettura, scrittura e copia della memoria e tempo di risposta (latenza: più bassa è meglio). Circa 8 secondi." />
+            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Velocità di lettura, scrittura e copia della memoria e tempo di risposta (latenza: più bassa è meglio). Circa 10 secondi." />
             <TextBlock Name="RamResult" Style="{StaticResource BigNum}" Text="Non ancora eseguito." />
           </StackPanel>
         </Border>
@@ -66,7 +136,7 @@
               <TextBlock Text="GPU" Style="{StaticResource H2}" VerticalAlignment="Center" />
               <Button Name="GpuBtn" Content="Avvia" Style="{StaticResource Ghost}" Padding="14,5" HorizontalAlignment="Right" Click="Gpu_Click" />
             </Grid>
-            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Potenza di calcolo in TFLOPS (migliaia di miliardi di operazioni al secondo) e velocità della memoria video, per ogni scheda video. Circa 5 secondi per scheda." />
+            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Potenza di calcolo in TFLOPS (migliaia di miliardi di operazioni al secondo) e velocità della memoria video, per ogni scheda video. Circa 6 secondi per scheda." />
             <TextBlock Name="GpuResult" Style="{StaticResource BigNum}" Text="Non ancora eseguito." />
           </StackPanel>
         </Border>
@@ -82,7 +152,7 @@
               <ComboBox Name="DiskCombo" Grid.Column="1" MinWidth="90" Margin="0,0,8,0" VerticalAlignment="Center" />
               <Button Name="DiskBtn" Grid.Column="2" Content="Avvia" Style="{StaticResource Ghost}" Padding="14,5" Click="Disk_Click" />
             </Grid>
-            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Velocità sequenziale (file grandi) e casuale 4K (file piccoli, quella che conta per l'avvio di Windows e dei programmi). Circa 15 secondi." />
+            <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Velocità sequenziale (file grandi) e casuale 4K (file piccoli, quella che conta per l'avvio di Windows e dei programmi). Circa 20 secondi." />
             <TextBlock Name="DiskResult" Style="{StaticResource BigNum}" Text="Non ancora eseguito." />
           </StackPanel>
         </Border>

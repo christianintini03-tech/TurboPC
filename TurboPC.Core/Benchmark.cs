@@ -7,6 +7,8 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
@@ -17,26 +19,133 @@ using Vortice.DXGI;
 
 namespace TurboPC.Core;
 
-public record CpuResult(double Single, double Multi, int Threads);
+// Spread = variazione delle misure ripetute (±%): sotto il 3% il risultato è molto affidabile.
+public record CpuResult(double Single, double Multi, int Threads, double Spread);
 
-public record RamResult(double ReadGBs, double WriteGBs, double CopyGBs, double LatencyNs);
+public record RamResult(double ReadGBs, double WriteGBs, double CopyGBs, double LatencyNs, double Spread);
 
-public record GpuResult(string Name, double Tflops, double BandwidthGBs, string? Error);
+public record GpuResult(string Name, double Tflops, double BandwidthGBs, string? Error, double Spread = 0);
 
-public record DiskBenchResult(string Volume, double SeqReadMBs, double SeqWriteMBs, double Rnd4kReadMBs, double Rnd4kReadIops, double Rnd4kQdReadMBs, double Rnd4kQdReadIops, double Rnd4kWriteMBs, double Rnd4kWriteIops);
+public record DiskBenchResult(string Volume, double SeqReadMBs, double SeqWriteMBs, double Rnd4kReadMBs, double Rnd4kReadIops, double Rnd4kQdReadMBs, double Rnd4kQdReadIops, double Rnd4kWriteMBs, double Rnd4kWriteIops, double Spread);
+
+public record BenchConditions(double CpuLoad, bool OnBattery, string PowerPlan, List<string> Warnings);
+
+internal static class BenchStat
+{
+	public static double Median(IReadOnlyList<double> v)
+	{
+		if (v.Count == 0)
+		{
+			return 0;
+		}
+		double[] s = v.OrderBy((double x) => x).ToArray();
+		int n = s.Length;
+		return (n % 2 == 1) ? s[n / 2] : ((s[n / 2 - 1] + s[n / 2]) / 2.0);
+	}
+
+	// Metà della distanza tra il 10° e il 90° percentile, in % della mediana.
+	public static double Spread(IReadOnlyList<double> v)
+	{
+		if (v.Count < 3)
+		{
+			return 0;
+		}
+		double[] s = v.OrderBy((double x) => x).ToArray();
+		double lo = s[(int)Math.Floor((s.Length - 1) * 0.1)];
+		double hi = s[(int)Math.Ceiling((s.Length - 1) * 0.9)];
+		double m = Median(v);
+		return (m > 0) ? ((hi - lo) / 2.0 / m * 100.0) : 0;
+	}
+}
 
 public static class Benchmark
 {
+	// Versione del metodo di misura: risultati con versioni diverse non sono confrontabili.
+	public const int MethodVersion = 3;
+
+	// ---------------- CONDIZIONI ----------------
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct SystemPowerStatus
+	{
+		public byte ACLineStatus;
+		public byte BatteryFlag;
+		public byte BatteryLifePercent;
+		public byte SystemStatusFlag;
+		public int BatteryLifeTime;
+		public int BatteryFullLifeTime;
+	}
+
+	[DllImport("kernel32.dll")]
+	private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
+
+	public static string ActivePowerPlan()
+	{
+		try
+		{
+			ProcessStartInfo psi = new ProcessStartInfo("powercfg", "/getactivescheme")
+			{
+				RedirectStandardOutput = true,
+				UseShellExecute = false,
+				CreateNoWindow = true,
+				StandardOutputEncoding = Encoding.UTF8
+			};
+			using Process p = Process.Start(psi)!;
+			string o = p.StandardOutput.ReadToEnd();
+			p.WaitForExit(5000);
+			Match m = Regex.Match(o, "\\(([^)]*)\\)\\s*\\*?\\s*$", RegexOptions.Multiline);
+			return m.Success ? m.Groups[1].Value.Trim() : "";
+		}
+		catch
+		{
+			return "";
+		}
+	}
+
+	// Controlla che il PC sia pronto per misure affidabili (dura circa 1 secondo).
+	public static BenchConditions CheckConditions()
+	{
+		double load = 0;
+		if (Native.GetSystemTimes(out long i1, out long k1, out long u1))
+		{
+			Thread.Sleep(1000);
+			if (Native.GetSystemTimes(out long i2, out long k2, out long u2))
+			{
+				long total = k2 + u2 - (k1 + u1);
+				long idle = i2 - i1;
+				load = (total > 0) ? Math.Clamp(100.0 * (total - idle) / total, 0, 100) : 0;
+			}
+		}
+		bool battery = GetSystemPowerStatus(out SystemPowerStatus ps) && ps.ACLineStatus == 0;
+		string plan = ActivePowerPlan();
+		List<string> warn = new List<string>();
+		if (load > 12)
+		{
+			warn.Add($"Il processore era già occupato al {load:0}% da altri programmi: chiudili, altrimenti i punteggi escono più bassi.");
+		}
+		if (battery)
+		{
+			warn.Add("Il portatile va a batteria: collega l'alimentatore, a batteria le prestazioni sono ridotte.");
+		}
+		if (plan.IndexOf("risparmio", StringComparison.OrdinalIgnoreCase) >= 0 || plan.IndexOf("saver", StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			warn.Add("È attivo il piano energetico «" + plan + "»: i risultati saranno più bassi del normale.");
+		}
+		return new BenchConditions(load, battery, plan, warn);
+	}
+
+	// ---------------- CPU ----------------
+
 	// Punteggio: 1000 = un AMD Ryzen 9 9900X in single-core (media geometrica di tre prove).
-	// Valori misurati su quel processore: interi/rami, calcolo vettoriale, accessi in memoria (al secondo, un core).
-	private const double RefIntOps = 321_000_000.0;
-	private const double RefFpOps = 24_040_000_000.0;
-	private const double RefMemOps = 440_000_000.0;
+	// Valori misurati su quel processore con un solo core (operazioni al secondo).
+	private const double RefIntOps = 330_000_000.0;
+	private const double RefFpOps = 24_700_000_000.0;
+	private const double RefMemOps = 468_000_000.0;
 
 	public const string CpuRefName = "AMD Ryzen 9 9900X";
 
 	// Punteggio multi-core dello stesso Ryzen 9 9900X (12 core / 24 thread).
-	public const double CpuRefMulti = 10_900.0;
+	public const double CpuRefMulti = 12_300.0;
 
 	public static string CpuTier(double single)
 	{
@@ -55,8 +164,6 @@ public static class Benchmark
 		return "base";
 	}
 
-	// ---------------- CPU ----------------
-
 	private const int CpuIntBuf = 256 * 1024;
 	private const int CpuFpLen = 4096;
 	private const int CpuMemLen = 1 << 20;
@@ -70,6 +177,7 @@ public static class Benchmark
 
 		public CpuState(int seed)
 		{
+			// Stessi dati su ogni PC (seme fisso): il lavoro svolto è identico ovunque.
 			Random r = new Random(seed);
 			r.NextBytes(Buf);
 			for (int i = 0; i < CpuFpLen; i++)
@@ -77,7 +185,7 @@ public static class Benchmark
 				A[i] = 0.5f + (float)r.NextDouble() * 0.5f;
 				B[i] = (float)r.NextDouble() * 1e-3f;
 			}
-			// Ciclo unico casuale su 4 MB: ogni lettura dipende dalla precedente.
+			// Un unico ciclo casuale su 4 MB: ogni lettura dipende dalla precedente.
 			int[] perm = new int[CpuMemLen];
 			for (int i = 0; i < CpuMemLen; i++)
 			{
@@ -134,6 +242,10 @@ public static class Benchmark
 	{
 		float[] a = s.A;
 		float[] b = s.B;
+		if (!Vector256.IsHardwareAccelerated)
+		{
+			return CpuFpKernel128(a, b, n);
+		}
 		Vector256<float> c0 = Vector256<float>.Zero, c1 = c0, c2 = c0, c3 = c0;
 		for (long done = 0; done < n; done += CpuFpLen)
 		{
@@ -146,6 +258,28 @@ public static class Benchmark
 			}
 		}
 		return (long)Vector256.Sum(c0 + c1 + c2 + c3);
+	}
+
+	// Stesso lavoro con vettori da 128 bit, per i processori senza AVX.
+	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
+	private static long CpuFpKernel128(float[] a, float[] b, long n)
+	{
+		Vector128<float> c0 = Vector128<float>.Zero, c1 = c0, c2 = c0, c3 = c0, c4 = c0, c5 = c0, c6 = c0, c7 = c0;
+		for (long done = 0; done < n; done += CpuFpLen)
+		{
+			for (int j = 0; j < CpuFpLen; j += 32)
+			{
+				c0 += Vector128.Create(a, j) * Vector128.Create(b, j);
+				c1 += Vector128.Create(a, j + 4) * Vector128.Create(b, j + 4);
+				c2 += Vector128.Create(a, j + 8) * Vector128.Create(b, j + 8);
+				c3 += Vector128.Create(a, j + 12) * Vector128.Create(b, j + 12);
+				c4 += Vector128.Create(a, j + 16) * Vector128.Create(b, j + 16);
+				c5 += Vector128.Create(a, j + 20) * Vector128.Create(b, j + 20);
+				c6 += Vector128.Create(a, j + 24) * Vector128.Create(b, j + 24);
+				c7 += Vector128.Create(a, j + 28) * Vector128.Create(b, j + 28);
+			}
+		}
+		return (long)Vector128.Sum(c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7);
 	}
 
 	// Accessi sparsi in memoria (cache e RAM): quattro catene indipendenti.
@@ -164,13 +298,15 @@ public static class Benchmark
 		return p0 + p1 + p2 + p3;
 	}
 
-	private static double MeasureOps(Func<CpuState, long, long> kernel, long chunk, int threads, double seconds, CancellationToken ct)
+	// Fa lavorare i thread senza pause e misura la velocità in finestre di tempo successive:
+	// la prima finestra (riscaldamento) viene scartata, delle altre si prende la mediana.
+	private static List<double> MeasureWindows(Func<CpuState, long, long> kernel, long chunk, int threads, int windows, int windowMs, CancellationToken ct)
 	{
 		long total = 0;
 		long sink = 0;
+		int stop = 0;
 		using CountdownEvent ready = new CountdownEvent(threads);
 		using ManualResetEventSlim go = new ManualResetEventSlim();
-		Stopwatch sw = new Stopwatch();
 		Thread[] workers = new Thread[threads];
 		for (int t = 0; t < threads; t++)
 		{
@@ -178,17 +314,14 @@ public static class Benchmark
 			workers[t] = new Thread(() =>
 			{
 				CpuState s = new CpuState(id + 1);
-				kernel(s, chunk); // riscaldamento
+				long local = kernel(s, chunk);
 				ready.Signal();
 				go.Wait();
-				long local = 0;
-				long done = 0;
-				while (sw.Elapsed.TotalSeconds < seconds && !ct.IsCancellationRequested)
+				while (Volatile.Read(ref stop) == 0)
 				{
 					local += kernel(s, chunk);
-					done += chunk;
+					Interlocked.Add(ref total, chunk);
 				}
-				Interlocked.Add(ref total, done);
 				Interlocked.Add(ref sink, local);
 			})
 			{
@@ -201,32 +334,60 @@ public static class Benchmark
 			w.Start();
 		}
 		ready.Wait();
-		sw.Start();
+		Stopwatch sw = Stopwatch.StartNew();
 		go.Set();
-		foreach (Thread w in workers)
+		List<double> rates = new List<double>();
+		try
 		{
-			w.Join();
+			Thread.Sleep(windowMs);
+			long prevOps = Interlocked.Read(ref total);
+			double prevT = sw.Elapsed.TotalSeconds;
+			for (int w = 0; w < windows && !ct.IsCancellationRequested; w++)
+			{
+				Thread.Sleep(windowMs);
+				long ops = Interlocked.Read(ref total);
+				double t = sw.Elapsed.TotalSeconds;
+				rates.Add((ops - prevOps) / (t - prevT));
+				prevOps = ops;
+				prevT = t;
+			}
+		}
+		finally
+		{
+			Volatile.Write(ref stop, 1);
+			foreach (Thread w in workers)
+			{
+				w.Join();
+			}
 		}
 		GC.KeepAlive(sink);
-		return total / sw.Elapsed.TotalSeconds;
+		return rates;
 	}
 
-	private static double CpuScore(int threads, double seconds, CancellationToken ct)
+	private static (double Score, double Spread) CpuScore(int threads, int windowMs, CancellationToken ct)
 	{
-		double i = MeasureOps(CpuIntKernel, 1_000_000, threads, seconds, ct) / RefIntOps;
-		double f = MeasureOps(CpuFpKernel, CpuFpLen * 200, threads, seconds, ct) / RefFpOps;
-		double m = MeasureOps(CpuMemKernel, 400_000, threads, seconds, ct) / RefMemOps;
-		return Math.Cbrt(i * f * m) * 1000.0;
+		List<double> i = MeasureWindows(CpuIntKernel, 250_000, threads, 6, windowMs, ct);
+		List<double> f = MeasureWindows(CpuFpKernel, CpuFpLen * 50, threads, 6, windowMs, ct);
+		List<double> m = MeasureWindows(CpuMemKernel, 100_000, threads, 6, windowMs, ct);
+		double score = Math.Cbrt(BenchStat.Median(i) / RefIntOps * (BenchStat.Median(f) / RefFpOps) * (BenchStat.Median(m) / RefMemOps)) * 1000.0;
+		double spread = (BenchStat.Spread(i) + BenchStat.Spread(f) + BenchStat.Spread(m)) / 3.0;
+		return (score, spread);
 	}
 
 	public static CpuResult RunCpu(Action<string> progress, CancellationToken ct)
 	{
 		progress("CPU: test single-core (un solo core)…");
-		double single = CpuScore(1, 1.2, ct);
+		var single = CpuScore(1, 250, ct);
 		int threads = Environment.ProcessorCount;
 		progress($"CPU: test multi-core ({threads} thread)…");
-		double multi = CpuScore(threads, 1.5, ct);
-		return new CpuResult(single, multi, threads);
+		var multi = CpuScore(threads, 300, ct);
+		return new CpuResult(single.Score, multi.Score, threads, Math.Max(single.Spread, multi.Spread));
+	}
+
+	// Solo per la taratura: velocità grezze delle tre prove su un core.
+	public static (double Int, double Fp, double Mem) CalibrateCpu()
+	{
+		return (BenchStat.Median(MeasureWindows(CpuIntKernel, 250_000, 1, 6, 250, default)), BenchStat.Median(MeasureWindows(CpuFpKernel, CpuFpLen * 50, 1, 6, 250, default)), BenchStat.Median(MeasureWindows(CpuMemKernel, 100_000, 1, 6, 250, default)));
 	}
 
 	// ---------------- RAM ----------------
@@ -234,47 +395,60 @@ public static class Benchmark
 	public static unsafe RamResult RunRam(Action<string> progress, CancellationToken ct)
 	{
 		long avail = SystemInfo.GetMemory().Available;
-		long size = (avail > 3L << 30) ? (512L << 20) : (128L << 20);
-		int threads = Math.Max(1, Environment.ProcessorCount / 2);
+		// 512 MB (almeno 256 MB): molto più grande di qualsiasi cache, anche dei processori X3D.
+		long size = (avail > 3L << 30) ? (512L << 20) : (256L << 20);
+		int threads = Environment.ProcessorCount;
+		ThreadPool.GetMinThreads(out int minW, out int minIo);
+		ThreadPool.SetMinThreads(Math.Max(minW, threads), minIo);
 		byte* a = (byte*)NativeMemory.AlignedAlloc((nuint)size, 4096);
 		byte* b = (byte*)NativeMemory.AlignedAlloc((nuint)size, 4096);
 		try
 		{
-			new Span<byte>(a, (int)Math.Min(size, int.MaxValue)).Fill(1);
-			new Span<byte>(b, (int)Math.Min(size, int.MaxValue)).Fill(2);
+			new Span<byte>(a, (int)size).Fill(1);
+			new Span<byte>(b, (int)size).Fill(2);
 			long chunk = size / threads & ~4095L;
 
-			double Run(string label, Action<long, long> body)
+			// Ogni passata su tutto il buffer è una misura; si prende la mediana.
+			List<double> Run(string label, Action<long, long> body)
 			{
 				progress("RAM: " + label + "…");
-				long bytes = 0;
-				Stopwatch sw = Stopwatch.StartNew();
-				while (sw.Elapsed.TotalSeconds < 1.5 && !ct.IsCancellationRequested)
+				ParallelOptions po = new ParallelOptions { MaxDegreeOfParallelism = threads };
+				Parallel.For(0, threads, po, (int t) => body(t * chunk, chunk));
+				List<double> rates = new List<double>();
+				Stopwatch total = Stopwatch.StartNew();
+				while ((total.Elapsed.TotalSeconds < 1.5 || rates.Count < 5) && !ct.IsCancellationRequested)
 				{
-					Parallel.For(0, threads, new ParallelOptions { MaxDegreeOfParallelism = threads }, (int t) => body(t * chunk, chunk));
-					bytes += chunk * threads;
+					long t0 = Stopwatch.GetTimestamp();
+					Parallel.For(0, threads, po, (int t) => body(t * chunk, chunk));
+					double sec = Stopwatch.GetElapsedTime(t0).TotalSeconds;
+					rates.Add(chunk * threads / sec / 1e9);
 				}
-				return bytes / sw.Elapsed.TotalSeconds / 1e9;
+				return rates;
 			}
 
-			double read = Run("velocità di lettura", (long off, long len) =>
+			List<double> read = Run("velocità di lettura", (long off, long len) =>
 			{
-				Vector<long> sum = Vector<long>.Zero;
 				Span<Vector<long>> v = MemoryMarshal.Cast<byte, Vector<long>>(new Span<byte>(a + off, (int)len));
-				for (int i = 0; i < v.Length; i++)
+				Vector<long> s0 = Vector<long>.Zero, s1 = s0, s2 = s0, s3 = s0;
+				int n = v.Length & ~3;
+				for (int i = 0; i < n; i += 4)
 				{
-					sum += v[i];
+					s0 += v[i];
+					s1 += v[i + 1];
+					s2 += v[i + 2];
+					s3 += v[i + 3];
 				}
-				if (sum[0] == 42)
+				if ((s0 + s1 + s2 + s3)[0] == 42)
 				{
 					Console.Write("");
 				}
 			});
-			double write = Run("velocità di scrittura", (long off, long len) => new Span<byte>(a + off, (int)len).Fill(7));
-			double copy = Run("velocità di copia", (long off, long len) => Buffer.MemoryCopy(a + off, b + off, len, len));
+			List<double> write = Run("velocità di scrittura", (long off, long len) => new Span<byte>(a + off, (int)len).Fill(7));
+			List<double> copy = Run("velocità di copia", (long off, long len) => Buffer.MemoryCopy(a + off, b + off, len, len));
 			progress("RAM: latenza…");
-			double latency = Latency(ct);
-			return new RamResult(read, write, copy, latency);
+			List<double> lat = Latency(ct);
+			double spread = (BenchStat.Spread(read) + BenchStat.Spread(write) + BenchStat.Spread(copy) + BenchStat.Spread(lat)) / 4.0;
+			return new RamResult(BenchStat.Median(read), BenchStat.Median(write), BenchStat.Median(copy), BenchStat.Median(lat), spread);
 		}
 		finally
 		{
@@ -283,7 +457,8 @@ public static class Benchmark
 		}
 	}
 
-	private static double Latency(CancellationToken ct)
+	// Salti casuali dipendenti su 128 MB: tempo di risposta della RAM (più basso è meglio).
+	private static List<double> Latency(CancellationToken ct)
 	{
 		int n = 32 * 1024 * 1024;
 		int[] next = new int[n];
@@ -302,19 +477,24 @@ public static class Benchmark
 		{
 			p = next[p];
 		}
-		const int steps = 20_000_000;
-		Stopwatch sw = Stopwatch.StartNew();
-		for (int i = 0; i < steps; i++)
+		List<double> ns = new List<double>();
+		const int steps = 2_000_000;
+		for (int r = 0; r < 7 && !ct.IsCancellationRequested; r++)
 		{
-			p = next[p];
+			long t0 = Stopwatch.GetTimestamp();
+			for (int i = 0; i < steps; i++)
+			{
+				p = next[p];
+			}
+			ns.Add(Stopwatch.GetElapsedTime(t0).TotalMilliseconds * 1e6 / steps);
 		}
-		double ns = sw.Elapsed.TotalMilliseconds * 1e6 / steps;
 		GC.KeepAlive(p);
 		return ns;
 	}
 
 	// ---------------- GPU ----------------
 
+	// 16 catene indipendenti di mad su float4: 128 operazioni per giro, per thread.
 	private const string Shader = @"
 RWStructuredBuffer<float> outBuf : register(u0);
 cbuffer C : register(b0) { float k; uint iters; uint pad0; uint pad1; };
@@ -324,12 +504,34 @@ void main(uint3 id : SV_DispatchThreadID)
     float4 v = float4(id.x * 1e-7, 1e-4, 2e-4, 3e-4);
     float4 a0 = v + 0.1, a1 = v + 0.2, a2 = v + 0.3, a3 = v + 0.4;
     float4 a4 = v + 0.5, a5 = v + 0.6, a6 = v + 0.7, a7 = v + 0.8;
+    float4 a8 = v + 0.9, a9 = v + 1.0, a10 = v + 1.1, a11 = v + 1.2;
+    float4 a12 = v + 1.3, a13 = v + 1.4, a14 = v + 1.5, a15 = v + 1.6;
     [loop] for (uint i = 0; i < iters; i++)
     {
-        a0 = a0 * k + v; a1 = a1 * k + v; a2 = a2 * k + v; a3 = a3 * k + v;
-        a4 = a4 * k + v; a5 = a5 * k + v; a6 = a6 * k + v; a7 = a7 * k + v;
+        a0 = mad(a0, k, v); a1 = mad(a1, k, v); a2 = mad(a2, k, v); a3 = mad(a3, k, v);
+        a4 = mad(a4, k, v); a5 = mad(a5, k, v); a6 = mad(a6, k, v); a7 = mad(a7, k, v);
+        a8 = mad(a8, k, v); a9 = mad(a9, k, v); a10 = mad(a10, k, v); a11 = mad(a11, k, v);
+        a12 = mad(a12, k, v); a13 = mad(a13, k, v); a14 = mad(a14, k, v); a15 = mad(a15, k, v);
     }
-    outBuf[id.x] = dot(a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7, float4(1, 1, 1, 1));
+    float4 t = a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 + a13 + a14 + a15;
+    outBuf[id.x] = dot(t, float4(1, 1, 1, 1));
+}";
+
+	private const int ShaderFlopsPerIter = 128;
+
+	// Ogni thread copia 4 blocchi da 16 byte, distanziati in modo che gli accessi siano contigui.
+	private const string CopyShader = @"
+ByteAddressBuffer src : register(t0);
+RWByteAddressBuffer dst : register(u0);
+[numthreads(256,1,1)]
+void main(uint3 id : SV_DispatchThreadID)
+{
+    uint total = 4194304;
+    [unroll] for (uint k = 0; k < 4; k++)
+    {
+        uint a = (id.x + k * total) * 16;
+        dst.Store4(a, src.Load4(a));
+    }
 }";
 
 	[StructLayout(LayoutKind.Sequential)]
@@ -388,13 +590,12 @@ void main(uint3 id : SV_DispatchThreadID)
 		using (device)
 		using (ctx)
 		{
-			const uint groups = 16384;
 			const uint threadsPerGroup = 256;
-			const uint threads = groups * threadsPerGroup;
-			const uint iters = 512;
+			const uint maxGroups = 32768; // limite D3D11: 65535 gruppi per lancio
+			const uint iters = 2048;
 			using ID3D11ComputeShader cs = device!.CreateComputeShader(bytecode.Span);
-			using ID3D11Buffer outBuf = device.CreateBuffer(new BufferDescription(threads * 4, BindFlags.UnorderedAccess, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.BufferStructured, 4));
-			using ID3D11UnorderedAccessView uav = device.CreateUnorderedAccessView(outBuf, new UnorderedAccessViewDescription(outBuf, Format.Unknown, 0, threads));
+			using ID3D11Buffer outBuf = device.CreateBuffer(new BufferDescription(maxGroups * threadsPerGroup * 4, BindFlags.UnorderedAccess, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.BufferStructured, 4));
+			using ID3D11UnorderedAccessView uav = device.CreateUnorderedAccessView(outBuf, new UnorderedAccessViewDescription(outBuf, Format.Unknown, 0, maxGroups * threadsPerGroup));
 			using ID3D11Buffer cb = device.CreateBuffer(new Cb[] { new Cb { K = 0.9999f, Iters = iters } }, BindFlags.ConstantBuffer);
 			using ID3D11Query evt = device.CreateQuery(new QueryDescription(QueryType.Event));
 			ctx!.CSSetShader(cs);
@@ -411,57 +612,251 @@ void main(uint3 id : SV_DispatchThreadID)
 				}
 			}
 
-			ctx.Dispatch(groups, 1, 1);
-			Wait();
-			double flopsPerDispatch = (double)threads * iters * 64.0;
-			int batch = 1;
-			long dispatches = 0;
-			Stopwatch total = Stopwatch.StartNew();
-			while (total.Elapsed.TotalSeconds < 2.5 && !ct.IsCancellationRequested)
+			double Timed(Action submit)
 			{
-				Stopwatch sw = Stopwatch.StartNew();
-				for (int b = 0; b < batch; b++)
-				{
-					ctx.Dispatch(groups, 1, 1);
-				}
+				long t0 = Stopwatch.GetTimestamp();
+				submit();
 				Wait();
-				dispatches += batch;
-				if (sw.Elapsed.TotalMilliseconds < 100 && batch < 4096)
+				return Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+			}
+
+			// Taratura: si parte con pochi gruppi (sicuro anche per schede deboli, niente blocchi
+			// del driver) e si raddoppia finché un lancio dura almeno 20 ms.
+			uint groups = 64;
+			double ms = 0;
+			while (true)
+			{
+				uint g = groups;
+				Timed(() => ctx.Dispatch(g, 1, 1));
+				ms = Timed(() => ctx.Dispatch(g, 1, 1));
+				if (ms >= 20 || groups >= maxGroups || ct.IsCancellationRequested)
 				{
-					batch *= 2;
+					break;
+				}
+				groups *= 2;
+			}
+			double flopsPerDispatch = (double)groups * threadsPerGroup * iters * ShaderFlopsPerIter;
+			int batch = Math.Max(1, (int)Math.Round(100 / Math.Max(ms, 0.1)));
+
+			void WaitFor(ID3D11Query q)
+			{
+				while (ctx.GetData(q, IntPtr.Zero, 0, AsyncGetDataFlags.None).Code == 1)
+				{
+					Thread.Yield();
 				}
 			}
-			double tflops = dispatches * flopsPerDispatch / total.Elapsed.TotalSeconds / 1e12;
+
+			// La scheda riceve sempre il lotto successivo prima di finire quello in corso, così non
+			// resta mai ferma (altrimenti abbassa le frequenze e la misura oscilla). Ogni misura è il
+			// tempo tra la fine di un lotto e la fine del successivo (circa 150 ms).
+			List<double> Windows(Action one, double perOp, double warmSec, double sec)
+			{
+				void Submit()
+				{
+					for (int b = 0; b < batch; b++)
+					{
+						one();
+					}
+				}
+				Stopwatch total = Stopwatch.StartNew();
+				double last = 0;
+				while ((total.Elapsed.TotalSeconds < warmSec || last == 0) && !ct.IsCancellationRequested)
+				{
+					last = Timed(Submit);
+				}
+				batch = Math.Max(1, (int)Math.Round(batch * 150.0 / Math.Max(last, 0.1)));
+				List<double> rates = new List<double>();
+				Queue<ID3D11Query> pending = new Queue<ID3D11Query>();
+				try
+				{
+					for (int i = 0; i < 2; i++)
+					{
+						Submit();
+						ID3D11Query q = device.CreateQuery(new QueryDescription(QueryType.Event));
+						ctx.End(q);
+						pending.Enqueue(q);
+					}
+					ctx.Flush();
+					using (ID3D11Query first = pending.Dequeue())
+					{
+						WaitFor(first);
+					}
+					long prev = Stopwatch.GetTimestamp();
+					total.Restart();
+					while ((total.Elapsed.TotalSeconds < sec || rates.Count < 5) && !ct.IsCancellationRequested)
+					{
+						Submit();
+						ID3D11Query q = device.CreateQuery(new QueryDescription(QueryType.Event));
+						ctx.End(q);
+						ctx.Flush();
+						pending.Enqueue(q);
+						using (ID3D11Query done = pending.Dequeue())
+						{
+							WaitFor(done);
+						}
+						long now = Stopwatch.GetTimestamp();
+						rates.Add(batch * perOp / Stopwatch.GetElapsedTime(prev, now).TotalSeconds);
+						prev = now;
+					}
+				}
+				finally
+				{
+					while (pending.Count > 0)
+					{
+						using ID3D11Query q = pending.Dequeue();
+						WaitFor(q);
+					}
+				}
+				// La prima misura parte a lotto già avviato: non è affidabile.
+				if (rates.Count > 5)
+				{
+					rates.RemoveAt(0);
+				}
+				return rates;
+			}
+
+			// Riscaldamento di 1 s: la scheda sale alla frequenza massima prima di misurare.
+			List<double> flops = Windows(() => ctx.Dispatch(groups, 1, 1), flopsPerDispatch, 1.0, 2.0);
 			ctx.CSSetShader(null);
 
-			uint size = 256u << 20;
-			using ID3D11Buffer src = device.CreateBuffer(new BufferDescription(size, BindFlags.UnorderedAccess, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.BufferAllowRawViews, 0));
+			// Velocità della memoria video: copia fatta dagli shader (come nei giochi), non dal motore
+			// di copia DMA, che su molte schede è più lento e molto irregolare.
+			const uint size = 256u << 20;
+			const uint copyThreads = size / 64;
+			using ID3D11ComputeShader copyCs = device.CreateComputeShader(Compiler.Compile(CopyShader, "main", "copy.hlsl", "cs_5_0").Span);
+			using ID3D11Buffer src = device.CreateBuffer(new BufferDescription(size, BindFlags.ShaderResource | BindFlags.UnorderedAccess, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.BufferAllowRawViews, 0));
 			using ID3D11Buffer dst = device.CreateBuffer(new BufferDescription(size, BindFlags.UnorderedAccess, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.BufferAllowRawViews, 0));
-			ctx.CopyResource(dst, src);
-			Wait();
-			batch = 1;
-			long copies = 0;
-			total.Restart();
-			while (total.Elapsed.TotalSeconds < 2.0 && !ct.IsCancellationRequested)
-			{
-				Stopwatch sw = Stopwatch.StartNew();
-				for (int b = 0; b < batch; b++)
-				{
-					ctx.CopyResource(dst, src);
-				}
-				Wait();
-				copies += batch;
-				if (sw.Elapsed.TotalMilliseconds < 100 && batch < 4096)
-				{
-					batch *= 2;
-				}
-			}
-			double gbs = copies * 2.0 * size / total.Elapsed.TotalSeconds / 1e9;
-			return new GpuResult(name, tflops, gbs, null);
+			using ID3D11ShaderResourceView srcView = device.CreateShaderResourceView(src, new ShaderResourceViewDescription(src, Format.R32_Typeless, 0, size / 4, BufferExtendedShaderResourceViewFlags.Raw));
+			using ID3D11UnorderedAccessView dstView = device.CreateUnorderedAccessView(dst, new UnorderedAccessViewDescription(dst, Format.R32_Typeless, 0, size / 4, BufferUnorderedAccessViewFlags.Raw));
+			ctx.CSSetShader(copyCs);
+			ctx.CSSetShaderResource(0, srcView);
+			ctx.CSSetUnorderedAccessView(0, dstView);
+			const uint copyGroups = copyThreads / 256;
+			double copyMs = Timed(() => ctx.Dispatch(copyGroups, 1, 1));
+			copyMs = Timed(() => ctx.Dispatch(copyGroups, 1, 1));
+			batch = Math.Max(1, (int)Math.Round(100 / Math.Max(copyMs, 0.1)));
+			// Ogni copia legge e scrive "size" byte.
+			List<double> bw = Windows(() => ctx.Dispatch(copyGroups, 1, 1), 2.0 * size, 1.0, 2.0);
+			ctx.CSSetShader(null);
+			double spread = (BenchStat.Spread(flops) + BenchStat.Spread(bw)) / 2.0;
+			return new GpuResult(name, BenchStat.Median(flops) / 1e12, BenchStat.Median(bw) / 1e9, null, spread);
 		}
 	}
 
 	// ---------------- DISCHI ----------------
+
+	private unsafe delegate void IoOp(SafeFileHandle h, byte* buf, long index, Random rnd);
+
+	private const FileOptions NoBuffering = (FileOptions)0x20000000;
+
+	// Esegue op() da più thread (ognuno con il proprio handle = più richieste contemporanee)
+	// finché passano minSec secondi o si raggiungono maxOps operazioni.
+	private static unsafe (double OpsPerSec, double Spread) IoTest(string path, int threads, int bufSize, byte* template, double minSec, long maxOps, IoOp op, CancellationToken ct)
+	{
+		long next = -1;
+		long done = 0;
+		int stop = 0;
+		long lastEnd = 0;
+		Thread[] ws = new Thread[threads];
+		using CountdownEvent ready = new CountdownEvent(threads);
+		using ManualResetEventSlim go = new ManualResetEventSlim();
+		Exception? error = null;
+		for (int t = 0; t < threads; t++)
+		{
+			int id = t;
+			ws[t] = new Thread(() =>
+			{
+				byte* buf = (byte*)NativeMemory.AlignedAlloc((nuint)bufSize, 4096);
+				SafeFileHandle? h = null;
+				try
+				{
+					new Span<byte>(template, bufSize).CopyTo(new Span<byte>(buf, bufSize));
+					h = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete, FileOptions.WriteThrough | NoBuffering);
+					Random rnd = new Random(id * 31 + 7);
+					ready.Signal();
+					go.Wait();
+					while (Volatile.Read(ref stop) == 0)
+					{
+						long idx = Interlocked.Increment(ref next);
+						if (idx >= maxOps)
+						{
+							break;
+						}
+						op(h, buf, idx, rnd);
+						Interlocked.Increment(ref done);
+					}
+					// Fine reale del lavoro di questo thread (non quando il controllo se ne accorge).
+					long end = Stopwatch.GetTimestamp();
+					long seen;
+					while ((seen = Interlocked.Read(ref lastEnd)) < end && Interlocked.CompareExchange(ref lastEnd, end, seen) != seen)
+					{
+					}
+				}
+				catch (Exception ex)
+				{
+					error = ex;
+					if (ready.CurrentCount > 0)
+					{
+						try
+						{
+							ready.Signal();
+						}
+						catch
+						{
+						}
+					}
+				}
+				finally
+				{
+					h?.Dispose();
+					NativeMemory.AlignedFree(buf);
+				}
+			})
+			{
+				IsBackground = true
+			};
+			ws[t].Start();
+		}
+		ready.Wait();
+		long start = Stopwatch.GetTimestamp();
+		Stopwatch sw = Stopwatch.StartNew();
+		go.Set();
+		List<double> rates = new List<double>();
+		long prevDone = 0;
+		double prevT = 0;
+		while (!ct.IsCancellationRequested && error == null)
+		{
+			for (int k = 0; k < 10 && Interlocked.Read(ref next) < maxOps && !ct.IsCancellationRequested; k++)
+			{
+				Thread.Sleep(25);
+			}
+			long d = Interlocked.Read(ref done);
+			double t = sw.Elapsed.TotalSeconds;
+			rates.Add((d - prevDone) / (t - prevT));
+			prevDone = d;
+			prevT = t;
+			if (t >= minSec || Interlocked.Read(ref next) >= maxOps)
+			{
+				break;
+			}
+		}
+		Volatile.Write(ref stop, 1);
+		foreach (Thread w in ws)
+		{
+			w.Join();
+		}
+		double elapsed = Stopwatch.GetElapsedTime(start, Math.Max(lastEnd, start + 1)).TotalSeconds;
+		if (error != null)
+		{
+			throw error;
+		}
+		// L'ultima finestra può essere parziale: non conta per la variazione.
+		if (rates.Count > 3)
+		{
+			rates.RemoveAt(rates.Count - 1);
+		}
+		return (Interlocked.Read(ref done) / elapsed, BenchStat.Spread(rates));
+	}
 
 	public static unsafe DiskBenchResult RunDisk(string letter, Action<string> progress, CancellationToken ct)
 	{
@@ -481,74 +876,38 @@ void main(uint3 id : SV_DispatchThreadID)
 		}
 		string path = Path.Combine(dir, "TurboPC-benchmark.tmp");
 		const int block = 1 << 20;
+		long blocks = size / block;
+		long blocks4k = size / 4096;
 		byte* buf = (byte*)NativeMemory.AlignedAlloc(block, 4096);
 		try
 		{
-			Random.Shared.NextBytes(new Span<byte>(buf, block));
-			FileOptions noBuffer = (FileOptions)0x20000000;
-			using SafeFileHandle h = File.OpenHandle(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete, FileOptions.WriteThrough | noBuffer | FileOptions.DeleteOnClose, size);
-			progress($"Disco {letter}: scrittura sequenziale…");
-			Stopwatch sw = Stopwatch.StartNew();
+			// Dati casuali: i dischi che comprimono non possono "barare".
+			new Random(4242).NextBytes(new Span<byte>(buf, block));
+			using SafeFileHandle h = File.OpenHandle(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete, FileOptions.WriteThrough | NoBuffering | FileOptions.DeleteOnClose, size);
+			// Preparazione (come CrystalDiskMark): il file viene scritto tutto una volta, così le
+			// misure successive non risentono dell'allungamento del file da parte di Windows.
+			progress($"Disco {letter}: preparazione del file di prova…");
 			for (long off = 0; off < size && !ct.IsCancellationRequested; off += block)
 			{
 				RandomAccess.Write(h, new ReadOnlySpan<byte>(buf, block), off);
 			}
-			double seqWrite = size / sw.Elapsed.TotalSeconds / 1e6;
+			if (ct.IsCancellationRequested)
+			{
+				return new DiskBenchResult(letter, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+			}
+
+			progress($"Disco {letter}: scrittura sequenziale…");
+			var sw = IoTest(path, 8, block, buf, 1.5, blocks * 3, (SafeFileHandle fh, byte* b, long i, Random _) => RandomAccess.Write(fh, new ReadOnlySpan<byte>(b, block), i % blocks * block), ct);
 			progress($"Disco {letter}: lettura sequenziale…");
-			sw.Restart();
-			for (long off = 0; off < size && !ct.IsCancellationRequested; off += block)
-			{
-				RandomAccess.Read(h, new Span<byte>(buf, block), off);
-			}
-			double seqRead = size / sw.Elapsed.TotalSeconds / 1e6;
-			long blocks4k = size / 4096;
-
-			(double MBs, double Iops) Random4k(int threads, bool write, string label)
-			{
-				progress($"Disco {letter}: {label}…");
-				long ops = 0;
-				Stopwatch s = Stopwatch.StartNew();
-				Parallel.For(0, threads, new ParallelOptions { MaxDegreeOfParallelism = threads }, (int t) =>
-				{
-					byte* local = (byte*)NativeMemory.AlignedAlloc(4096, 4096);
-					SafeFileHandle th = (threads == 1) ? h : File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete, FileOptions.WriteThrough | noBuffer);
-					try
-					{
-						new Span<byte>(buf, 4096).CopyTo(new Span<byte>(local, 4096));
-						Random r = new Random(t * 31 + 7);
-						long n = 0;
-						while (s.Elapsed.TotalSeconds < 3.0 && !ct.IsCancellationRequested)
-						{
-							long off = r.NextInt64(blocks4k) * 4096;
-							if (write)
-							{
-								RandomAccess.Write(th, new ReadOnlySpan<byte>(local, 4096), off);
-							}
-							else
-							{
-								RandomAccess.Read(th, new Span<byte>(local, 4096), off);
-							}
-							n++;
-						}
-						Interlocked.Add(ref ops, n);
-					}
-					finally
-					{
-						NativeMemory.AlignedFree(local);
-						if (threads != 1)
-						{
-							th.Dispose();
-						}
-					}
-				});
-				double iops = ops / s.Elapsed.TotalSeconds;
-				return (iops * 4096 / 1e6, iops);
-			}
-
-			var r1 = Random4k(1, write: false, "lettura casuale 4K (1 richiesta alla volta)");
-			var rq = Random4k(16, write: false, "lettura casuale 4K (16 richieste insieme)");
-			var w1 = Random4k(1, write: true, "scrittura casuale 4K");
-			return new DiskBenchResult(letter, seqRead, seqWrite, r1.MBs, r1.Iops, rq.MBs, rq.Iops, w1.MBs, w1.Iops);
+			var sr = IoTest(path, 8, block, buf, 2.0, long.MaxValue, (SafeFileHandle fh, byte* b, long i, Random _) => RandomAccess.Read(fh, new Span<byte>(b, block), i % blocks * block), ct);
+			progress($"Disco {letter}: lettura casuale 4K (1 richiesta alla volta)…");
+			var r1 = IoTest(path, 1, 4096, buf, 3.0, long.MaxValue, (SafeFileHandle fh, byte* b, long _, Random r) => RandomAccess.Read(fh, new Span<byte>(b, 4096), r.NextInt64(blocks4k) * 4096), ct);
+			progress($"Disco {letter}: lettura casuale 4K (16 richieste insieme)…");
+			var rq = IoTest(path, 16, 4096, buf, 3.0, long.MaxValue, (SafeFileHandle fh, byte* b, long _, Random r) => RandomAccess.Read(fh, new Span<byte>(b, 4096), r.NextInt64(blocks4k) * 4096), ct);
+			progress($"Disco {letter}: scrittura casuale 4K…");
+			var w1 = IoTest(path, 1, 4096, buf, 3.0, long.MaxValue, (SafeFileHandle fh, byte* b, long _, Random r) => RandomAccess.Write(fh, new ReadOnlySpan<byte>(b, 4096), r.NextInt64(blocks4k) * 4096), ct);
+			double spread = (sr.Spread + r1.Spread + rq.Spread) / 3.0;
+			return new DiskBenchResult(letter, sr.OpsPerSec * block / 1e6, sw.OpsPerSec * block / 1e6, r1.OpsPerSec * 4096 / 1e6, r1.OpsPerSec, rq.OpsPerSec * 4096 / 1e6, rq.OpsPerSec, w1.OpsPerSec * 4096 / 1e6, w1.OpsPerSec, spread);
 		}
 		finally
 		{

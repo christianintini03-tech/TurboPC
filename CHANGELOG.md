@@ -1,5 +1,14 @@
 # Novità di TurboPC
 
+## 2.1.0 — 18/11/2026
+- **Benchmark più affidabili e confrontabili tra PC**: ogni misura viene ripetuta più volte e si tiene il valore centrale; per ogni test è indicata l'affidabilità (±%).
+- Prima dei test TurboPC controlla che il PC sia pronto (programmi in background, batteria, piano energetico) e avvisa se i risultati potrebbero essere falsati.
+- **GPU**: calcolo più preciso e velocità della memoria video misurata con gli shader (prima oscillava molto); sicuro anche sulle schede deboli.
+- **Dischi**: file di prova preparato prima delle misure (come CrystalDiskMark), lettura e scrittura sequenziali con più richieste insieme: valori più vicini ai dati dichiarati.
+- **RAM**: usa tutti i core e un'area di memoria più grande delle cache di qualsiasi processore.
+- **Confronta con altri PC** (nuovo): esporta i risultati in un file, aprilo con TurboPC su un altro PC e vedi le differenze voce per voce; «Copia risultati» per incollarli in un messaggio.
+- I risultati dei test precedenti non sono confrontabili con quelli nuovi e vengono ignorati.
+
 ## 2.0.1 — 18/11/2026
 - **Benchmark CPU** rifatto: tre prove (numeri interi con salti, calcolo vettoriale, accessi in memoria) che distinguono meglio i processori. Il risultato mostra il processore testato e la percentuale rispetto al riferimento (Ryzen 9 9900X). I vecchi punteggi CPU non sono confrontabili e vengono ignorati.
 
