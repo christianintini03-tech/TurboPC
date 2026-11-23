@@ -1,5 +1,8 @@
 # Novità di TurboPC
 
+## 2.2.1 — 23/11/2026
+- **Stampa** (in Protezione e riparazione): «Riavvia lo spooler di stampa» per sbloccare stampe che non partono o stampanti «non in linea» senza riavviare il PC, e «Svuota la coda di stampa bloccata» per eliminare i documenti rimasti incastrati.
+
 ## 2.2.0 — 18/11/2026
 - **Stress test** (nuova pagina): processore e scheda video al massimo per 5, 10 o 15 minuti (la scheda video con un carico grafico da gioco pesante, vicino al suo limite di consumo). Grafici in tempo reale di temperature e prestazioni, si ferma da solo se le temperature diventano pericolose. Se il PC si spegne o si riavvia durante il test, alla riaccensione TurboPC mostra cosa è stato registrato e la causa più probabile (alimentatore o calore).
 - **Temperatura degli SSD in tempo reale** nella Home (aggiornata ogni 20 secondi), con avviso se un SSD supera i 70 °C.

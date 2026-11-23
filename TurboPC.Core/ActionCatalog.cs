@@ -159,6 +159,24 @@ public static class ActionCatalog
 					log("✔ Esplora file riavviato.");
 				}
 			},
+			new ActionItem
+			{
+				Icon = "",
+				Title = "Riavvia lo spooler di stampa",
+				WhatItDoes = "Ferma e riavvia il servizio di Windows che gestisce le stampe (Spooler di stampa). I documenti in coda restano.",
+				Benefit = "Risolve le stampe che non partono, la stampante che risulta «non in linea» o «in errore» senza motivo e la coda che non si muove, senza riavviare il PC.",
+				Run = Ps("$s = Get-Service Spooler; Write-Output ('Stato attuale: ' + $(if ($s.Status -eq 'Running') {'in funzione'} else {'fermo'})); Write-Output 'Riavvio dello spooler di stampa...'; Restart-Service Spooler -Force -ErrorAction Stop; Start-Sleep -Seconds 1; Write-Output ('Stato dopo il riavvio: ' + $(if ((Get-Service Spooler).Status -eq 'Running') {'in funzione'} else {'NON avviato'}))")
+			},
+			new ActionItem
+			{
+				Icon = "",
+				Title = "Svuota la coda di stampa bloccata",
+				WhatItDoes = "Ferma lo spooler di stampa, cancella tutti i documenti rimasti in coda e lo riavvia.",
+				Benefit = "Da usare quando un documento resta bloccato «in stampa» o «in eliminazione» e impedisce di stampare tutto il resto.",
+				Risk = Risk.Moderato,
+				Confirm = "Tutti i documenti in attesa di stampa, su tutte le stampanti, verranno cancellati e andranno rimandati in stampa.\n\nContinuare?",
+				Run = Ps("Write-Output 'Arresto dello spooler di stampa...'; Stop-Service Spooler -Force -ErrorAction Stop; $dir = Join-Path $env:SystemRoot 'System32\\spool\\PRINTERS'; $files = @(Get-ChildItem $dir -File -ErrorAction SilentlyContinue); $files | Remove-Item -Force -ErrorAction SilentlyContinue; Write-Output ('File di stampa in coda eliminati: ' + $files.Count); Start-Service Spooler -ErrorAction Stop; Start-Sleep -Seconds 1; Write-Output ('Spooler di stampa: ' + $(if ((Get-Service Spooler).Status -eq 'Running') {'di nuovo in funzione'} else {'NON avviato'}))")
+			},
 			Tool("\ue81c", "Ripristino configurazione di sistema", "Apre la procedura guidata di Windows per tornare a un punto di ripristino precedente.", "Annulla in blocco modifiche di sistema, driver o programmi che hanno creato problemi.", "rstrui.exe")
 		};
 	}
