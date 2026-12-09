@@ -21,7 +21,7 @@ $ai = 'Properties\AssemblyInfo.cs'
     -replace 'AssemblyVersion\("[^"]*"\)', "AssemblyVersion(""$Versione.0"")" | Set-Content $ai -NoNewline -Encoding UTF8
 
 Write-Host "2/4 Compilo"
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o ..\dist
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
 if ($LASTEXITCODE -ne 0) { throw "Compilazione non riuscita." }
 
 Write-Host "3/4 Salvo su GitHub"
@@ -39,6 +39,6 @@ $ErrorActionPreference = 'Stop'
 Write-Host "4/4 Creo la release"
 $notesFile = New-TemporaryFile
 Set-Content $notesFile $note -Encoding UTF8
-& $gh release create "v$Versione" "..\dist\TurboPC.exe" --title "TurboPC $Versione" --notes-file $notesFile
+& $gh release create "v$Versione" "dist\TurboPC.exe" --title "TurboPC $Versione" --notes-file $notesFile
 Remove-Item $notesFile
 Write-Host "Fatto: TurboPC $Versione pubblicato."
