@@ -12,10 +12,15 @@
       <Setter Property="LineHeight" Value="21" />
     </Style>
   </UserControl.Resources>
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="32,28,32,24">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <StackPanel>
       <TextBlock Text="Benchmark e salute" Style="{StaticResource H1}" />
-      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,14" TextWrapping="Wrap" Text="Misura la velocità di processore, memoria RAM, scheda video e dischi, e controlla lo stato di salute degli SSD. Utile per confrontare il PC prima e dopo un'ottimizzazione o un aggiornamento." />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Misura la velocità di processore, memoria RAM, scheda video e dischi, e controlla lo stato di salute degli SSD. Utile per confrontare il PC prima e dopo un'ottimizzazione o un aggiornamento." />
+      </StackPanel>
+    </Border>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="32,20,32,24">
       <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8">
         <Grid>
           <Grid.ColumnDefinitions>
@@ -193,4 +198,5 @@
       </ItemsControl>
     </StackPanel>
   </ScrollViewer>
+  </DockPanel>
 </UserControl>

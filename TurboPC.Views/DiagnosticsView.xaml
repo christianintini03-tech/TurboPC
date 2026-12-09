@@ -5,10 +5,15 @@
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="32,28,32,24">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+        <StackPanel>
         <TextBlock Text="Diagnosi problemi" Style="{StaticResource H1}" />
-        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,14" TextWrapping="Wrap" Text="Legge il registro eventi di Windows, riconosce i problemi più comuni (crash, spegnimenti, disco, driver, aggiornamenti) e ti spiega cosa fare. Gli errori innocui vengono separati, così non ti spaventano." />
+        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Legge il registro eventi di Windows, riconosce i problemi più comuni (crash, spegnimenti, disco, driver, aggiornamenti) e ti spiega cosa fare. Gli errori innocui vengono separati, così non ti spaventano." />
+        </StackPanel>
+      </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="32,20,32,24">
         <Grid Margin="0,0,0,12">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -116,17 +121,23 @@
         </ItemsControl>
       </StackPanel>
     </ScrollViewer>
-    <Border Name="OutputPanel" Grid.Row="1" Visibility="Collapsed" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="32,12,32,16">
+    </DockPanel>
+    <Border Name="OutputPanel" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource OutputDrawer}">
       <StackPanel>
-        <Grid Margin="0,0,0,8">
+        <Grid Margin="0,0,0,10">
           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <TextBlock Name="OutputTitle" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="Chiudi" Style="{StaticResource Ghost}" Padding="12,4" Click="CloseOutput_Click" />
+          <Border Width="28" Height="28" CornerRadius="7" Background="#0FFFFFFF">
+            <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=icon}" Foreground="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=brush}" />
+          </Border>
+          <TextBlock Name="OutputTitle" Grid.Column="1" Margin="12,0" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="2" Content="Chiudi" Style="{StaticResource Ghost}" Padding="12,4" Click="CloseOutput_Click" />
         </Grid>
-        <TextBox Name="OutputBox" Height="170" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" FontFamily="Consolas" FontSize="12" Background="#0B0F14" />
+        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10" Visibility="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=progress}" />
+        <TextBox Name="OutputBox" Style="{StaticResource OutputLog}" Height="190" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" />
       </StackPanel>
     </Border>
   </Grid>

@@ -22,10 +22,15 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
   </UserControl.Resources>
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="32,28,32,24">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <StackPanel>
       <TextBlock Text="Stress test" Style="{StaticResource H1}" />
-      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,14" TextWrapping="Wrap" Text="Fa lavorare processore e scheda video al massimo per alcuni minuti e registra temperature e prestazioni. Serve a capire se il PC regge il carico: se si spegne o si riavvia durante il test, la causa è quasi sempre l'alimentatore o il calore. Se succede, alla riaccensione TurboPC ti mostra cosa è stato registrato." />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Fa lavorare processore e scheda video al massimo per alcuni minuti e registra temperature e prestazioni. Serve a capire se il PC regge il carico: se si spegne o si riavvia durante il test, la causa è quasi sempre l'alimentatore o il calore. Se succede, alla riaccensione TurboPC ti mostra cosa è stato registrato." />
+      </StackPanel>
+    </Border>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="32,20,32,24">
 
       <Border Name="InterruptedCard" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,0,10" BorderBrush="{StaticResource DangerBrush}" BorderThickness="1" Visibility="Collapsed">
         <StackPanel>
@@ -122,4 +127,5 @@
       </Border>
     </StackPanel>
   </ScrollViewer>
+  </DockPanel>
 </UserControl>
