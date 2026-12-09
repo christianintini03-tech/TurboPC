@@ -31,12 +31,12 @@ public static class Palette
 	/// <summary>Imposta i colori per il tema chiaro (A) o grafite (B).</summary>
 	public static void Apply(bool light)
 	{
-		Ok.Color = Hex(light ? "#15803D" : "#4ADE80");
-		Warn.Color = Hex(light ? "#B45309" : "#FBBF24");
-		Danger.Color = Hex(light ? "#DC2626" : "#F87171");
-		Accent.Color = Hex(light ? "#3B6FF5" : "#C6F24E");
-		Text.Color = Hex(light ? "#1B2230" : "#EDEDED");
-		Sub.Color = Hex(light ? "#5A6475" : "#9A9A9A");
+		Ok.Color = Hex(light ? "#11733A" : "#4ADE80");
+		Warn.Color = Hex(light ? "#A14A06" : "#FBBF24");
+		Danger.Color = Hex(light ? "#C81E1E" : "#F87171");
+		Accent.Color = Hex(light ? "#2B5CE6" : "#C6F24E");
+		Text.Color = Hex(light ? "#0F172A" : "#EDEDED");
+		Sub.Color = Hex(light ? "#3E4A5C" : "#9A9A9A");
 	}
 
 	private static Color Hex(string hex)
