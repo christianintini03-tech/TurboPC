@@ -36,6 +36,7 @@ public partial class MainWindow : Window, IComponentConnector
 			UseDarkTitleBar();
 		};
 		OsText.Text = SystemInfo.OsName;
+		InitShell();
 		_ready = true;
 		NavHome.IsChecked = true;
 		_smartTimer.Tick += async (object? _, EventArgs _) =>
@@ -92,6 +93,7 @@ public partial class MainWindow : Window, IComponentConnector
 			_pages[key] = value;
 		}
 		Host.Content = value;
+		AnimatePageIn();
 		(value as IPage)?.OnShown();
 	}
 

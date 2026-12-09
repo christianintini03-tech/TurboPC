@@ -9,6 +9,9 @@ public class AppSettings
 
 	public int SmartBoostThreshold { get; set; } = 85;
 
+	/// <summary>Menu laterale ridotto alle sole icone.</summary>
+	public bool SidebarCollapsed { get; set; }
+
 	public static AppSettings Current { get; private set; } = new AppSettings();
 
 	private static string FilePath => Path.Combine(History.DataDir, "impostazioni.json");
