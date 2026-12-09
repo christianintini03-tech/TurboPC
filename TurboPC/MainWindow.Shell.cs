@@ -271,9 +271,9 @@ public partial class MainWindow
 	{
 		foreach (object child in LogicalTreeHelper.GetChildren(root))
 		{
-			if (child is TurboPC.Views.LineChart chart)
+			if (child is TurboPC.Views.LineChart or TurboPC.Views.Sparkline)
 			{
-				chart.InvalidateVisual();
+				((UIElement)child).InvalidateVisual();
 			}
 			if (child is DependencyObject d)
 			{

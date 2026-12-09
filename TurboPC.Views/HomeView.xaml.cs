@@ -54,15 +54,114 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 				_ = UpdateDiskTempsAsync();
 			}
 		};
+		ApplyLayout();
 		Loaded += (object _, RoutedEventArgs _) =>
 		{
+			ApplyLayout();
+			ThemeManager.Changed += ApplyLayout;
 			UpdateLive();
 			_timer.Start();
 		};
 		Unloaded += (object _, RoutedEventArgs _) =>
 		{
+			ThemeManager.Changed -= ApplyLayout;
 			_timer.Stop();
 		};
+	}
+
+	private bool _hasGpu = true;
+
+	/// <summary>
+	/// Tema Chiaro: riquadro principale largo e una fila di riquadri sotto.
+	/// Tema Grafite: riquadro principale alto a sinistra e riquadri piccoli a destra.
+	/// </summary>
+	private void ApplyLayout()
+	{
+		bool tiles = !ThemeManager.IsLight;
+		List<FrameworkElement> stats = new List<FrameworkElement> { RamCard, CpuCard };
+		if (_hasGpu)
+		{
+			stats.Add(GpuCard);
+		}
+		stats.Add(DiskCard);
+		stats.Add(JunkCard);
+		Bento.ColumnDefinitions.Clear();
+		Bento.RowDefinitions.Clear();
+		Bento.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+		Bento.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+		if (!tiles)
+		{
+			foreach (FrameworkElement _ in stats)
+			{
+				Bento.ColumnDefinitions.Add(new ColumnDefinition());
+			}
+			Place(Hero, 0, 0, 1, stats.Count);
+			for (int i = 0; i < stats.Count; i++)
+			{
+				Place(stats[i], 1, i, 1, 1);
+			}
+		}
+		else
+		{
+			Bento.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
+			for (int c = 0; c < 3; c++)
+			{
+				Bento.ColumnDefinitions.Add(new ColumnDefinition());
+			}
+			Place(Hero, 0, 0, 2, 1);
+			for (int i = 0; i < stats.Count; i++)
+			{
+				int row = i / 3;
+				int col = 1 + i % 3;
+				// L'ultimo riquadro occupa lo spazio rimasto nella seconda fila.
+				int span = (i == stats.Count - 1) ? 4 - col : 1;
+				Place(stats[i], row, col, 1, span);
+			}
+		}
+		ApplyHeroLayout(vertical: tiles);
+	}
+
+	private static void Place(UIElement e, int row, int col, int rowSpan, int colSpan)
+	{
+		Grid.SetRow(e, row);
+		Grid.SetColumn(e, col);
+		Grid.SetRowSpan(e, rowSpan);
+		Grid.SetColumnSpan(e, colSpan);
+	}
+
+	/// <summary>Riquadro principale: in orizzontale (anello, testo, Boost) o in verticale.</summary>
+	private void ApplyHeroLayout(bool vertical)
+	{
+		HeroGrid.ColumnDefinitions.Clear();
+		HeroGrid.RowDefinitions.Clear();
+		if (vertical)
+		{
+			HeroGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+			HeroGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+			HeroGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+			Place(HeroRing, 0, 0, 1, 1);
+			Place(HeroText, 1, 0, 1, 1);
+			Place(BoostBtn, 2, 0, 1, 1);
+			HeroRing.HorizontalAlignment = HorizontalAlignment.Left;
+			HeroText.Margin = new Thickness(0, 18, 0, 18);
+			HeroText.VerticalAlignment = VerticalAlignment.Top;
+			BoostBtn.HorizontalAlignment = HorizontalAlignment.Left;
+			Hero.CornerRadius = new CornerRadius(18);
+		}
+		else
+		{
+			HeroGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+			HeroGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+			HeroGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+			Place(HeroRing, 0, 0, 1, 1);
+			Place(HeroText, 0, 1, 1, 1);
+			Place(BoostBtn, 0, 2, 1, 1);
+			HeroRing.HorizontalAlignment = HorizontalAlignment.Center;
+			HeroText.Margin = new Thickness(24, 0, 24, 0);
+			HeroText.VerticalAlignment = VerticalAlignment.Center;
+			BoostBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
+			Hero.CornerRadius = new CornerRadius(16);
+		}
 	}
 
 	public async void OnShown()
@@ -152,10 +251,12 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 		(long, long, int) memory = SystemInfo.GetMemory();
 		RamValue.Text = memory.Item3 + "%";
 		RamBar.Value = memory.Item3;
+		RamSpark.Add(memory.Item3);
 		RamDetail.Text = Fmt.Bytes(memory.Item1 - memory.Item2) + " usati di " + Fmt.Bytes(memory.Item1);
 		double cpuUsage = SystemInfo.GetCpuUsage();
 		CpuValue.Text = cpuUsage.ToString("0") + "%";
 		CpuBar.Value = cpuUsage;
+		CpuSpark.Add(cpuUsage);
 		UpdateGpu();
 		(long, long) tuple = SystemDisk();
 		if (tuple.Item1 > 0)
@@ -181,7 +282,11 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 		if (samples.Count == 0)
 		{
 			GpuCard.Visibility = Visibility.Collapsed;
-			StatsGrid.Columns = 4;
+			if (_hasGpu)
+			{
+				_hasGpu = false;
+				ApplyLayout();
+			}
 			return;
 		}
 		GpuSample main = samples[0];
@@ -434,7 +539,7 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 		}
 		num = Math.Clamp(num, 30, 100);
 		ScoreText.Text = num.ToString();
-		ScoreArc.Data = Arc(60.0, 60.0, 52.0, (double)num / 100.0);
+		ScoreArc.Data = Arc(66.0, 66.0, 58.0, (double)num / 100.0);
 		TextBlock statusTitle = StatusTitle;
 		string text;
 		if (num >= 85)
