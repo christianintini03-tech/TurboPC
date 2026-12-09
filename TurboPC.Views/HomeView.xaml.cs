@@ -257,6 +257,18 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 		CpuValue.Text = cpuUsage.ToString("0") + "%";
 		CpuBar.Value = cpuUsage;
 		CpuSpark.Add(cpuUsage);
+		double? cpuTemp = CpuTemperature.Read();
+		if (cpuTemp.HasValue)
+		{
+			CpuTemp.Text = cpuTemp.Value.ToString("0") + " °C";
+			CpuTemp.Foreground = cpuTemp >= 90 ? Palette.Danger : (cpuTemp >= 80 ? Palette.Warn : Palette.Ok);
+			CpuTemp.ToolTip = "Temperatura letta da " + CpuTemperature.Source;
+			CpuTemp.Visibility = Visibility.Visible;
+		}
+		else
+		{
+			CpuTemp.Visibility = Visibility.Collapsed;
+		}
 		UpdateGpu();
 		(long, long) tuple = SystemDisk();
 		if (tuple.Item1 > 0)

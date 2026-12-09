@@ -46,7 +46,9 @@
           <StackPanel>
             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE950;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,8,0" /><TextBlock Text="CPU" Style="{StaticResource StatLabel}" /></StackPanel>
             <TextBlock Name="CpuValue" Text="--" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,10" />
-            <ProgressBar Name="CpuBar" Maximum="100" />            <local:Sparkline x:Name="CpuSpark" Height="30" Margin="0,8,0,0" />
+            <ProgressBar Name="CpuBar" Maximum="100" />
+            <TextBlock Name="CpuTemp" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+            <local:Sparkline x:Name="CpuSpark" Height="30" Margin="0,8,0,0" />
             <TextBlock Name="CpuDetail" Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
