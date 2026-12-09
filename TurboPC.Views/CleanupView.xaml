@@ -11,38 +11,39 @@
       <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,18" Text="Scegli cosa eliminare: per ogni voce trovi cosa contiene e cosa ci guadagni. Documenti, foto, programmi e password non vengono mai toccati." />
     </StackPanel>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl Name="CatList" Margin="0,0,10,0">
+      <Border Style="{StaticResource RowList}" Margin="0,0,10,0" VerticalAlignment="Top">
+      <ItemsControl Name="CatList" Margin="0,0,0,-1">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16,14">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}" />
-                <Border Grid.Column="1" Style="{StaticResource IconTile}" Margin="14,0,0,0" VerticalAlignment="Center">
-                  <TextBlock Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" Text="{Binding Icon}" />
-                </Border>
-                <StackPanel Grid.Column="2" Margin="14,0">
-                  <TextBlock Style="{StaticResource H2}" Text="{Binding Name}" />
-                  <TextBlock Style="{StaticResource Sub}" Margin="0,3,0,0">
-                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-                    <Run Text="{Binding WhatItDoes, Mode=OneWay}" />
-                  </TextBlock>
-                  <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-                    <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
-                    <Run Text="{Binding Benefit, Mode=OneWay}" />
-                  </TextBlock>
-                </StackPanel>
-                <TextBlock Grid.Column="3" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="90" TextAlignment="Right" Text="{Binding SizeText}" />
-              </Grid>
-            </Border>
+            <Expander Style="{StaticResource Row}">
+              <Expander.Header>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}" />
+                  <Border Grid.Column="1" Style="{StaticResource IconTile}" Width="32" Height="32" CornerRadius="8" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource AccentTextBrush}" Text="{Binding Icon}" />
+                  </Border>
+                  <StackPanel Grid.Column="2" Margin="12,0,14,0" VerticalAlignment="Center">
+                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{Binding Name}" />
+                    <TextBlock Style="{StaticResource RowSummary}" Text="{Binding WhatItDoes}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="3" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="90" TextAlignment="Right" Text="{Binding SizeText}" />
+                </Grid>
+              </Expander.Header>
+              <TextBlock Style="{StaticResource RowDetail}" Margin="74,0,0,4">
+                <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
+                <Run Text="{Binding Benefit, Mode=OneWay}" />
+              </TextBlock>
+            </Expander>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </Border>
     </ScrollViewer>
     <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="18,14">
       <Grid>

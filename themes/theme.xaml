@@ -498,6 +498,93 @@
     </Setter>
   </Style>
 
+  <!--
+    Righe compatte delle liste (Ottimizzazioni, Pulizia, azioni): una riga per voce con titolo,
+    badge, una frase di riassunto e il comando a destra. Cliccando la riga si apre la spiegazione.
+    Vanno dentro un contenitore «RowList»; l'ultima linea di separazione resta sotto il bordo.
+  -->
+  <Style x:Key="RowList" TargetType="{x:Type Border}" BasedOn="{StaticResource Card}">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style x:Key="RowHeader" TargetType="{x:Type ToggleButton}">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ToggleButton}">
+          <Grid Background="Transparent">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="28" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Name="chev" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="2,0,0,0" RenderTransformOrigin="0.5,0.5" />
+            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="chev" Property="Foreground" Value="{DynamicResource TextBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="chev" Property="RenderTransform">
+                <Setter.Value>
+                  <RotateTransform Angle="90" />
+                </Setter.Value>
+              </Setter>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="Row" TargetType="{x:Type Expander}">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Expander}">
+          <Grid>
+            <Border Name="bg" CornerRadius="8" Margin="4,3" Background="Transparent" />
+            <DockPanel>
+              <Border DockPanel.Dock="Bottom" Height="1" Background="{DynamicResource LineBrush}" />
+              <StackPanel Margin="12,11,16,11">
+                <ToggleButton Style="{StaticResource RowHeader}" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                <ContentPresenter Name="body" Visibility="Collapsed" Margin="28,8,0,2" />
+              </StackPanel>
+            </DockPanel>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="bg" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsExpanded" Value="True">
+              <Setter TargetName="body" Property="Visibility" Value="Visible" />
+              <Setter TargetName="bg" Property="Background" Value="{DynamicResource CardAltBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- Frase di riassunto nella riga: una riga sola, completa quando la riga è aperta. -->
+  <Style x:Key="RowSummary" TargetType="{x:Type TextBlock}">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource SubBrush}" />
+    <Setter Property="Margin" Value="0,3,0,0" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType={x:Type Expander}}}" Value="True">
+        <Setter Property="TextTrimming" Value="None" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+  <!-- Riga «etichetta: testo» nella spiegazione aperta. -->
+  <Style x:Key="RowDetail" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Sub}">
+    <Setter Property="Margin" Value="0,0,0,5" />
+    <Setter Property="FontSize" Value="12.5" />
+  </Style>
+
   <!-- Pannello di output delle operazioni lunghe: scheda che compare in basso. -->
   <Style x:Key="OutputDrawer" TargetType="{x:Type Border}">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />

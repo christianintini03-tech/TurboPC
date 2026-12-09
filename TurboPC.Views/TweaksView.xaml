@@ -40,47 +40,50 @@
       <WrapPanel Name="ChipPanel" Margin="0,0,0,6" />
     </StackPanel>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl Name="TweakList" Margin="0,0,10,0">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <Border Style="{StaticResource Card}" Margin="0,0,0,10">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+      <Border Style="{StaticResource RowList}" Margin="0,0,10,8" VerticalAlignment="Top">
+        <ItemsControl Name="TweakList" Margin="0,0,0,-1">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Expander Style="{StaticResource Row}">
+                <Expander.Header>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                      <WrapPanel>
+                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center" Text="{Binding Title}" />
+                        <Border Style="{StaticResource Badge}" BorderBrush="{Binding RiskBrush}">
+                          <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding RiskText}" Foreground="{Binding RiskBrush}" />
+                        </Border>
+                        <Border Style="{StaticResource Badge}" BorderBrush="{DynamicResource AccentBrush}" Visibility="{Binding Recommended, Converter={StaticResource BoolVis}}">
+                          <TextBlock Text="Consigliata" Foreground="{DynamicResource AccentTextBrush}" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                        <Border Style="{StaticResource Badge}" Visibility="{Binding HasRestart, Converter={StaticResource BoolVis}}">
+                          <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="11" Text="{Binding RestartText}" />
+                        </Border>
+                      </WrapPanel>
+                      <TextBlock Style="{StaticResource RowSummary}" Text="{Binding WhatItDoes}" />
+                    </StackPanel>
+                    <ToggleButton Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" IsChecked="{Binding IsOn, Mode=OneWay}" Click="Toggle_Click" />
+                  </Grid>
+                </Expander.Header>
                 <StackPanel>
-                  <WrapPanel>
-                    <TextBlock Style="{StaticResource H2}" Margin="0,0,10,0" VerticalAlignment="Center" Text="{Binding Title}" />
-                    <Border Style="{StaticResource Badge}" BorderBrush="{Binding RiskBrush}">
-                      <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding RiskText}" Foreground="{Binding RiskBrush}" />
-                    </Border>
-                    <Border Style="{StaticResource Badge}" BorderBrush="{DynamicResource AccentBrush}" Visibility="{Binding Recommended, Converter={StaticResource BoolVis}}">
-                      <TextBlock Text="Consigliata" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="SemiBold" />
-                    </Border>
-                    <Border Style="{StaticResource Badge}" Visibility="{Binding HasRestart, Converter={StaticResource BoolVis}}">
-                      <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="11" Text="{Binding RestartText}" />
-                    </Border>
-                  </WrapPanel>
-                  <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0">
-                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-                    <Run Text="{Binding WhatItDoes, Mode=OneWay}" />
-                  </TextBlock>
-                  <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0">
+                  <TextBlock Style="{StaticResource RowDetail}">
                     <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
                     <Run Text="{Binding Benefit, Mode=OneWay}" />
                   </TextBlock>
-                  <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Visibility="{Binding HasNote, Converter={StaticResource BoolVis}}">
+                  <TextBlock Style="{StaticResource RowDetail}" Visibility="{Binding HasNote, Converter={StaticResource BoolVis}}">
                     <Run Text="Da sapere: " FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" />
                     <Run Text="{Binding Note, Mode=OneWay}" />
                   </TextBlock>
                 </StackPanel>
-                <ToggleButton Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" IsChecked="{Binding IsOn, Mode=OneWay}" Click="Toggle_Click" />
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+              </Expander>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
     </ScrollViewer>
   </Grid>
 </UserControl>
