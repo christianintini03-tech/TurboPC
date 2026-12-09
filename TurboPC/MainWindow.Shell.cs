@@ -185,6 +185,7 @@ public partial class MainWindow
 	/// <summary>Apre una pagina per chiave (usato da menu, Home e ricerca).</summary>
 	public void Navigate(string key)
 	{
+		SettingsPopup.IsOpen = false;
 		PageInfo page = Pages.FirstOrDefault((PageInfo p) => p.Key == key) ?? Pages[0];
 		_lastInHub[page.Hub] = page.Key;
 		bool hubChanged = _currentKey.Length == 0 || PageHub(_currentKey) != page.Hub;
@@ -316,9 +317,10 @@ public partial class MainWindow
 		}
 		else
 		{
-			SettingsPopup.Placement = PlacementMode.Right;
-			SettingsPopup.HorizontalOffset = 12;
-			SettingsPopup.VerticalOffset = -200;
+			// Sopra l'ingranaggio, a destra della barra di icone, con il bordo inferiore allineato.
+			SettingsPopup.Placement = PlacementMode.Top;
+			SettingsPopup.HorizontalOffset = 60;
+			SettingsPopup.VerticalOffset = 44;
 		}
 		SettingsPopup.IsOpen = true;
 	}
@@ -442,6 +444,11 @@ public partial class MainWindow
 			OpenPalette();
 			e.Handled = true;
 		}
+		else if (e.Key == Key.Escape && SettingsPopup.IsOpen)
+		{
+			SettingsPopup.IsOpen = false;
+			e.Handled = true;
+		}
 		else if (e.Key == Key.Escape && PaletteOverlay.Visibility == Visibility.Visible)
 		{
 			ClosePalette();
@@ -453,6 +460,7 @@ public partial class MainWindow
 
 	private void OpenPalette()
 	{
+		SettingsPopup.IsOpen = false;
 		_index ??= BuildIndex();
 		PaletteBox.Text = "";
 		RefreshPalette();

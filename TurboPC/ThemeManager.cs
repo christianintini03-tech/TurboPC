@@ -33,7 +33,8 @@ public static class ThemeManager
 		Apply(force: true);
 		SystemEvents.UserPreferenceChanged += (object _, UserPreferenceChangedEventArgs e) =>
 		{
-			if (e.Category == UserPreferenceCategory.General && Preference == Auto)
+			// Nessun filtro sulla categoria: se il tema non è cambiato Apply non fa nulla.
+			if (Preference == Auto)
 			{
 				Application.Current?.Dispatcher.BeginInvoke(() => Apply(force: false));
 			}
