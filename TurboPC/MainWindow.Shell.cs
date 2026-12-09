@@ -239,20 +239,25 @@ public partial class MainWindow
 	{
 		// La Home non ha schede; nel tema Grafite la barra mostra comunque il titolo e la ricerca.
 		bool home = PageHub(_currentKey) == "home";
-		SubBar.Visibility = home && ThemeManager.IsLight ? Visibility.Collapsed : Visibility.Visible;
+		SubBar.Visibility = home && UseTopBar ? Visibility.Collapsed : Visibility.Visible;
 		SubTabs.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
 	}
 
 	// ---------- Tema ----------
 
-	/// <summary>Chiaro: sezioni in alto. Grafite: barra di icone a sinistra.</summary>
+	/// <summary>
+	/// Disposizione del menu. Entrambi i temi usano la barra di icone a sinistra con le schede in alto;
+	/// la barra con le sezioni in alto resta disponibile cambiando <see cref="UseTopBar"/>.
+	/// </summary>
+	private static bool UseTopBar => false;
+
 	private void ApplyThemeLayout()
 	{
-		bool light = ThemeManager.IsLight;
-		TopBar.Visibility = light ? Visibility.Visible : Visibility.Collapsed;
-		Rail.Visibility = light ? Visibility.Collapsed : Visibility.Visible;
-		HubTitle.Visibility = light ? Visibility.Collapsed : Visibility.Visible;
-		SubSearch.Visibility = light ? Visibility.Collapsed : Visibility.Visible;
+		bool topBar = UseTopBar;
+		TopBar.Visibility = topBar ? Visibility.Visible : Visibility.Collapsed;
+		Rail.Visibility = topBar ? Visibility.Collapsed : Visibility.Visible;
+		HubTitle.Visibility = topBar ? Visibility.Collapsed : Visibility.Visible;
+		SubSearch.Visibility = topBar ? Visibility.Collapsed : Visibility.Visible;
 		ApplySubBarVisibility();
 		ApplyTitleBar();
 	}
@@ -309,7 +314,7 @@ public partial class MainWindow
 		_syncingNav = false;
 		ThemeAutoDetail.Text = "Ora Windows è " + (ThemeManager.WindowsUsesLight() ? "chiaro → tema Chiaro" : "scuro → tema Grafite");
 		SettingsPopup.PlacementTarget = (UIElement)sender;
-		if (ThemeManager.IsLight)
+		if (UseTopBar)
 		{
 			SettingsPopup.Placement = PlacementMode.Bottom;
 			SettingsPopup.HorizontalOffset = -264;
@@ -567,8 +572,8 @@ public partial class MainWindow
 			string hub = Hubs.First((HubInfo h) => h.Key == p.Hub).Title;
 			list.Add(Entry(p.Icon, p.Title, "Apri la pagina · sezione " + hub, "Pagina", p.Key, hub + " " + PageKeywords.GetValueOrDefault(p.Key, "")));
 		}
-		list.Add(Entry("\uE790", "Tema Chiaro", "Bianco e blu, sezioni in alto", "Tema", "theme:light", "aspetto colori luce bianco"));
-		list.Add(Entry("\uE790", "Tema Grafite", "Nero e lime, barra di icone", "Tema", "theme:dark", "aspetto colori scuro nero dark"));
+		list.Add(Entry("\uE790", "Tema Chiaro", "Bianco e blu", "Tema", "theme:light", "aspetto colori luce bianco"));
+		list.Add(Entry("\uE790", "Tema Grafite", "Nero e lime", "Tema", "theme:dark", "aspetto colori scuro nero dark"));
 		list.Add(Entry("\uE790", "Tema: segui Windows", "Chiaro o Grafite come la modalità di Windows", "Tema", "theme:auto", "aspetto colori automatico sistema"));
 		void AddActions(string key, IEnumerable<ActionItem> items)
 		{

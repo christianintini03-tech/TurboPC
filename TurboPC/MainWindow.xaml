@@ -299,7 +299,7 @@
               </Border>
               <StackPanel>
                 <TextBlock Text="Chiaro" FontWeight="SemiBold" />
-                <TextBlock Text="Bianco e blu, sezioni in alto" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
+                <TextBlock Text="Fondo bianco, accento blu" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
               </StackPanel>
             </DockPanel>
           </RadioButton>
@@ -310,7 +310,7 @@
               </Border>
               <StackPanel>
                 <TextBlock Text="Grafite" FontWeight="SemiBold" />
-                <TextBlock Text="Nero e lime, barra di icone" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
+                <TextBlock Text="Fondo nero, accento lime" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
               </StackPanel>
             </DockPanel>
           </RadioButton>
