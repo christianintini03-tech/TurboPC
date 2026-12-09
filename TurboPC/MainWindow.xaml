@@ -247,11 +247,12 @@
       <DockPanel>
         <TextBlock Name="StVersion" DockPanel.Dock="Right" Foreground="{DynamicResource FaintBrush}" FontSize="11.5" VerticalAlignment="Center" />
         <StackPanel Orientation="Horizontal">
-          <StackPanel Style="{StaticResource StatusItem}" ToolTip="Uso del processore">
+          <StackPanel Style="{StaticResource StatusItem}" Name="StCpuItem" ToolTip="Uso del processore">
             <TextBlock Text="&#xE950;" Style="{StaticResource StatusIcon}" />
             <TextBlock Text="CPU" Style="{StaticResource StatLabel}" FontSize="11.5" />
             <TextBlock Name="StCpu" Text="--" Style="{StaticResource StatusValue}" />
             <ProgressBar Name="StCpuBar" Style="{StaticResource StatusMeter}" />
+            <TextBlock Name="StCpuTemp" Style="{StaticResource StatusValue}" Margin="10,0,0,0" Visibility="Collapsed" />
           </StackPanel>
           <StackPanel Style="{StaticResource StatusItem}" ToolTip="Memoria RAM in uso">
             <TextBlock Text="&#xEEA0;" Style="{StaticResource StatusIcon}" />
@@ -265,10 +266,11 @@
             <TextBlock Name="StGpu" Text="--" Style="{StaticResource StatusValue}" />
             <TextBlock Name="StGpuTemp" Style="{StaticResource StatusValue}" Margin="8,0,0,0" />
           </StackPanel>
-          <StackPanel Style="{StaticResource StatusItem}" ToolTip="Spazio libero sul disco di sistema">
+          <StackPanel Style="{StaticResource StatusItem}" Name="StDiskItem" ToolTip="Spazio libero sul disco di sistema">
             <TextBlock Text="&#xEDA2;" Style="{StaticResource StatusIcon}" />
             <TextBlock Name="StDiskLabel" Text="Disco" Style="{StaticResource StatLabel}" FontSize="11.5" />
             <TextBlock Name="StDisk" Text="--" Style="{StaticResource StatusValue}" />
+            <TextBlock Name="StDiskTemp" Style="{StaticResource StatusValue}" Margin="10,0,0,0" Visibility="Collapsed" />
           </StackPanel>
         </StackPanel>
       </DockPanel>

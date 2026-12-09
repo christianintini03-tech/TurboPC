@@ -361,6 +361,7 @@ public partial class MainWindow
 			StCpu.Text = cpu.ToString("0") + "%";
 			StCpuBar.Value = cpu;
 			StCpu.Foreground = Level(cpu, 80, 95);
+			UpdateStatusCpuTemp();
 
 			UpdateStatusGpu();
 
@@ -371,9 +372,74 @@ public partial class MainWindow
 				StDisk.Text = Fmt.Bytes(drive.AvailableFreeSpace) + " liberi";
 				StDisk.Foreground = freePct < 10 ? Palette.Danger : (freePct < 20 ? Palette.Warn : Palette.Text);
 			}
+			if (_statusTick % 10 == 1)
+			{
+				UpdateStatusDiskTemp();
+			}
 		}
 		catch
 		{
+		}
+	}
+
+	private int? _sysDisk;
+
+	private bool _diskTempBusy;
+
+	/// <summary>Temperatura CPU letta da MSI Afterburner, se è aperto; altrimenti la voce resta nascosta.</summary>
+	private void UpdateStatusCpuTemp()
+	{
+		double? t = CpuTemperature.Read();
+		if (!t.HasValue)
+		{
+			StCpuTemp.Visibility = Visibility.Collapsed;
+			StCpuItem.ToolTip = "Uso del processore. Per vedere anche la temperatura tieni aperto MSI Afterburner: Windows da solo non la rende disponibile ai programmi.";
+			return;
+		}
+		StCpuTemp.Text = t.Value.ToString("0") + " °C";
+		StCpuTemp.Foreground = t >= 90 ? Palette.Danger : (t >= 80 ? Palette.Warn : Palette.Ok);
+		StCpuTemp.Visibility = Visibility.Visible;
+		StCpuItem.ToolTip = "Uso e temperatura del processore (temperatura letta da " + CpuTemperature.Source + ")";
+	}
+
+	/// <summary>Temperatura dell'SSD di sistema (solo NVMe), letta in background ogni 20 secondi.</summary>
+	private async void UpdateStatusDiskTemp()
+	{
+		if (_diskTempBusy)
+		{
+			return;
+		}
+		_diskTempBusy = true;
+		try
+		{
+			if (!_sysDisk.HasValue)
+			{
+				HardwareSpecs h = await HardwareInfo.LoadAsync();
+				DiskInfo? sys = h.Disks.FirstOrDefault((DiskInfo d) => d.IsSystem);
+				if (sys == null || !sys.Bus.Equals("NVMe", StringComparison.OrdinalIgnoreCase))
+				{
+					return;
+				}
+				_sysDisk = sys.Number;
+			}
+			int disk = _sysDisk.Value;
+			int? t = await System.Threading.Tasks.Task.Run(() => DiskHealth.ReadNvmeTemp(disk));
+			if (!t.HasValue)
+			{
+				StDiskTemp.Visibility = Visibility.Collapsed;
+				return;
+			}
+			StDiskTemp.Text = t + " °C";
+			StDiskTemp.Foreground = t >= DiskInfo.SsdHotC + 5 ? Palette.Danger : (t >= DiskInfo.SsdHotC ? Palette.Warn : Palette.Ok);
+			StDiskTemp.Visibility = Visibility.Visible;
+			StDiskItem.ToolTip = "Spazio libero e temperatura dell'SSD di sistema";
+		}
+		catch
+		{
+		}
+		finally
+		{
+			_diskTempBusy = false;
 		}
 	}
 
