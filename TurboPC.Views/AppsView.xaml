@@ -12,11 +12,11 @@
         <StackPanel>
           <TextBlock Name="SummaryText" FontWeight="SemiBold" />
           <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
-            <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
             <Run Text="«Disinstalla» avvia il programma di rimozione ufficiale dell'app, che ti chiederà conferma." />
           </TextBlock>
           <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-            <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+            <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
             <Run Text="recuperi spazio su disco ed elimini servizi e avvii automatici che il programma si portava dietro." />
           </TextBlock>
         </StackPanel>
@@ -28,7 +28,7 @@
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <Border Style="{StaticResource IconTile}" Width="36" Height="36">
-            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" />
           </Border>
           <StackPanel Grid.Column="1" Margin="14,0,0,0">
             <TextBlock FontWeight="SemiBold" FontSize="14" Text="Devi formattare il PC? Salva l'elenco dei programmi" />
@@ -37,7 +37,7 @@
               <Button Name="ExportBtn" Content="Salva elenco programmi…" Style="{StaticResource Primary}" Margin="0,0,10,0" Click="Export_Click" />
               <Button Name="ImportBtn" Content="Reinstalla da un elenco salvato…" Style="{StaticResource Ghost}" Click="Import_Click" />
             </WrapPanel>
-            <TextBlock Name="ExportStatus" Foreground="{StaticResource SubBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+            <TextBlock Name="ExportStatus" Foreground="{DynamicResource SubBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
           </StackPanel>
         </Grid>
       </Border>
@@ -48,7 +48,7 @@
         </Grid.ColumnDefinitions>
         <Grid>
           <TextBox Name="SearchBox" TextChanged="Search_Changed" />
-          <TextBlock Name="SearchHint" Text="Cerca un programma…" Foreground="#5F6C80" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+          <TextBlock Name="SearchHint" Text="Cerca un programma…" Foreground="{DynamicResource FaintBrush}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
         </Grid>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
           <RadioButton Name="SortName" Content="Per nome" Style="{StaticResource Chip}" GroupName="AppSort" IsChecked="True" Margin="0,0,8,0" Checked="Sort_Changed" />
@@ -69,7 +69,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
-                  <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Details}" />
+                  <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Details}" />
                 </StackPanel>
                 <TextBlock Grid.Column="1" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,16,0" Text="{Binding SizeText}" />
                 <Button Grid.Column="2" Content="Disinstalla" Style="{StaticResource Ghost}" Padding="12,6" VerticalAlignment="Center" Click="Uninstall_Click" />

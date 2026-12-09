@@ -262,8 +262,8 @@ public partial class StressView : UserControl, IPage
 			});
 		}
 		SsdTemp.Text = _ssdTemp.HasValue ? $"{_ssdTemp} °C" : (_ssdDisk.HasValue ? "…" : "n.d.");
-		SsdTemp.Foreground = (_ssdTemp >= 75) ? Palette.Danger : ((_ssdTemp >= DiskInfo.SsdHotC) ? Palette.Warn : (Brush)FindResource("TextBrush"));
-		GpuTemp.Foreground = (_lastGpu?.TempC >= 85) ? Palette.Danger : ((_lastGpu?.TempC >= 80) ? Palette.Warn : (Brush)FindResource("TextBrush"));
+		SsdTemp.Foreground = (_ssdTemp >= 75) ? Palette.Danger : ((_ssdTemp >= DiskInfo.SsdHotC) ? Palette.Warn : Palette.Text);
+		GpuTemp.Foreground = (_lastGpu?.TempC >= 85) ? Palette.Danger : ((_lastGpu?.TempC >= 80) ? Palette.Warn : Palette.Text);
 		if (_running)
 		{
 			RunningTick();
@@ -597,7 +597,7 @@ public partial class StressView : UserControl, IPage
 		else if (_stopReason != null)
 		{
 			title = $"Test {_stopReason} dopo {(int)dur.TotalMinutes} min {dur.Seconds} s.";
-			brush = (Brush)FindResource("TextBrush");
+			brush = Palette.Text;
 		}
 		else if (problems.Count == 0)
 		{

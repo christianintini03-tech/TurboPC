@@ -138,7 +138,8 @@ public class LineChart : FrameworkElement
 			{
 				continue;
 			}
-			Pen pen = new Pen(s.Brush, 2) { LineJoin = PenLineJoin.Round };
+			// Copia del colore: congelare la penna congelerebbe anche il pennello condiviso del tema.
+			Pen pen = new Pen(s.Brush.IsFrozen ? s.Brush : s.Brush.CloneCurrentValue(), 2) { LineJoin = PenLineJoin.Round };
 			pen.Freeze();
 			StreamGeometry g = new StreamGeometry();
 			using (StreamGeometryContext c = g.Open())

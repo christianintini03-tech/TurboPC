@@ -29,10 +29,10 @@
           </Grid.ColumnDefinitions>
           <StackPanel VerticalAlignment="Center">
             <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap">
-              <Run Text="Prima di iniziare: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+              <Run Text="Prima di iniziare: " FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" />
               <Run Text="chiudi giochi e programmi pesanti, così i risultati sono affidabili. Durante i test il PC lavora al massimo per alcuni secondi e le ventole possono accelerare: è normale. Il test dei dischi scrive un file temporaneo di 1 GB che viene subito eliminato. Ogni misura viene ripetuta più volte e si tiene il valore centrale, così i risultati sono confrontabili tra PC diversi." />
             </TextBlock>
-            <TextBlock Name="ConditionsText" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Visibility="Collapsed" />
+            <TextBlock Name="ConditionsText" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
             <StackPanel Name="BusyPanel" Margin="0,10,0,0" Visibility="Collapsed">
               <TextBlock Name="StatusText" FontWeight="SemiBold" />
               <ProgressBar IsIndeterminate="True" Height="4" Margin="0,8,0,0" />
@@ -51,7 +51,7 @@
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
-            <TextBlock Text="Punteggio complessivo" Foreground="{StaticResource SubBrush}" FontSize="12" />
+            <TextBlock Text="Punteggio complessivo" Foreground="{DynamicResource SubBrush}" FontSize="12" />
             <TextBlock Name="ScoreValue" Text="—" FontSize="30" FontWeight="SemiBold" />
           </StackPanel>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -77,7 +77,7 @@
               <Button Name="CopyBtn" Content="Copia risultati" Style="{StaticResource Ghost}" Padding="12,5" Margin="8,0,0,0" Click="Copy_Click" />
             </StackPanel>
           </Grid>
-          <TextBlock Name="StatusLine" Foreground="{StaticResource SubBrush}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+          <TextBlock Name="StatusLine" Foreground="{DynamicResource SubBrush}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
         </StackPanel>
       </Border>
       <Border Name="CompareCard" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,0,8" Visibility="Collapsed">
@@ -88,7 +88,7 @@
           </Grid>
           <WrapPanel Name="CompareDescriptions" Margin="0,10,0,4" />
           <ContentControl Name="CompareHost" />
-          <TextBlock Name="CompareNote" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Visibility="Collapsed" />
+          <TextBlock Name="CompareNote" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
           <TextBlock Style="{StaticResource Sub}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12" Text="In verde il migliore di ogni test. Con due PC, «uguale» = differenza entro la normale variazione delle misure. Il disco confrontato è sempre quello di Windows." />
         </StackPanel>
       </Border>
@@ -167,7 +167,7 @@
         </StackPanel>
         <Button Name="HealthBtn" Content="Controlla salute" Style="{StaticResource Primary}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="Health_Click" />
       </Grid>
-      <TextBlock Name="HealthStatus" Foreground="{StaticResource SubBrush}" Margin="0,4,0,8" />
+      <TextBlock Name="HealthStatus" Foreground="{DynamicResource SubBrush}" Margin="0,4,0,8" />
       <ItemsControl Name="HealthList">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
@@ -181,13 +181,13 @@
                 <Border Background="{Binding VerdictBrush}" CornerRadius="4,0,0,4" />
                 <StackPanel Grid.Column="1" Margin="16,14,10,14">
                   <TextBlock Style="{StaticResource H2}" Text="{Binding Name}" />
-                  <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,3,0,0" Text="{Binding Header}" />
+                  <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,3,0,0" Text="{Binding Header}" />
                   <TextBlock FontWeight="SemiBold" Margin="0,8,0,0" Foreground="{Binding VerdictBrush}" Text="{Binding Verdict}" />
                   <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="20" Text="{Binding StatsText}" />
-                  <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Text="{Binding ProblemsText}" Visibility="{Binding HasProblems, Converter={StaticResource BoolVis}}" />
+                  <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Text="{Binding ProblemsText}" Visibility="{Binding HasProblems, Converter={StaticResource BoolVis}}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,14,18,14" VerticalAlignment="Center" Visibility="{Binding HasLife, Converter={StaticResource BoolVis}}">
-                  <TextBlock Text="Vita residua" Foreground="{StaticResource SubBrush}" FontSize="12" HorizontalAlignment="Right" />
+                  <TextBlock Text="Vita residua" Foreground="{DynamicResource SubBrush}" FontSize="12" HorizontalAlignment="Right" />
                   <TextBlock Text="{Binding LifeText}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{Binding LifeBrush}" />
                   <ProgressBar Maximum="100" Value="{Binding LifeBar, Mode=OneWay}" Margin="0,6,0,0" />
                 </StackPanel>

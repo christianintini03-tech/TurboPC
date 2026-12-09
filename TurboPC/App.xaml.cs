@@ -12,6 +12,7 @@ public partial class App : Application
 		//IL_0012: Expected Obj, but got Unknown
 		DispatcherUnhandledException += OnUnhandledException;
 		AppSettings.Load();
+		ThemeManager.Init();
 		History.Load();
 		base.OnStartup(e);
 	}

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -36,10 +37,6 @@ public sealed class PaletteEntry
 /// <summary>Cornice della finestra: ricerca, menu richiudibile, barra di stato, animazione tra le pagine.</summary>
 public partial class MainWindow
 {
-	private const double SidebarWide = 248;
-
-	private const double SidebarNarrow = 68;
-
 	/// <summary>Parole in più per trovare le pagine anche con termini diversi dal titolo.</summary>
 	private static readonly Dictionary<string, string> PageKeywords = new Dictionary<string, string>
 	{
@@ -74,6 +71,48 @@ public partial class MainWindow
 
 	private int _statusTick;
 
+	/// <summary>Una pagina del programma: chiave usata da Create(), titolo, icona e sezione.</summary>
+	private sealed record PageInfo(string Key, string Title, string Icon, string Hub);
+
+	/// <summary>Una sezione: raggruppa più pagine sotto un'unica voce.</summary>
+	private sealed record HubInfo(string Key, string Title, string Icon);
+
+	private static readonly HubInfo[] Hubs =
+	{
+		new HubInfo("home", "Home", ""),
+		new HubInfo("pulizia", "Pulizia", ""),
+		new HubInfo("ottimizza", "Ottimizza", ""),
+		new HubInfo("sistema", "Sistema", ""),
+		new HubInfo("strumenti", "Strumenti", "")
+	};
+
+	private static readonly PageInfo[] Pages =
+	{
+		new PageInfo("home", "Home", "", "home"),
+		new PageInfo("clean", "Pulizia", "", "pulizia"),
+		new PageInfo("storage", "Archiviazione", "", "pulizia"),
+		new PageInfo("folder", "Analisi cartella", "", "pulizia"),
+		new PageInfo("apps", "App installate", "", "pulizia"),
+		new PageInfo("tweaks", "Ottimizzazioni", "", "ottimizza"),
+		new PageInfo("startup", "Avvio automatico", "", "ottimizza"),
+		new PageInfo("processes", "Processi", "", "ottimizza"),
+		new PageInfo("diagnosis", "Diagnosi problemi", "", "sistema"),
+		new PageInfo("drivers", "Driver e aggiornamenti", "", "sistema"),
+		new PageInfo("bench", "Benchmark e salute", "", "sistema"),
+		new PageInfo("stress", "Stress test", "", "sistema"),
+		new PageInfo("repair", "Protezione e riparazione", "", "strumenti"),
+		new PageInfo("network", "Rete", "", "strumenti"),
+		new PageInfo("tools", "Strumenti", "", "strumenti"),
+		new PageInfo("history", "Cronologia e impostazioni", "", "strumenti")
+	};
+
+	/// <summary>Ultima pagina aperta in ogni sezione: cliccando la sezione si torna lì.</summary>
+	private readonly Dictionary<string, string> _lastInHub = new Dictionary<string, string>();
+
+	private string _currentKey = "";
+
+	private bool _syncingNav;
+
 	private void InitShell()
 	{
 		string version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
@@ -84,7 +123,10 @@ public partial class MainWindow
 		}
 		StVersion.Text = "TurboPC " + version;
 		StDiskLabel.Text = "Disco " + SystemInfo.SystemDrive;
-		ApplySidebar(AppSettings.Current.SidebarCollapsed, animate: false);
+		BuildHubButtons();
+		ApplyThemeLayout();
+		ThemeManager.Changed += OnThemeChanged;
+		Closed += (object? _, EventArgs _) => ThemeManager.Changed -= OnThemeChanged;
 		PreviewKeyDown += Window_PreviewKeyDown;
 		_statusTimer.Tick += (object? _, EventArgs _) => UpdateStatus();
 		Loaded += (object _, RoutedEventArgs _) =>
@@ -106,43 +148,194 @@ public partial class MainWindow
 		}
 	}
 
-	// ---------- Menu laterale richiudibile ----------
+	// ---------- Navigazione a sezioni ----------
 
-	private void Collapse_Click(object sender, RoutedEventArgs e) => ToggleSidebar();
-
-	private void LogoTile_Click(object sender, MouseButtonEventArgs e) => ToggleSidebar();
-
-	private void ToggleSidebar()
+	private void BuildHubButtons()
 	{
-		bool collapsed = !AppSettings.Current.SidebarCollapsed;
-		AppSettings.Current.SidebarCollapsed = collapsed;
-		AppSettings.Current.Save();
-		ApplySidebar(collapsed, animate: true);
+		foreach (HubInfo hub in Hubs)
+		{
+			var top = new RadioButton { Content = hub.Title, Tag = hub.Key, Style = (Style)FindResource("HubTab") };
+			top.Checked += Hub_Checked;
+			TopHubs.Children.Add(top);
+			var rail = new RadioButton { Tag = hub.Icon, CommandParameter = hub.Key, ToolTip = hub.Title, Style = (Style)FindResource("RailButton") };
+			rail.Checked += Hub_Checked;
+			RailHubs.Children.Add(rail);
+		}
 	}
 
-	private void ApplySidebar(bool collapsed, bool animate)
+	private void Hub_Checked(object sender, RoutedEventArgs e)
 	{
-		SideCol.Width = new GridLength(collapsed ? SidebarNarrow : SidebarWide);
-		Visibility hide = collapsed ? Visibility.Collapsed : Visibility.Visible;
-		LogoText.Visibility = hide;
-		CollapseBtn.Visibility = hide;
-		OsText.Visibility = hide;
-		SearchBtn.Tag = collapsed ? "collapsed" : null;
-		foreach (UIElement child in NavPanel.Children)
+		if (_syncingNav || sender is not RadioButton rb)
 		{
-			if (child is TextBlock label)
+			return;
+		}
+		string hub = (rb.CommandParameter as string) ?? (rb.Tag as string) ?? "home";
+		string key = _lastInHub.GetValueOrDefault(hub) ?? Pages.First((PageInfo p) => p.Hub == hub).Key;
+		Navigate(key);
+	}
+
+	private void SubTab_Checked(object sender, RoutedEventArgs e)
+	{
+		if (!_syncingNav && sender is RadioButton { CommandParameter: string key })
+		{
+			Navigate(key);
+		}
+	}
+
+	/// <summary>Apre una pagina per chiave (usato da menu, Home e ricerca).</summary>
+	public void Navigate(string key)
+	{
+		PageInfo page = Pages.FirstOrDefault((PageInfo p) => p.Key == key) ?? Pages[0];
+		_lastInHub[page.Hub] = page.Key;
+		bool hubChanged = _currentKey.Length == 0 || PageHub(_currentKey) != page.Hub;
+		_currentKey = page.Key;
+		_syncingNav = true;
+		try
+		{
+			foreach (RadioButton rb in TopHubs.Children.OfType<RadioButton>())
 			{
-				label.Visibility = hide;
+				rb.IsChecked = (rb.Tag as string) == page.Hub;
 			}
-			else if (child is RadioButton rb)
+			foreach (RadioButton rb in RailHubs.Children.OfType<RadioButton>())
 			{
-				rb.ToolTip = collapsed ? rb.Content : null;
+				rb.IsChecked = (rb.CommandParameter as string) == page.Hub;
+			}
+			if (hubChanged || SubTabs.Children.Count == 0)
+			{
+				BuildSubTabs(page.Hub);
+			}
+			foreach (RadioButton rb in SubTabs.Children.OfType<RadioButton>())
+			{
+				rb.IsChecked = (rb.CommandParameter as string) == page.Key;
 			}
 		}
-		if (animate)
+		finally
 		{
-			AnimatePageIn();
+			_syncingNav = false;
 		}
+		ApplySubBarVisibility();
+		Show(page.Key);
+	}
+
+	private static string PageHub(string key)
+	{
+		return Pages.FirstOrDefault((PageInfo p) => p.Key == key)?.Hub ?? "home";
+	}
+
+	private void BuildSubTabs(string hub)
+	{
+		SubTabs.Children.Clear();
+		HubTitle.Text = Hubs.First((HubInfo h) => h.Key == hub).Title;
+		foreach (PageInfo p in Pages.Where((PageInfo p) => p.Hub == hub))
+		{
+			var rb = new RadioButton { Content = p.Title, Tag = p.Icon, CommandParameter = p.Key, Style = (Style)FindResource("SubTab") };
+			rb.Checked += SubTab_Checked;
+			SubTabs.Children.Add(rb);
+		}
+	}
+
+	private void ApplySubBarVisibility()
+	{
+		// La Home non ha schede; nel tema Grafite la barra mostra comunque il titolo e la ricerca.
+		bool home = PageHub(_currentKey) == "home";
+		SubBar.Visibility = home && ThemeManager.IsLight ? Visibility.Collapsed : Visibility.Visible;
+		SubTabs.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+	}
+
+	// ---------- Tema ----------
+
+	/// <summary>Chiaro: sezioni in alto. Grafite: barra di icone a sinistra.</summary>
+	private void ApplyThemeLayout()
+	{
+		bool light = ThemeManager.IsLight;
+		TopBar.Visibility = light ? Visibility.Visible : Visibility.Collapsed;
+		Rail.Visibility = light ? Visibility.Collapsed : Visibility.Visible;
+		HubTitle.Visibility = light ? Visibility.Collapsed : Visibility.Visible;
+		SubSearch.Visibility = light ? Visibility.Collapsed : Visibility.Visible;
+		ApplySubBarVisibility();
+		ApplyTitleBar();
+	}
+
+	private void OnThemeChanged()
+	{
+		ApplyThemeLayout();
+		// I grafici disegnano i colori a mano: vanno ridisegnati, anche nelle pagine non visibili.
+		foreach (UserControl page in _pages.Values)
+		{
+			InvalidateCharts(page);
+		}
+	}
+
+	private static void InvalidateCharts(DependencyObject root)
+	{
+		foreach (object child in LogicalTreeHelper.GetChildren(root))
+		{
+			if (child is TurboPC.Views.LineChart chart)
+			{
+				chart.InvalidateVisual();
+			}
+			if (child is DependencyObject d)
+			{
+				InvalidateCharts(d);
+			}
+		}
+	}
+
+	/// <summary>Barra del titolo di Windows chiara o scura come il tema.</summary>
+	private void ApplyTitleBar()
+	{
+		try
+		{
+			IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+			if (hwnd != IntPtr.Zero)
+			{
+				int dark = ThemeManager.IsLight ? 0 : 1;
+				Native.DwmSetWindowAttribute(hwnd, 20, ref dark, 4);
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	private void Gear_Click(object sender, RoutedEventArgs e)
+	{
+		string pref = ThemeManager.Preference;
+		_syncingNav = true;
+		ThemeAuto.IsChecked = pref == ThemeManager.Auto;
+		ThemeLight.IsChecked = pref == ThemeManager.Light;
+		ThemeDark.IsChecked = pref == ThemeManager.Dark;
+		_syncingNav = false;
+		ThemeAutoDetail.Text = "Ora Windows è " + (ThemeManager.WindowsUsesLight() ? "chiaro → tema Chiaro" : "scuro → tema Grafite");
+		SettingsPopup.PlacementTarget = (UIElement)sender;
+		if (ThemeManager.IsLight)
+		{
+			SettingsPopup.Placement = PlacementMode.Bottom;
+			SettingsPopup.HorizontalOffset = -264;
+			SettingsPopup.VerticalOffset = 8;
+		}
+		else
+		{
+			SettingsPopup.Placement = PlacementMode.Right;
+			SettingsPopup.HorizontalOffset = 12;
+			SettingsPopup.VerticalOffset = -200;
+		}
+		SettingsPopup.IsOpen = true;
+	}
+
+	private void ThemeOption_Checked(object sender, RoutedEventArgs e)
+	{
+		if (!_syncingNav && sender is RadioButton { Tag: string pref })
+		{
+			ThemeManager.SetPreference(pref);
+			SettingsPopup.IsOpen = false;
+		}
+	}
+
+	private void OpenHistory_Click(object sender, RoutedEventArgs e)
+	{
+		SettingsPopup.IsOpen = false;
+		Navigate("history");
 	}
 
 	// ---------- Barra di stato ----------
@@ -169,7 +362,7 @@ public partial class MainWindow
 				var drive = new DriveInfo(SystemInfo.SystemDrive + Path.DirectorySeparatorChar);
 				double freePct = 100.0 * drive.AvailableFreeSpace / Math.Max(1L, drive.TotalSize);
 				StDisk.Text = Fmt.Bytes(drive.AvailableFreeSpace) + " liberi";
-				StDisk.Foreground = freePct < 10 ? Palette.Danger : (freePct < 20 ? Palette.Warn : (Brush)FindResource("TextBrush"));
+				StDisk.Foreground = freePct < 10 ? Palette.Danger : (freePct < 20 ? Palette.Warn : Palette.Text);
 			}
 		}
 		catch
@@ -236,7 +429,7 @@ public partial class MainWindow
 		{
 			return Palette.Warn;
 		}
-		return (Brush)FindResource("TextBrush");
+		return Palette.Text;
 	}
 
 	// ---------- Ricerca rapida (Ctrl+K) ----------
@@ -247,11 +440,6 @@ public partial class MainWindow
 		if (ctrl && (e.Key == Key.K || e.Key == Key.F))
 		{
 			OpenPalette();
-			e.Handled = true;
-		}
-		else if (ctrl && e.Key == Key.B)
-		{
-			ToggleSidebar();
 			e.Handled = true;
 		}
 		else if (e.Key == Key.Escape && PaletteOverlay.Visibility == Visibility.Visible)
@@ -329,6 +517,11 @@ public partial class MainWindow
 		if (PaletteList.SelectedItem is PaletteEntry entry)
 		{
 			ClosePalette();
+			if (entry.Key.StartsWith("theme:", StringComparison.Ordinal))
+			{
+				ThemeManager.SetPreference(entry.Key.Substring(6));
+				return;
+			}
 			Navigate(entry.Key);
 		}
 	}
@@ -360,13 +553,15 @@ public partial class MainWindow
 	{
 		var list = new List<PaletteEntry>();
 		var pageTitles = new Dictionary<string, string>();
-		foreach (RadioButton rb in NavPanel.Children.OfType<RadioButton>())
+		foreach (PageInfo p in Pages)
 		{
-			string key = rb.CommandParameter as string ?? "";
-			string title = rb.Content as string ?? key;
-			pageTitles[key] = title;
-			list.Add(Entry(rb.Tag as string ?? "", title, "Apri la pagina", "Pagina", key, PageKeywords.GetValueOrDefault(key, "")));
+			pageTitles[p.Key] = p.Title;
+			string hub = Hubs.First((HubInfo h) => h.Key == p.Hub).Title;
+			list.Add(Entry(p.Icon, p.Title, "Apri la pagina · sezione " + hub, "Pagina", p.Key, hub + " " + PageKeywords.GetValueOrDefault(p.Key, "")));
 		}
+		list.Add(Entry("\uE790", "Tema Chiaro", "Bianco e blu, sezioni in alto", "Tema", "theme:light", "aspetto colori luce bianco"));
+		list.Add(Entry("\uE790", "Tema Grafite", "Nero e lime, barra di icone", "Tema", "theme:dark", "aspetto colori scuro nero dark"));
+		list.Add(Entry("\uE790", "Tema: segui Windows", "Chiaro o Grafite come la modalità di Windows", "Tema", "theme:auto", "aspetto colori automatico sistema"));
 		void AddActions(string key, IEnumerable<ActionItem> items)
 		{
 			string where = pageTitles.GetValueOrDefault(key, key);

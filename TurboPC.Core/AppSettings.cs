@@ -12,6 +12,9 @@ public class AppSettings
 	/// <summary>Menu laterale ridotto alle sole icone.</summary>
 	public bool SidebarCollapsed { get; set; }
 
+	/// <summary>Tema: "auto" (segue Windows), "light" (A Chiaro) o "dark" (B Grafite).</summary>
+	public string Theme { get; set; } = "auto";
+
 	public static AppSettings Current { get; private set; } = new AppSettings();
 
 	private static string FilePath => Path.Combine(History.DataDir, "impostazioni.json");

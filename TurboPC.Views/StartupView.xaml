@@ -12,15 +12,15 @@
         <StackPanel>
           <TextBlock Name="SummaryText" FontWeight="SemiBold" />
           <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
-            <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
             <Run Text="spegnendo un interruttore l'app non si avvia più insieme a Windows. Non viene disinstallata e puoi aprirla quando vuoi." />
           </TextBlock>
           <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-            <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+            <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
             <Run Text="accensione più rapida e più RAM libera. È l'intervento che di solito fa la differenza maggiore su un PC lento." />
           </TextBlock>
           <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-            <Run Text="Da sapere: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+            <Run Text="Da sapere: " FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" />
             <Run Text="lascia attivi antivirus, driver audio/video e i servizi cloud che vuoi sempre sincronizzati." />
           </TextBlock>
         </StackPanel>
@@ -39,10 +39,10 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                   <TextBlock Style="{StaticResource H2}" Text="{Binding Name}" />
-                  <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" Text="{Binding Command}" ToolTip="{Binding Command}" />
-                  <TextBlock Foreground="#5F6C80" FontSize="11" Margin="0,2,0,0" Text="{Binding Source}" />
+                  <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" Text="{Binding Command}" ToolTip="{Binding Command}" />
+                  <TextBlock Foreground="{DynamicResource FaintBrush}" FontSize="11" Margin="0,2,0,0" Text="{Binding Source}" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" Margin="16,0,12,0" Text="{Binding StateText}" />
+                <TextBlock Grid.Column="1" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Margin="16,0,12,0" Text="{Binding StateText}" />
                 <ToggleButton Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="Toggle_Click" />
               </Grid>
             </Border>

@@ -33,56 +33,16 @@ public partial class MainWindow : Window, IComponentConnector
 		InitializeComponent();
 		SourceInitialized += (object? _, EventArgs _) =>
 		{
-			UseDarkTitleBar();
+			ApplyTitleBar();
 		};
-		OsText.Text = SystemInfo.OsName;
 		InitShell();
 		_ready = true;
-		NavHome.IsChecked = true;
+		Navigate("home");
 		_smartTimer.Tick += async (object? _, EventArgs _) =>
 		{
 			await SmartBoostTickAsync();
 		};
 		_smartTimer.Start();
-	}
-
-	private void UseDarkTitleBar()
-	{
-		try
-		{
-			int attrValue = 1;
-			Native.DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref attrValue, 4);
-		}
-		catch
-		{
-		}
-	}
-
-	private void Nav_Checked(object sender, RoutedEventArgs e)
-	{
-		if (_ready && sender is RadioButton { CommandParameter: string commandParameter })
-		{
-			Show(commandParameter);
-		}
-	}
-
-	public void Navigate(string key)
-	{
-		foreach (RadioButton item in NavPanel.Children.OfType<RadioButton>())
-		{
-			if (item.CommandParameter as string == key)
-			{
-				if (item.IsChecked == true)
-				{
-					Show(key);
-				}
-				else
-				{
-					item.IsChecked = true;
-				}
-				break;
-			}
-		}
 	}
 
 	private void Show(string key)

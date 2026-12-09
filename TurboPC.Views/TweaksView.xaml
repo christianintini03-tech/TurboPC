@@ -23,18 +23,18 @@
       <Border Style="{StaticResource Card}" Margin="0,14,0,14" Padding="16,12">
         <WrapPanel>
           <TextBlock Name="SummaryText" FontWeight="SemiBold" Margin="0,0,24,0" VerticalAlignment="Center" />
-          <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource OkBrush}">
-            <TextBlock Text="Sicuro" Foreground="{StaticResource OkBrush}" FontSize="11" FontWeight="SemiBold" />
+          <Border Style="{StaticResource Badge}" BorderBrush="{DynamicResource OkBrush}">
+            <TextBlock Text="Sicuro" Foreground="{DynamicResource OkBrush}" FontSize="11" FontWeight="SemiBold" />
           </Border>
-          <TextBlock Text="nessun effetto collaterale" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" Margin="0,0,18,0" />
-          <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource WarnBrush}">
-            <TextBlock Text="Moderato" Foreground="{StaticResource WarnBrush}" FontSize="11" FontWeight="SemiBold" />
+          <TextBlock Text="nessun effetto collaterale" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Margin="0,0,18,0" />
+          <Border Style="{StaticResource Badge}" BorderBrush="{DynamicResource WarnBrush}">
+            <TextBlock Text="Moderato" Foreground="{DynamicResource WarnBrush}" FontSize="11" FontWeight="SemiBold" />
           </Border>
-          <TextBlock Text="rinunci a una funzione" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" Margin="0,0,18,0" />
-          <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource DangerBrush}">
-            <TextBlock Text="Avanzato" Foreground="{StaticResource DangerBrush}" FontSize="11" FontWeight="SemiBold" />
+          <TextBlock Text="rinunci a una funzione" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Margin="0,0,18,0" />
+          <Border Style="{StaticResource Badge}" BorderBrush="{DynamicResource DangerBrush}">
+            <TextBlock Text="Avanzato" Foreground="{DynamicResource DangerBrush}" FontSize="11" FontWeight="SemiBold" />
           </Border>
-          <TextBlock Text="utile solo in casi specifici" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="utile solo in casi specifici" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" />
         </WrapPanel>
       </Border>
       <WrapPanel Name="ChipPanel" Margin="0,0,0,6" />
@@ -55,23 +55,23 @@
                     <Border Style="{StaticResource Badge}" BorderBrush="{Binding RiskBrush}">
                       <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding RiskText}" Foreground="{Binding RiskBrush}" />
                     </Border>
-                    <Border Style="{StaticResource Badge}" BorderBrush="{StaticResource AccentBrush}" Visibility="{Binding Recommended, Converter={StaticResource BoolVis}}">
-                      <TextBlock Text="Consigliata" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="SemiBold" />
+                    <Border Style="{StaticResource Badge}" BorderBrush="{DynamicResource AccentBrush}" Visibility="{Binding Recommended, Converter={StaticResource BoolVis}}">
+                      <TextBlock Text="Consigliata" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="SemiBold" />
                     </Border>
                     <Border Style="{StaticResource Badge}" Visibility="{Binding HasRestart, Converter={StaticResource BoolVis}}">
-                      <TextBlock Foreground="{StaticResource SubBrush}" FontSize="11" Text="{Binding RestartText}" />
+                      <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="11" Text="{Binding RestartText}" />
                     </Border>
                   </WrapPanel>
                   <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0">
-                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                     <Run Text="{Binding WhatItDoes, Mode=OneWay}" />
                   </TextBlock>
                   <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0">
-                    <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+                    <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
                     <Run Text="{Binding Benefit, Mode=OneWay}" />
                   </TextBlock>
                   <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Visibility="{Binding HasNote, Converter={StaticResource BoolVis}}">
-                    <Run Text="Da sapere: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+                    <Run Text="Da sapere: " FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" />
                     <Run Text="{Binding Note, Mode=OneWay}" />
                   </TextBlock>
                 </StackPanel>

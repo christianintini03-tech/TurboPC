@@ -22,7 +22,7 @@
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource IconTile}" VerticalAlignment="Top">
-              <TextBlock Text="&#xE977;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Text="&#xE977;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" />
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0">
               <TextBlock Name="PcTitle" Style="{StaticResource H2}" TextWrapping="Wrap" />
@@ -39,7 +39,7 @@
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource IconTile}" VerticalAlignment="Top">
-              <TextBlock Text="&#xE777;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Text="&#xE777;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" />
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0">
               <TextBlock Text="Driver disponibili su Windows Update" Style="{StaticResource H2}" />
@@ -48,11 +48,11 @@
                 <Button Name="SearchBtn" Content="Cerca aggiornamenti driver" Style="{StaticResource Primary}" Margin="0,0,10,0" Click="Search_Click" />
                 <Button Name="InstallBtn" Content="Installa selezionati" Style="{StaticResource Primary}" Margin="0,0,10,0" Visibility="Collapsed" Click="Install_Click" />
               </WrapPanel>
-              <TextBlock Name="WuStatus" Foreground="{StaticResource SubBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+              <TextBlock Name="WuStatus" Foreground="{DynamicResource SubBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
               <ItemsControl Name="UpdatesList" Margin="0,6,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8">
                       <Grid>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="Auto" />
@@ -61,7 +61,7 @@
                         <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" />
                         <StackPanel Grid.Column="1">
                           <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
-                          <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,2,0,0" Text="{Binding Details}" />
+                          <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" Text="{Binding Details}" />
                         </StackPanel>
                       </Grid>
                     </Border>
@@ -85,7 +85,7 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <Border Style="{StaticResource IconTile}">
-                    <TextBlock Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" Text="{Binding Icon}" />
+                    <TextBlock Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" Text="{Binding Icon}" />
                   </Border>
                   <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource H2}" Text="{Binding Title}" />
@@ -100,7 +100,7 @@
 
         <TextBlock Text="Driver installati" Style="{StaticResource H2}" FontSize="17" Margin="0,16,0,4" />
         <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,10" TextWrapping="Wrap" Text="Esclusi i driver generici di Microsoft, che si aggiornano insieme a Windows. Un driver vecchio non è per forza un problema: aggiornalo se il dispositivo dà problemi o se il produttore ne pubblica uno nuovo." />
-        <TextBlock Name="InstalledStatus" Foreground="{StaticResource SubBrush}" Margin="0,0,0,8" />
+        <TextBlock Name="InstalledStatus" Foreground="{DynamicResource SubBrush}" Margin="0,0,0,8" />
         <ItemsControl Name="InstalledList">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
@@ -111,9 +111,9 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Text="{Binding ClassLabel}" />
+                    <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Text="{Binding ClassLabel}" />
                     <TextBlock FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding DeviceText}" />
-                    <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Details}" />
+                    <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Details}" />
                   </StackPanel>
                   <TextBlock Grid.Column="1" FontSize="12" VerticalAlignment="Center" Margin="16,0,0,0" Text="{Binding AgeText}" Foreground="{Binding AgeBrush}" />
                 </Grid>
@@ -132,7 +132,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <Border Width="28" Height="28" CornerRadius="7" Background="#0FFFFFFF">
+          <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource HoverBrush}">
             <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=icon}" Foreground="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=brush}" />
           </Border>
           <TextBlock Name="OutputTitle" Grid.Column="1" Margin="12,0" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

@@ -616,7 +616,7 @@ public partial class BenchmarkView : UserControl, IPage
 			});
 		}
 		bool pair = cols.Count == 2;
-		Brush sub = (Brush)FindResource("SubBrush");
+		Brush sub = Palette.Sub;
 		Grid g = new Grid();
 		g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.2, GridUnitType.Star) });
 		foreach (Column _ in cols)

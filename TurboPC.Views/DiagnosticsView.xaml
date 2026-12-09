@@ -32,7 +32,7 @@
             <Button Name="RestoreBtn" Style="{StaticResource Ghost}" Padding="12,6" Margin="0,0,8,0" Visibility="Collapsed" Click="Restore_Click" ToolTip="Rimette nell'elenco i problemi che avevi eliminato." />
             <Button Name="ClearLogBtn" Content="Svuota il registro eventi…" Style="{StaticResource Ghost}" Padding="12,6" Click="ClearLog_Click" ToolTip="Cancella tutti gli eventi di Sistema e Applicazioni (con copia di sicurezza) e riparte da zero." />
           </WrapPanel>
-          <TextBlock Name="StatusText" Grid.Column="1" Foreground="{StaticResource SubBrush}" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock Name="StatusText" Grid.Column="1" Foreground="{DynamicResource SubBrush}" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
         </Grid>
         <Border Name="SummaryCard" Style="{StaticResource Card}" Margin="0,0,0,14" Padding="18,14" Visibility="Collapsed">
           <Grid>
@@ -81,18 +81,18 @@
                           <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding SeverityText}" Foreground="{Binding SeverityBrush}" />
                         </Border>
                       </WrapPanel>
-                      <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,3,0,0" Text="{Binding WhenText}" />
+                      <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,3,0,0" Text="{Binding WhenText}" />
                       <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" TextWrapping="Wrap">
-                        <Run Text="Cosa significa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                        <Run Text="Cosa significa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                         <Run Text="{Binding Meaning, Mode=OneWay}" />
                       </TextBlock>
                       <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding HasCause, Converter={StaticResource BoolVis}}">
-                        <Run Text="Causa probabile: " FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+                        <Run Text="Causa probabile: " FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" />
                         <Run Text="{Binding Cause, Mode=OneWay}" />
                       </TextBlock>
                       <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding DetailsText}" Visibility="{Binding HasDetails, Converter={StaticResource BoolVis}}" />
                       <StackPanel Margin="0,10,0,0" Visibility="{Binding HasFixes, Converter={StaticResource BoolVis}}">
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" Text="Soluzioni proposte" Margin="0,0,0,6" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" Text="Soluzioni proposte" Margin="0,0,0,6" />
                         <ItemsControl ItemsSource="{Binding Fixes}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -106,11 +106,11 @@
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </StackPanel>
-                      <Expander Margin="0,2,0,0" Foreground="{StaticResource SubBrush}" Visibility="{Binding HasSample, Converter={StaticResource BoolVis}}">
+                      <Expander Margin="0,2,0,0" Foreground="{DynamicResource SubBrush}" Visibility="{Binding HasSample, Converter={StaticResource BoolVis}}">
                         <Expander.Header>
-                          <TextBlock Text="Dettagli tecnici (testo originale di Windows)" FontSize="12" Foreground="{StaticResource SubBrush}" />
+                          <TextBlock Text="Dettagli tecnici (testo originale di Windows)" FontSize="12" Foreground="{DynamicResource SubBrush}" />
                         </Expander.Header>
-                        <TextBox Margin="0,6,0,0" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" MaxHeight="220" VerticalScrollBarVisibility="Auto" Background="#0B0F14" Text="{Binding TechText, Mode=OneWay}" />
+                        <TextBox Margin="0,6,0,0" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" MaxHeight="220" VerticalScrollBarVisibility="Auto" Background="{DynamicResource OutputBgBrush}" Text="{Binding TechText, Mode=OneWay}" />
                       </Expander>
                     </StackPanel>
                   </Grid>
@@ -130,7 +130,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <Border Width="28" Height="28" CornerRadius="7" Background="#0FFFFFFF">
+          <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource HoverBrush}">
             <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=icon}" Foreground="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=brush}" />
           </Border>
           <TextBlock Name="OutputTitle" Grid.Column="1" Margin="12,0" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

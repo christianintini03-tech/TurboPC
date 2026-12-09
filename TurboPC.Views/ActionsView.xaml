@@ -25,7 +25,7 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <Border Style="{StaticResource IconTile}">
-                    <TextBlock Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" Text="{Binding Icon}" />
+                    <TextBlock Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" Text="{Binding Icon}" />
                   </Border>
                   <StackPanel Grid.Column="1" Margin="14,0">
                     <WrapPanel>
@@ -35,11 +35,11 @@
                       </Border>
                     </WrapPanel>
                     <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0">
-                      <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                      <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                       <Run Text="{Binding WhatItDoes, Mode=OneWay}" />
                     </TextBlock>
                     <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-                      <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+                      <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
                       <Run Text="{Binding Benefit, Mode=OneWay}" />
                     </TextBlock>
                   </StackPanel>
@@ -60,7 +60,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <Border Width="28" Height="28" CornerRadius="7" Background="#0FFFFFFF">
+          <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource HoverBrush}">
             <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=icon}" Foreground="{Binding Text, ElementName=OutputTitle, Converter={StaticResource OutputState}, ConverterParameter=brush}" />
           </Border>
           <TextBlock Name="OutputTitle" Grid.Column="1" Margin="12,0" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

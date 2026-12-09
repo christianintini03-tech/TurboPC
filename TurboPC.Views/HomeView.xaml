@@ -4,7 +4,7 @@
     <StackPanel Margin="32,28,32,32">
       <TextBlock Text="Stato del PC" Style="{StaticResource H1}" />
       <TextBlock Name="SysText" Style="{StaticResource Sub}" Margin="0,4,0,20" />
-      <Border Style="{StaticResource Card}" Padding="26,24" Background="{StaticResource HeroBrush}" BorderBrush="{StaticResource LineStrongBrush}" CornerRadius="14">
+      <Border Style="{StaticResource Card}" Padding="26,24" Background="{DynamicResource HeroBrush}" BorderBrush="{DynamicResource LineBrush}" TextElement.Foreground="{DynamicResource HeroTextBrush}" CornerRadius="16">
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -12,19 +12,19 @@
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <Grid Width="132" Height="132">
-            <Ellipse Stroke="#1FFFFFFF" StrokeThickness="10" Margin="3" />
-            <Path Name="ScoreArc" Stroke="{StaticResource AccentGradient}" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            <Ellipse Stroke="{DynamicResource HeroTrackBrush}" StrokeThickness="10" Margin="3" />
+            <Path Name="ScoreArc" Stroke="{DynamicResource HeroRingBrush}" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
               <TextBlock Name="ScoreText" Text="--" FontFamily="{StaticResource DisplayFont}" FontSize="38" FontWeight="Bold" HorizontalAlignment="Center" />
-              <TextBlock Text="su 100" Foreground="{StaticResource SubBrush}" FontSize="11" HorizontalAlignment="Center" />
+              <TextBlock Text="su 100" Foreground="{DynamicResource HeroSubBrush}" FontSize="11" HorizontalAlignment="Center" />
             </StackPanel>
           </Grid>
           <StackPanel Grid.Column="1" Margin="24,0" VerticalAlignment="Center">
             <TextBlock Name="StatusTitle" Text="Analisi in corso…" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="Boost libera la memoria RAM non usata dai programmi ed elimina i file temporanei. È sicuro: non tocca documenti, impostazioni o programmi." />
-            <TextBlock Name="BoostResult" Foreground="{StaticResource OkBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource Sub}" Foreground="{DynamicResource HeroSubBrush}" Margin="0,6,0,0" Text="Boost libera la memoria RAM non usata dai programmi ed elimina i file temporanei. È sicuro: non tocca documenti, impostazioni o programmi." />
+            <TextBlock Name="BoostResult" Foreground="{DynamicResource HeroTextBrush}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
           </StackPanel>
-          <Button Name="BoostBtn" Grid.Column="2" Style="{StaticResource Primary}" Padding="32,14" FontSize="16" Effect="{StaticResource GlowShadow}" VerticalAlignment="Center" Click="Boost_Click">
+          <Button Name="BoostBtn" Grid.Column="2" Style="{StaticResource Primary}" Background="{DynamicResource HeroButtonBrush}" Foreground="{DynamicResource HeroButtonTextBrush}" Padding="32,14" FontSize="16" Effect="{DynamicResource GlowShadow}" VerticalAlignment="Center" Click="Boost_Click">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="" Style="{StaticResource Icon}" Margin="0,0,10,0" />
               <TextBlock Text="Boost" VerticalAlignment="Center" />
@@ -35,45 +35,45 @@
       <UniformGrid Name="StatsGrid" Columns="5" Margin="-5,12,-5,0">
         <Border Style="{StaticResource Card}" Margin="5">
           <StackPanel>
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEEA0;" Style="{StaticResource Icon}" FontSize="14" Foreground="#7FA9FF" Margin="0,0,8,0" /><TextBlock Text="RAM" Style="{StaticResource StatLabel}" /></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEEA0;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,8,0" /><TextBlock Text="RAM" Style="{StaticResource StatLabel}" /></StackPanel>
             <TextBlock Name="RamValue" Text="--" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,10" />
             <ProgressBar Name="RamBar" Maximum="100" />
-            <TextBlock Name="RamDetail" Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
-            <TextBlock Name="RamSpec" Foreground="{StaticResource TextBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="RamDetail" Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="RamSpec" Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="5">
           <StackPanel>
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE950;" Style="{StaticResource Icon}" FontSize="14" Foreground="#7FA9FF" Margin="0,0,8,0" /><TextBlock Text="CPU" Style="{StaticResource StatLabel}" /></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE950;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,8,0" /><TextBlock Text="CPU" Style="{StaticResource StatLabel}" /></StackPanel>
             <TextBlock Name="CpuValue" Text="--" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,10" />
             <ProgressBar Name="CpuBar" Maximum="100" />
-            <TextBlock Name="CpuDetail" Foreground="{StaticResource TextBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="CpuDetail" Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Name="GpuCard" Style="{StaticResource Card}" Margin="5">
           <StackPanel>
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" FontSize="14" Foreground="#7FA9FF" Margin="0,0,8,0" /><TextBlock Text="GPU" Style="{StaticResource StatLabel}" /></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,8,0" /><TextBlock Text="GPU" Style="{StaticResource StatLabel}" /></StackPanel>
             <TextBlock Name="GpuValue" Text="--" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,10" />
             <ProgressBar Name="GpuBar" Maximum="100" />
             <TextBlock Name="GpuTemp" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
-            <TextBlock Name="GpuDetail" Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="GpuDetail" Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="5">
           <StackPanel>
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEDA2;" Style="{StaticResource Icon}" FontSize="14" Foreground="#7FA9FF" Margin="0,0,8,0" /><TextBlock Text="Disco di sistema" Style="{StaticResource StatLabel}" /></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEDA2;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,8,0" /><TextBlock Text="Disco di sistema" Style="{StaticResource StatLabel}" /></StackPanel>
             <TextBlock Name="DiskValue" Text="--" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,10" />
             <ProgressBar Name="DiskBar" Maximum="100" />
-            <TextBlock Name="DiskDetail" Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
-            <TextBlock Name="DiskSpec" Foreground="{StaticResource TextBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="DiskDetail" Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="DiskSpec" Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="5">
           <StackPanel>
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="#7FA9FF" Margin="0,0,8,0" /><TextBlock Text="File inutili" Style="{StaticResource StatLabel}" /></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,8,0" /><TextBlock Text="File inutili" Style="{StaticResource StatLabel}" /></StackPanel>
             <TextBlock Name="JunkValue" Text="…" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,10" />
             <Button Content="Vai alla pulizia" Style="{StaticResource Ghost}" Padding="10,5" HorizontalAlignment="Left" Tag="clean" Click="Go_Click" />
-            <TextBlock Text="Temporanei, cache, log" Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,8,0,0" />
+            <TextBlock Text="Temporanei, cache, log" Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,8,0,0" />
           </StackPanel>
         </Border>
       </UniformGrid>
@@ -90,11 +90,11 @@
               <Border Style="{StaticResource Card}" Margin="6" Padding="16,14">
                 <StackPanel>
                   <TextBlock FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" Text="{Binding Name}" ToolTip="{Binding Name}" />
-                  <TextBlock Foreground="{StaticResource SubBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding Header}" />
+                  <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding Header}" />
                   <WrapPanel Margin="0,6,0,0">
                     <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{Binding HealthBrush}" Text="{Binding HealthText}" Margin="0,0,10,0" />
                     <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{Binding LiveTempBrush}" Text="{Binding LiveTempText}" Margin="0,0,10,0" ToolTip="Temperatura attuale letta dall'SSD, aggiornata ogni 20 secondi" Visibility="{Binding HasLiveTemp, Converter={StaticResource BoolVis}}" />
-                    <TextBlock FontSize="12" Foreground="{StaticResource SubBrush}" Text="{Binding Extra}" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource SubBrush}" Text="{Binding Extra}" />
                   </WrapPanel>
                   <ItemsControl ItemsSource="{Binding Volumes}" Margin="0,10,0,0">
                     <ItemsControl.ItemTemplate>
@@ -106,7 +106,7 @@
                               <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" />
-                            <TextBlock Grid.Column="1" FontSize="12" Foreground="{StaticResource SubBrush}" HorizontalAlignment="Right" Margin="10,0,0,0" Text="{Binding Text}" />
+                            <TextBlock Grid.Column="1" FontSize="12" Foreground="{DynamicResource SubBrush}" HorizontalAlignment="Right" Margin="10,0,0,0" Text="{Binding Text}" />
                           </Grid>
                           <ProgressBar Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" Foreground="{Binding BarBrush}" Margin="0,5,0,0" />
                         </StackPanel>

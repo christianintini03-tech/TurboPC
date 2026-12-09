@@ -17,11 +17,11 @@
           <StackPanel>
             <TextBlock Text="Boost intelligente" Style="{StaticResource H2}" />
             <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
-              <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
               <Run Text="finché TurboPC è aperto, libera da solo la memoria quando la RAM supera l'85% (al massimo una volta ogni 10 minuti)." />
             </TextBlock>
             <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-              <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+              <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
               <Run Text="evita i rallentamenti da memoria piena senza che tu debba premere Boost." />
             </TextBlock>
           </StackPanel>
@@ -51,8 +51,8 @@
                   <ColumnDefinition Width="170" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Foreground="{StaticResource SubBrush}" VerticalAlignment="Center" Text="{Binding TimeText}" />
-                <TextBlock Grid.Column="1" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Category}" />
+                <TextBlock Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Text="{Binding TimeText}" />
+                <TextBlock Grid.Column="1" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Category}" />
                 <TextBlock Grid.Column="2" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Message}" />
               </Grid>
             </Border>

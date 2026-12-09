@@ -24,16 +24,16 @@
                 </Grid.ColumnDefinitions>
                 <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}" />
                 <Border Grid.Column="1" Style="{StaticResource IconTile}" Margin="14,0,0,0" VerticalAlignment="Center">
-                  <TextBlock Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" Text="{Binding Icon}" />
+                  <TextBlock Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" Text="{Binding Icon}" />
                 </Border>
                 <StackPanel Grid.Column="2" Margin="14,0">
                   <TextBlock Style="{StaticResource H2}" Text="{Binding Name}" />
                   <TextBlock Style="{StaticResource Sub}" Margin="0,3,0,0">
-                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                     <Run Text="{Binding WhatItDoes, Mode=OneWay}" />
                   </TextBlock>
                   <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-                    <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+                    <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
                     <Run Text="{Binding Benefit, Mode=OneWay}" />
                   </TextBlock>
                 </StackPanel>
@@ -53,7 +53,7 @@
         </Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center">
           <TextBlock Name="TotalText" Text="Analisi in corso…" FontSize="17" FontWeight="SemiBold" />
-          <TextBlock Name="StatusText" Foreground="{StaticResource SubBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
+          <TextBlock Name="StatusText" Foreground="{DynamicResource SubBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
         </StackPanel>
         <Button Name="ScanBtn" Grid.Column="1" Content="Analizza di nuovo" Style="{StaticResource Ghost}" Margin="0,0,10,0" VerticalAlignment="Center" Click="Scan_Click" />
         <Button Name="CleanBtn" Grid.Column="2" Content="Pulisci selezionati" Style="{StaticResource Primary}" Padding="22,10" VerticalAlignment="Center" Click="Clean_Click" />
