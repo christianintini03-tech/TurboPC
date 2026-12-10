@@ -1,5 +1,14 @@
 # Novità di TurboPC
 
+## 2.3.0 — 10/12/2026
+- **Nuova grafica**: le pagine sono raggruppate in 5 sezioni (Home, Pulizia, Ottimizza, Sistema, Strumenti) nella barra di icone a sinistra, con le pagine della sezione come schede in alto.
+- **Temi**: «Chiaro» (fondo bianco, accento blu), «Grafite» (fondo nero, accento lime) oppure «Segui Windows», che passa da solo tra chiaro e scuro insieme a Windows. Si sceglie dall'ingranaggio in basso a sinistra e cambia subito, senza riavviare.
+- **Ricerca rapida** (Ctrl+K): scrivi il nome di una pagina o di un tema e premi Invio.
+- **Home** a riquadri, con mini-grafici dell'uso di CPU e RAM nell'ultimo minuto e mezzo.
+- **Ottimizzazioni, Pulizia e pagine azioni** a righe compatte: si vede subito cosa fa ogni voce, cliccando la riga si apre la spiegazione completa.
+- **Barra di stato** in basso: uso di CPU, RAM e GPU, spazio libero sul disco di sistema e temperature di CPU, scheda video e SSD.
+- **Temperatura del processore** nella Home e nella barra di stato, se è aperto MSI Afterburner (Windows da solo non la rende disponibile).
+
 ## 2.2.1 — 23/11/2026
 - **Stampa** (in Protezione e riparazione): «Riavvia lo spooler di stampa» per sbloccare stampe che non partono o stampanti «non in linea» senza riavviare il PC, e «Svuota la coda di stampa bloccata» per eliminare i documenti rimasti incastrati.
 
