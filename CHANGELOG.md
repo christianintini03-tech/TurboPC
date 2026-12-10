@@ -1,5 +1,11 @@
 # Novità di TurboPC
 
+## 2.4.0 — 10/12/2026
+- **Aggiorna tutto** (in Driver e aggiornamenti): un solo pulsante cerca insieme gli aggiornamenti di Windows (sicurezza, .NET, Defender, driver), l'ultimo driver NVIDIA Game Ready dal sito ufficiale e le app installate con un aggiornamento disponibile (winget). Si installano da TurboPC senza aprire altri programmi: tutte insieme con «Aggiorna selezionati» oppure una alla volta con il pulsante «Aggiorna» su ogni voce.
+- Il driver NVIDIA viene scaricato, controllato (firma digitale di NVIDIA) e installato senza finestre.
+- Si può anche far partire l'aggiornamento automatico delle app del Microsoft Store.
+- Le anteprime e gli aggiornamenti facoltativi di Windows restano non spuntati: si scelgono a mano.
+
 ## 2.3.0 — 10/12/2026
 - **Nuova grafica**: le pagine sono raggruppate in 5 sezioni (Home, Pulizia, Ottimizza, Sistema, Strumenti) nella barra di icone a sinistra, con le pagine della sezione come schede in alto.
 - **Temi**: «Chiaro» (fondo bianco, accento blu), «Grafite» (fondo nero, accento lime) oppure «Segui Windows», che passa da solo tra chiaro e scuro insieme a Windows. Si sceglie dall'ingranaggio in basso a sinistra e cambia subito, senza riavviare.
