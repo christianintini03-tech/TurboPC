@@ -185,7 +185,7 @@ public static class DriverManager
 		}
 	}
 
-	private static Task<(int ExitCode, string Output)> RunPsUtf8(string script, Action<string>? log)
+	internal static Task<(int ExitCode, string Output)> RunPsUtf8(string script, Action<string>? log)
 	{
 		string s = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script;
 		string enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(s));

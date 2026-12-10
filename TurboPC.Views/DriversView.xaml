@@ -42,13 +42,14 @@
               <TextBlock Text="&#xE777;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" />
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0">
-              <TextBlock Text="Driver disponibili su Windows Update" Style="{StaticResource H2}" />
-              <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Driver certificati da Microsoft per i componenti del tuo PC. Sono i più sicuri da installare; a volte quelli sul sito del produttore sono ancora più recenti (vedi sotto)." />
+              <TextBlock Text="Aggiorna tutto" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Cerca in un colpo solo aggiornamenti di Windows, driver (anche NVIDIA, dal sito ufficiale) e app installate, e li installa da qui senza aprire altri programmi. Le voci facoltative (anteprime di Windows) restano da spuntare a mano." />
               <WrapPanel Margin="0,10,0,0">
-                <Button Name="SearchBtn" Content="Cerca aggiornamenti driver" Style="{StaticResource Primary}" Margin="0,0,10,0" Click="Search_Click" />
-                <Button Name="InstallBtn" Content="Installa selezionati" Style="{StaticResource Primary}" Margin="0,0,10,0" Visibility="Collapsed" Click="Install_Click" />
+                <Button Name="SearchBtn" Content="Cerca tutti gli aggiornamenti" Style="{StaticResource Primary}" Margin="0,0,10,0" Click="Search_Click" />
+                <Button Name="InstallBtn" Content="Aggiorna selezionati" Style="{StaticResource Primary}" Margin="0,0,10,0" Visibility="Collapsed" Click="Install_Click" />
               </WrapPanel>
               <TextBlock Name="WuStatus" Foreground="{DynamicResource SubBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+              <TextBlock Name="SourcesStatus" Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
               <ItemsControl Name="UpdatesList" Margin="0,6,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -60,8 +61,9 @@
                         </Grid.ColumnDefinitions>
                         <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" />
                         <StackPanel Grid.Column="1">
+                          <TextBlock FontSize="10.5" FontWeight="SemiBold" Text="{Binding SourceLabel}" Foreground="{Binding SourceBrush}" />
                           <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
-                          <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" Text="{Binding Details}" />
+                          <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Text="{Binding Details}" />
                         </StackPanel>
                       </Grid>
                     </Border>

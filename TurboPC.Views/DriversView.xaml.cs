@@ -16,7 +16,7 @@ public partial class DriversView : UserControl, IPage
 
 	private bool _busy;
 
-	private List<DriverUpdate> _updates = new List<DriverUpdate>();
+	private List<UpdateItem> _updates = new List<UpdateItem>();
 
 	public DriversView()
 	{
@@ -70,26 +70,47 @@ public partial class DriversView : UserControl, IPage
 		SearchBtn.IsEnabled = false;
 		InstallBtn.Visibility = Visibility.Collapsed;
 		UpdatesList.ItemsSource = null;
-		WuStatus.Text = "Ricerca su Windows Update in corso (di solito 15-60 secondi)…";
+		SourcesStatus.Visibility = Visibility.Collapsed;
+		WuStatus.Text = "Ricerca in corso su Windows Update, sito NVIDIA e app installate (di solito 30-90 secondi)…";
 		try
 		{
-			(List<DriverUpdate> updates, string? error) = await DriverManager.SearchUpdatesAsync();
-			_updates = updates;
-			if (error != null)
+			Task<(List<UpdateItem> Items, string? Error)> windows = UpdateCenter.SearchWindowsAsync();
+			Task<(UpdateItem? Item, string? Note)> nvidia = UpdateCenter.SearchNvidiaAsync();
+			Task<(List<UpdateItem> Items, string? Error)> apps = UpdateCenter.SearchAppsAsync();
+			await Task.WhenAll(windows, nvidia, apps);
+			List<UpdateItem> found = new List<UpdateItem>();
+			List<string> notes = new List<string>();
+			found.AddRange(windows.Result.Items.Where((UpdateItem u) => u.Source == UpdateSource.Windows));
+			found.AddRange(windows.Result.Items.Where((UpdateItem u) => u.Source == UpdateSource.Driver));
+			if (windows.Result.Error != null)
 			{
-				WuStatus.Text = error;
+				notes.Add(windows.Result.Error);
 			}
-			else if (updates.Count == 0)
+			if (nvidia.Result.Item != null)
 			{
-				WuStatus.Text = "✔ Nessun aggiornamento driver disponibile su Windows Update: i tuoi driver sono aggiornati per Microsoft. Controlla comunque gli strumenti dei produttori qui sotto per la scheda video.";
+				found.Add(nvidia.Result.Item);
 			}
-			else
+			if (nvidia.Result.Note != null)
 			{
-				WuStatus.Text = (updates.Count == 1) ? "Trovato 1 aggiornamento driver:" : $"Trovati {updates.Count} aggiornamenti driver:";
-				UpdatesList.ItemsSource = updates;
-				InstallBtn.Visibility = Visibility.Visible;
+				notes.Add(nvidia.Result.Note);
 			}
-			History.Add(PageTitle, (error != null) ? ("Ricerca driver non riuscita: " + error) : $"Ricerca driver su Windows Update: {updates.Count} disponibili");
+			found.AddRange(apps.Result.Items);
+			if (apps.Result.Error != null)
+			{
+				notes.Add(apps.Result.Error);
+			}
+			int real = found.Count;
+			found.Add(UpdateCenter.StoreItem());
+			_updates = found;
+			WuStatus.Text = (real == 0) ? "✔ Nessun aggiornamento trovato: Windows, driver e app sono aggiornati. Puoi comunque far controllare le app dello Store." : ((real == 1) ? "Trovato 1 aggiornamento:" : $"Trovati {real} aggiornamenti:");
+			if (notes.Count > 0)
+			{
+				SourcesStatus.Text = string.Join("\n", notes);
+				SourcesStatus.Visibility = Visibility.Visible;
+			}
+			UpdatesList.ItemsSource = found;
+			InstallBtn.Visibility = Visibility.Visible;
+			History.Add(PageTitle, $"Ricerca aggiornamenti: {real} disponibili");
 		}
 		catch (Exception ex)
 		{
@@ -104,13 +125,13 @@ public partial class DriversView : UserControl, IPage
 
 	private async void Install_Click(object sender, RoutedEventArgs e)
 	{
-		List<DriverUpdate> chosen = _updates.Where((DriverUpdate u) => u.IsSelected).ToList();
+		List<UpdateItem> chosen = _updates.Where((UpdateItem u) => u.IsSelected).ToList();
 		if (_busy || chosen.Count == 0)
 		{
 			return;
 		}
-		string names = string.Join("\n", chosen.Take(8).Select((DriverUpdate u) => "• " + u.Title));
-		MessageBoxResult answer = MessageBox.Show($"Installare {chosen.Count} driver?\n\n{names}\n\nConsiglio: crea prima un punto di ripristino, così se un driver dà problemi torni indietro in un minuto.\n\nSì = crea il punto di ripristino e installa\nNo = installa senza punto di ripristino\nAnnulla = non fare nulla", PageTitle, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+		string names = string.Join("\n", chosen.Take(10).Select((UpdateItem u) => "• " + u.Title)) + ((chosen.Count > 10) ? $"\n… e altri {chosen.Count - 10}" : "");
+		MessageBoxResult answer = MessageBox.Show($"Aggiornare {chosen.Count} voci?\n\n{names}\n\nTutto avviene da TurboPC, senza finestre: puoi continuare a usare il PC (durante il driver video lo schermo può spegnersi per qualche secondo). Chiudi prima le app che verranno aggiornate.\n\nConsiglio: crea prima un punto di ripristino.\n\nSì = crea il punto di ripristino e aggiorna\nNo = aggiorna senza punto di ripristino\nAnnulla = non fare nulla", PageTitle, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
 		if (answer == MessageBoxResult.Cancel)
 		{
 			return;
@@ -119,9 +140,11 @@ public partial class DriversView : UserControl, IPage
 		SearchBtn.IsEnabled = false;
 		InstallBtn.IsEnabled = false;
 		OutputBox.Clear();
-		OutputTitle.Text = "Installazione driver — in corso…";
+		OutputTitle.Text = "Aggiornamenti — in corso…";
 		OutputPanel.Visibility = Visibility.Visible;
 		bool reboot = false;
+		int ok = 0;
+		int failed = 0;
 		try
 		{
 			if (answer == MessageBoxResult.Yes)
@@ -129,14 +152,50 @@ public partial class DriversView : UserControl, IPage
 				await ActionCatalog.CreateRestorePointAsync(Log);
 				Log("");
 			}
-			reboot = await DriverManager.InstallAsync(chosen.Select((DriverUpdate u) => u.Id), Log);
-			OutputTitle.Text = "Installazione driver — terminata";
-			History.Add(PageTitle, $"Installati driver da Windows Update: {string.Join(", ", chosen.Select((DriverUpdate u) => u.Title))}");
+			// Una fonte alla volta: due installazioni insieme si bloccano a vicenda.
+			List<UpdateItem> wu = chosen.Where((UpdateItem u) => u.Source is UpdateSource.Windows or UpdateSource.Driver).ToList();
+			if (wu.Count > 0)
+			{
+				reboot |= await UpdateCenter.InstallWindowsAsync(wu.Select((UpdateItem u) => u.Id), Log);
+				Log("");
+			}
+			foreach (UpdateItem nv in chosen.Where((UpdateItem u) => u.Source == UpdateSource.Nvidia))
+			{
+				if (await UpdateCenter.InstallNvidiaAsync(nv, Log))
+				{
+					ok++;
+				}
+				else
+				{
+					failed++;
+				}
+				Log("");
+			}
+			foreach (UpdateItem app in chosen.Where((UpdateItem u) => u.Source == UpdateSource.App))
+			{
+				if (await UpdateCenter.InstallAppAsync(app, Log))
+				{
+					ok++;
+				}
+				else
+				{
+					failed++;
+				}
+			}
+			if (chosen.Any((UpdateItem u) => u.Source == UpdateSource.Store))
+			{
+				Log("");
+				await UpdateCenter.StartStoreUpdatesAsync(Log);
+			}
+			Log("");
+			Log(reboot ? "✔ Finito. RIAVVIO NECESSARIO per completare gli aggiornamenti di Windows." : "✔ Finito.");
+			OutputTitle.Text = (failed > 0) ? $"Aggiornamenti — terminati ({failed} non riusciti)" : "Aggiornamenti — terminati";
+			History.Add(PageTitle, $"Aggiornati: {string.Join(", ", chosen.Select((UpdateItem u) => u.Title))}");
 		}
 		catch (Exception ex)
 		{
 			Log("Errore: " + ex.Message);
-			OutputTitle.Text = "Installazione driver — non riuscita";
+			OutputTitle.Text = "Aggiornamenti — non riusciti";
 		}
 		finally
 		{
@@ -146,7 +205,7 @@ public partial class DriversView : UserControl, IPage
 		}
 		if (reboot)
 		{
-			MessageBox.Show("Per completare l'installazione dei driver devi riavviare il PC.\n\nSalva il lavoro aperto e riavvia quando vuoi.", PageTitle, MessageBoxButton.OK, MessageBoxImage.Asterisk);
+			MessageBox.Show("Per completare gli aggiornamenti di Windows devi riavviare il PC.\n\nSalva il lavoro aperto e riavvia quando vuoi.", PageTitle, MessageBoxButton.OK, MessageBoxImage.Asterisk);
 		}
 		await SearchAsync();
 	}
