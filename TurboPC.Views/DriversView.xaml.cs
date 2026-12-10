@@ -136,18 +136,45 @@ public partial class DriversView : UserControl, IPage
 		{
 			return;
 		}
+		await RunUpdatesAsync(chosen, answer == MessageBoxResult.Yes);
+	}
+
+	/// <summary>Aggiorna una sola voce, dal pulsante sulla sua riga.</summary>
+	private async void UpdateOne_Click(object sender, RoutedEventArgs e)
+	{
+		if (_busy || sender is not Button { DataContext: UpdateItem item })
+		{
+			return;
+		}
+		bool restorePoint = false;
+		// Per Windows e i driver si propone il punto di ripristino; le app si aggiornano subito.
+		if (item.Source is UpdateSource.Windows or UpdateSource.Driver or UpdateSource.Nvidia)
+		{
+			MessageBoxResult answer = MessageBox.Show($"Aggiornare «{item.Title}»?\n\nConsiglio: crea prima un punto di ripristino.\n\nSì = crea il punto di ripristino e aggiorna\nNo = aggiorna senza punto di ripristino\nAnnulla = non fare nulla", PageTitle, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+			if (answer == MessageBoxResult.Cancel)
+			{
+				return;
+			}
+			restorePoint = answer == MessageBoxResult.Yes;
+		}
+		await RunUpdatesAsync(new List<UpdateItem> { item }, restorePoint);
+	}
+
+	/// <summary>Installa le voci date, una fonte alla volta; quelle riuscite spariscono dall'elenco.</summary>
+	private async Task RunUpdatesAsync(List<UpdateItem> chosen, bool restorePoint)
+	{
 		_busy = true;
 		SearchBtn.IsEnabled = false;
 		InstallBtn.IsEnabled = false;
 		OutputBox.Clear();
-		OutputTitle.Text = "Aggiornamenti — in corso…";
+		OutputTitle.Text = (chosen.Count == 1) ? (chosen[0].Title + " — in corso…") : "Aggiornamenti — in corso…";
 		OutputPanel.Visibility = Visibility.Visible;
 		bool reboot = false;
-		int ok = 0;
+		List<UpdateItem> done = new List<UpdateItem>();
 		int failed = 0;
 		try
 		{
-			if (answer == MessageBoxResult.Yes)
+			if (restorePoint)
 			{
 				await ActionCatalog.CreateRestorePointAsync(Log);
 				Log("");
@@ -156,14 +183,23 @@ public partial class DriversView : UserControl, IPage
 			List<UpdateItem> wu = chosen.Where((UpdateItem u) => u.Source is UpdateSource.Windows or UpdateSource.Driver).ToList();
 			if (wu.Count > 0)
 			{
-				reboot |= await UpdateCenter.InstallWindowsAsync(wu.Select((UpdateItem u) => u.Id), Log);
+				(bool ok, bool needReboot) = await UpdateCenter.InstallWindowsAsync(wu.Select((UpdateItem u) => u.Id), Log);
+				reboot |= needReboot;
+				if (ok)
+				{
+					done.AddRange(wu);
+				}
+				else
+				{
+					failed++;
+				}
 				Log("");
 			}
 			foreach (UpdateItem nv in chosen.Where((UpdateItem u) => u.Source == UpdateSource.Nvidia))
 			{
 				if (await UpdateCenter.InstallNvidiaAsync(nv, Log))
 				{
-					ok++;
+					done.Add(nv);
 				}
 				else
 				{
@@ -175,22 +211,33 @@ public partial class DriversView : UserControl, IPage
 			{
 				if (await UpdateCenter.InstallAppAsync(app, Log))
 				{
-					ok++;
+					done.Add(app);
 				}
 				else
 				{
 					failed++;
 				}
 			}
-			if (chosen.Any((UpdateItem u) => u.Source == UpdateSource.Store))
+			foreach (UpdateItem store in chosen.Where((UpdateItem u) => u.Source == UpdateSource.Store))
 			{
 				Log("");
-				await UpdateCenter.StartStoreUpdatesAsync(Log);
+				if (await UpdateCenter.StartStoreUpdatesAsync(Log))
+				{
+					done.Add(store);
+				}
+				else
+				{
+					failed++;
+				}
 			}
 			Log("");
 			Log(reboot ? "✔ Finito. RIAVVIO NECESSARIO per completare gli aggiornamenti di Windows." : "✔ Finito.");
-			OutputTitle.Text = (failed > 0) ? $"Aggiornamenti — terminati ({failed} non riusciti)" : "Aggiornamenti — terminati";
-			History.Add(PageTitle, $"Aggiornati: {string.Join(", ", chosen.Select((UpdateItem u) => u.Title))}");
+			string what = (chosen.Count == 1) ? chosen[0].Title : "Aggiornamenti";
+			OutputTitle.Text = (failed > 0) ? (what + " — terminato con errori") : (what + " — terminato");
+			if (done.Count > 0)
+			{
+				History.Add(PageTitle, "Aggiornati: " + string.Join(", ", done.Select((UpdateItem u) => u.Title)));
+			}
 		}
 		catch (Exception ex)
 		{
@@ -203,11 +250,16 @@ public partial class DriversView : UserControl, IPage
 			SearchBtn.IsEnabled = true;
 			InstallBtn.IsEnabled = true;
 		}
+		// Le voci aggiornate escono dall'elenco, senza rifare tutta la ricerca.
+		_updates = _updates.Except(done).ToList();
+		UpdatesList.ItemsSource = _updates;
+		int left = _updates.Count((UpdateItem u) => u.Source != UpdateSource.Store);
+		WuStatus.Text = (left == 0) ? "✔ Tutto aggiornato." : ((left == 1) ? "Resta 1 aggiornamento:" : $"Restano {left} aggiornamenti:");
+		InstallBtn.Visibility = (_updates.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
 		if (reboot)
 		{
 			MessageBox.Show("Per completare gli aggiornamenti di Windows devi riavviare il PC.\n\nSalva il lavoro aperto e riavvia quando vuoi.", PageTitle, MessageBoxButton.OK, MessageBoxImage.Asterisk);
 		}
-		await SearchAsync();
 	}
 
 	private void Log(string line)

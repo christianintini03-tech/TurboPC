@@ -165,13 +165,13 @@ public static class UpdateCenter
 		}
 	}
 
-	/// <summary>Scarica e installa gli aggiornamenti di Windows scelti. Restituisce true se serve il riavvio.</summary>
-	public static async Task<bool> InstallWindowsAsync(IEnumerable<string> ids, Action<string> log)
+	/// <summary>Scarica e installa gli aggiornamenti di Windows scelti: dice se sono riusciti e se serve il riavvio.</summary>
+	public static async Task<(bool Ok, bool Reboot)> InstallWindowsAsync(IEnumerable<string> ids, Action<string> log)
 	{
 		string idList = string.Join(",", ids.Select((string i) => "'" + i.Replace("'", "") + "'"));
-		string script = "$ids=@(" + idList + "); try { 'Windows Update: preparo gli aggiornamenti scelti…'; " + WuSession + "$c=New-Object -ComObject Microsoft.Update.UpdateColl; foreach($u in $res.Updates){ if($ids -contains $u.Identity.UpdateID){ if(-not $u.EulaAccepted){ $u.AcceptEula() }; [void]$c.Add($u); '• ' + $u.Title } }; if($c.Count -eq 0){ 'Nessuno degli aggiornamenti scelti è ancora disponibile (forse sono già installati).'; exit 0 }; 'Download in corso (può richiedere diversi minuti)…'; $d=$s.CreateUpdateDownloader(); $d.Updates=$c; [void]$d.Download(); 'Installazione in corso…'; $i=$s.CreateUpdateInstaller(); $i.Updates=$c; $ir=$i.Install(); for($k=0; $k -lt $c.Count; $k++){ $rc=$ir.GetUpdateResult($k).ResultCode; $t=switch($rc){ 2 {'OK'} 3 {'Installato con avvisi'} 4 {'NON riuscito'} 5 {'Annullato'} default {'Stato ' + $rc} }; $t + ' — ' + $c.Item($k).Title }; if($ir.RebootRequired){ exit 3010 } } catch { 'Errore Windows Update: ' + $_.Exception.Message + (' (0x{0:X8})' -f $_.Exception.HResult); exit 1 }";
+		string script = "$ids=@(" + idList + "); try { 'Windows Update: preparo gli aggiornamenti scelti…'; " + WuSession + "$c=New-Object -ComObject Microsoft.Update.UpdateColl; foreach($u in $res.Updates){ if($ids -contains $u.Identity.UpdateID){ if(-not $u.EulaAccepted){ $u.AcceptEula() }; [void]$c.Add($u); '• ' + $u.Title } }; if($c.Count -eq 0){ 'Nessuno degli aggiornamenti scelti è ancora disponibile (forse sono già installati).'; exit 0 }; 'Download in corso (può richiedere diversi minuti)…'; $d=$s.CreateUpdateDownloader(); $d.Updates=$c; [void]$d.Download(); 'Installazione in corso…'; $i=$s.CreateUpdateInstaller(); $i.Updates=$c; $ir=$i.Install(); $bad=$false; for($k=0; $k -lt $c.Count; $k++){ $rc=$ir.GetUpdateResult($k).ResultCode; if($rc -ge 4){ $bad=$true }; $t=switch($rc){ 2 {'OK'} 3 {'Installato con avvisi'} 4 {'NON riuscito'} 5 {'Annullato'} default {'Stato ' + $rc} }; $t + ' — ' + $c.Item($k).Title }; if($ir.RebootRequired){ if($bad){ exit 3011 }; exit 3010 }; if($bad){ exit 1 } } catch { 'Errore Windows Update: ' + $_.Exception.Message + (' (0x{0:X8})' -f $_.Exception.HResult); exit 1 }";
 		(int code, string _) = await DriverManager.RunPsUtf8(script, log);
-		return code == 3010;
+		return (code == 0 || code == 3010, code == 3010 || code == 3011);
 	}
 
 	// ---------- Driver NVIDIA ----------

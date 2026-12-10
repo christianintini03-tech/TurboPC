@@ -58,6 +58,7 @@
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="Auto" />
                           <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" />
                         <StackPanel Grid.Column="1">
@@ -65,6 +66,7 @@
                           <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
                           <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Text="{Binding Details}" />
                         </StackPanel>
+                        <Button Grid.Column="2" Content="Aggiorna" Style="{StaticResource Ghost}" MinWidth="96" Margin="12,0,0,0" VerticalAlignment="Center" Click="UpdateOne_Click" IsEnabled="{Binding IsEnabled, ElementName=SearchBtn}" />
                       </Grid>
                     </Border>
                   </DataTemplate>
