@@ -1,5 +1,9 @@
 # Novità di TurboPC
 
+## 2.5.1 — 14/12/2026
+- **Trasparenza corretta**: con TurboPC in primo piano lo sfondo diventava nero. Ora usa l'effetto acrilico di Windows 11, che lascia vedere lo sfondo sfocato anche mentre usi la finestra. Quando TurboPC è dietro un'altra finestra, Windows mostra un grigio uniforme al posto della sfocatura (come negli altri programmi di Windows 11).
+- Tolto l'interruttore «Sfoca lo sfondo»: su Windows 11 lo sfondo nitido diventava nero anche lui. Il cursore «Intensità» resta.
+
 ## 2.5.0 — 14/12/2026
 - **Tema Vetro**: riquadri di vetro con bordo luminoso, angoli morbidi, pulsanti a capsula blu e una sfumatura blu-viola-verde acqua sullo sfondo. È chiaro o scuro insieme a Windows.
 - **Trasparenza**: un interruttore a parte nel pannello dell'ingranaggio (in basso a sinistra), valido con tutti i temi (Chiaro, Grafite, Vetro, Segui Windows). La finestra lascia vedere cosa c'è dietro; testi e colori restano pieni per restare leggibili.
