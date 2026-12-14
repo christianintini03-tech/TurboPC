@@ -1,5 +1,12 @@
 # Novità di TurboPC
 
+## 2.7.1 — 14/12/2026
+- **Modalità gioco più sicura**: l'elenco «Programmi da chiudere» mostra solo programmi che si chiudono senza danni.
+  - In alto i consigliati (sincronizzazione, chat, app in background), poi le app aperte con una finestra.
+  - Non compaiono mai programmi di Windows, driver, mouse, tastiera, cuffie e luci, scheda video, audio, ventole e overclock, antivirus, VPN, controllo remoto e launcher dei giochi.
+  - Nel dubbio un programma non viene proposto.
+  - I programmi protetti scelti con la 2.7.0 vengono tolti dalle scelte e non vengono mai chiusi.
+
 ## 2.7.0 — 14/12/2026
 - **TurboPC vicino all'orologio**: chiudendo la finestra resta attivo come icona.
   - Clic per aprirlo; clic destro per Boost, Modalità gioco ed Esci.
