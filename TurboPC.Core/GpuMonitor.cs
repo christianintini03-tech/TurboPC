@@ -107,6 +107,15 @@ public static class GpuMonitor
 
 	public static IReadOnlyList<GpuAdapter> Adapters => _adapters ??= LoadAdapters();
 
+	/// <summary>Temperatura più alta letta di recente dalle schede NVIDIA (null se nessuna lettura più giovane di maxAge).</summary>
+	public static int? RecentNvidiaTemp(TimeSpan maxAge)
+	{
+		lock (_nv)
+		{
+			return _nv.Values.Where(((int? Temp, double? Power, int? Fan, DateTime At) v) => v.Temp.HasValue && DateTime.Now - v.At <= maxAge).Select(((int? Temp, double? Power, int? Fan, DateTime At) v) => v.Temp).DefaultIfEmpty(null).Max();
+		}
+	}
+
 	public static List<GpuSample> Sample()
 	{
 		List<GpuSample> result = Adapters.Select((GpuAdapter a) => new GpuSample { Adapter = a }).ToList();

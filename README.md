@@ -72,6 +72,15 @@ Le app che partono insieme a Windows, ognuna con un interruttore. Spegnerla non 
 ### Processi
 I programmi aperti in questo momento, ordinati per memoria usata. Il pulsante «Termina» chiude un programma bloccato o dimenticato aperto. I processi di sistema sono nascosti e non si possono chiudere da qui.
 
+### Modalità gioco
+Con un clic prepara il PC per giocare; quando hai finito rimette tutto com'era. Ogni passaggio si può spegnere:
+- piano energetico al massimo («Prestazioni eccellenti» o «elevate»), poi torna quello di prima;
+- aggiornamenti di Windows in pausa (al massimo 24 ore), poi riprendono;
+- RAM liberata;
+- chiusura dei programmi che scegli tu (nessuno è scelto in partenza; prima di chiuderli TurboPC li elenca e chiede conferma), riaperti alla fine.
+
+Si attiva dalla pagina, dall'icona vicino all'orologio o da Ctrl+K; mentre è attiva compare un'etichetta nella barra di stato. Se il PC si riavvia mentre è attiva, al riavvio TurboPC rimette tutto com'era.
+
 ### Diagnosi problemi
 Legge il registro eventi di Windows e spiega in parole semplici:
 - cosa è successo;
@@ -131,7 +140,8 @@ Si possono eliminare i problemi già risolti e svuotare il registro, dopo averne
 
 ### Cronologia e impostazioni
 - Tutto quello che TurboPC ha fatto sul PC, in ordine di tempo.
-- **Boost intelligente:** finché TurboPC è aperto, libera da solo la memoria quando la RAM supera l'85%, al massimo una volta ogni 10 minuti.
+- **Boost intelligente:** finché TurboPC è attivo (anche solo vicino all'orologio), libera da solo la memoria quando la RAM supera l'85%, al massimo una volta ogni 10 minuti.
+- **Vicino all'orologio e avvisi:** chiudere la finestra lascia TurboPC attivo come icona (si può spegnere), avvio con Windows facoltativo e scelta degli avvisi.
 - Apertura della cartella dei dati.
 
 ---
@@ -153,10 +163,18 @@ Si possono eliminare i problemi già risolti e svuotare il registro, dopo averne
   - spazio libero sul disco di sistema;
   - temperature di CPU, scheda video e SSD.
   La temperatura della CPU richiede MSI Afterburner aperto.
+- **Icona vicino all'orologio:** chiudendo la finestra TurboPC resta attivo lì. Clic per aprirlo, clic destro per Boost, Modalità gioco ed Esci. Può anche partire da solo con Windows, già ridotto a icona.
+- **Avvisi di Windows**, una sola volta per problema:
+  - processore, scheda video o SSD troppo caldi;
+  - disco di sistema quasi pieno;
+  - salute di un SSD in peggioramento (controllo una volta al giorno);
+  - aggiornamenti di Windows, driver o una nuova versione di TurboPC (controllo una volta al giorno).
+  Cliccando l'avviso si apre la pagina giusta.
 - **Leggera:**
   - in primo piano usa meno dell'1% di un core;
   - dietro le altre finestre aggiorna i dati più di rado;
   - ridotta a icona si ferma e restituisce memoria a Windows.
+  - solo come icona vicino all'orologio usa circa lo 0,1% di un core e una quarantina di MB.
 
 ## Requisiti
 

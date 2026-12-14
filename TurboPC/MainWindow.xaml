@@ -274,6 +274,12 @@
     <Border Grid.Column="1" Grid.Row="3" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="24,0,16,0" Height="34">
       <DockPanel>
         <TextBlock Name="StVersion" DockPanel.Dock="Right" Foreground="{DynamicResource FaintBrush}" FontSize="11.5" VerticalAlignment="Center" />
+        <Border Name="StGame" DockPanel.Dock="Right" Visibility="Collapsed" Background="{DynamicResource AccentSoftBrush}" CornerRadius="9" Padding="9,2" Margin="0,0,12,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Modalità gioco attiva: clicca per aprire la pagina" MouseLeftButtonUp="StGame_Click">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBlock Text="Modalità gioco" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
         <StackPanel Orientation="Horizontal">
           <StackPanel Style="{StaticResource StatusItem}" Name="StCpuItem" ToolTip="Uso del processore">
             <TextBlock Text="&#xE950;" Style="{StaticResource StatusIcon}" />

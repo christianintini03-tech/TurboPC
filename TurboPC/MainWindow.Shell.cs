@@ -96,6 +96,7 @@ public partial class MainWindow
 		new PageInfo("tweaks", "Ottimizzazioni", "", "ottimizza"),
 		new PageInfo("startup", "Avvio automatico", "", "ottimizza"),
 		new PageInfo("processes", "Processi", "", "ottimizza"),
+		new PageInfo("game", "Modalit\u00E0 gioco", "\uE7FC", "ottimizza"),
 		new PageInfo("diagnosis", "Diagnosi problemi", "", "sistema"),
 		new PageInfo("drivers", "Driver e aggiornamenti", "", "sistema"),
 		new PageInfo("bench", "Benchmark e salute", "", "sistema"),
@@ -776,6 +777,11 @@ public partial class MainWindow
 				ThemeManager.SetTransparency(!ThemeManager.IsTransparent);
 				return;
 			}
+			if (entry.Key == "ui:game")
+			{
+				_ = App.Current.ToggleGameModeAsync(this);
+				return;
+			}
 			if (entry.Key == "ui:sidebar")
 			{
 				ToggleSidebar();
@@ -835,6 +841,7 @@ public partial class MainWindow
 		list.Add(Entry("\uE790", "Trasparenza: attiva o disattiva", "Finestra trasparente, con qualsiasi tema", "Tema", "theme:transparency", "trasparente vetro sfocato acrilico mica blur glass"));
 		list.Add(Entry("\uE89F", "Menu laterale: espandi o riduci", "Anche con Ctrl+B", "Menu", "ui:sidebar", "menu barra laterale sidebar comprimi riduci espandi icone nomi"));
 		list.Add(Entry("\uE895", "Cerca aggiornamenti di TurboPC", "Controlla su GitHub se c'\u00E8 una versione nuova", "TurboPC", "ui:update", "aggiorna aggiornamento versione nuova update github turbopc"));
+		list.Add(Entry("\uE7FC", "Modalit\u00E0 gioco: attiva o disattiva", "Piano energetico al massimo, aggiornamenti in pausa, RAM liberata", "Gioco", "ui:game", "gioco giochi gaming game partita prestazioni fps"));
 		void AddActions(string key, IEnumerable<ActionItem> items)
 		{
 			string where = pageTitles.GetValueOrDefault(key, key);

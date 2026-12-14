@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="TurboPC.Views.GameView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="OptionRow" TargetType="{x:Type Grid}">
+      <Setter Property="Margin" Value="0,10,0,0" />
+    </Style>
+  </UserControl.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="32,28,32,24">
+      <TextBlock Text="Modalità gioco" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Con un clic prepara il PC per giocare; quando hai finito rimette tutto com'era. Si attiva anche dall'icona vicino all'orologio e da Ctrl+K." />
+
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,18">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Border Name="StateIcon" Width="48" Height="48" CornerRadius="12" Background="{DynamicResource BadgeBgBrush}" VerticalAlignment="Center">
+            <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" FontSize="22" Name="StateGlyph" Foreground="{DynamicResource SubBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
+            <TextBlock Name="StateTitle" Style="{StaticResource H2}" FontSize="18" Text="Spenta" />
+            <TextBlock Name="StateText" Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Name="ActionButton" Grid.Column="2" Style="{StaticResource Primary}" Padding="18,9" VerticalAlignment="Center" Content="Attiva modalità gioco" Click="Toggle_Click" />
+        </Grid>
+      </Border>
+
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16">
+        <StackPanel>
+          <TextBlock Text="Cosa fa" Style="{StaticResource H2}" />
+          <Grid Style="{StaticResource OptionRow}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="Piano energetico al massimo" />
+              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Attiva «Prestazioni eccellenti» (o «elevate»): processore e scheda video non rallentano per risparmiare. Alla fine torna il piano di prima." />
+            </StackPanel>
+            <ToggleButton Name="OptPower" AutomationProperties.Name="Piano energetico al massimo" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Click" Unchecked="Option_Click" />
+          </Grid>
+          <Grid Style="{StaticResource OptionRow}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="Sospendi gli aggiornamenti di Windows" />
+              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Niente download o installazioni che rubano rete e disco mentre giochi (come «Sospendi aggiornamenti» nelle Impostazioni, al massimo per 24 ore). Alla fine riprendono." />
+            </StackPanel>
+            <ToggleButton Name="OptUpdates" AutomationProperties.Name="Sospendi gli aggiornamenti di Windows" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Click" Unchecked="Option_Click" />
+          </Grid>
+          <Grid Style="{StaticResource OptionRow}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="Libera la RAM" />
+              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Libera la memoria non usata dai programmi aperti, come il pulsante Boost." />
+            </StackPanel>
+            <ToggleButton Name="OptRam" AutomationProperties.Name="Libera la RAM" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Click" Unchecked="Option_Click" />
+          </Grid>
+          <Grid Style="{StaticResource OptionRow}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="Riapri i programmi chiusi" />
+              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Quando disattivi la modalità gioco, riapre i programmi che aveva chiuso." />
+            </StackPanel>
+            <ToggleButton Name="OptReopen" AutomationProperties.Name="Riapri i programmi chiusi" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Click" Unchecked="Option_Click" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}" Padding="20,14,20,16">
+        <StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Programmi da chiudere" Style="{StaticResource H2}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Aggiorna elenco" Style="{StaticResource Ghost}" Padding="12,5" Click="Refresh_Click" />
+          </Grid>
+          <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,8" TextWrapping="Wrap">
+            <Run Text="Scegli tu quali: all'attivazione vengono chiusi, " /><Run Text="e il lavoro non salvato in questi programmi va perso" FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" /><Run Text=". Prima di chiuderli TurboPC te li elenca e chiede conferma. Nessuno è scelto in partenza." />
+          </TextBlock>
+          <TextBlock Name="EmptyList" Style="{StaticResource Sub}" Visibility="Collapsed" Text="Nessun programma aperto da mostrare." />
+          <ItemsControl Name="ProgramList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="0,4,0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding Title}" />
+                  <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource FaintBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding MemoryText}" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

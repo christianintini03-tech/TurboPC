@@ -16,13 +16,6 @@ public partial class MainWindow : Window, IComponentConnector
 {
 	private readonly Dictionary<string, UserControl> _pages = new Dictionary<string, UserControl>();
 
-	private readonly DispatcherTimer _smartTimer = new DispatcherTimer
-	{
-		Interval = TimeSpan.FromSeconds(30L)
-	};
-
-	private DateTime _lastSmartBoost = DateTime.MinValue;
-
 	private bool _ready;
 
 	public MainWindow()
@@ -38,11 +31,6 @@ public partial class MainWindow : Window, IComponentConnector
 		InitShell();
 		_ready = true;
 		Navigate("home");
-		_smartTimer.Tick += async (object? _, EventArgs _) =>
-		{
-			await SmartBoostTickAsync();
-		};
-		_smartTimer.Start();
 	}
 
 	private void Show(string key)
@@ -89,6 +77,8 @@ public partial class MainWindow : Window, IComponentConnector
 			return new BenchmarkView();
 		case "stress":
 			return new StressView();
+		case "game":
+			return new GameView();
 		case "repair":
 			return new ActionsView("Protezione e riparazione", "Controlla la sicurezza del PC e ripara Windows quando qualcosa non funziona. Ogni azione usa gli strumenti ufficiali di Windows.", ActionCatalog.Repair());
 		case "network":
@@ -100,14 +90,4 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 	}
 
-	private async Task SmartBoostTickAsync()
-	{
-		AppSettings s = AppSettings.Current;
-		if (s.SmartBoost && !(DateTime.Now - _lastSmartBoost < TimeSpan.FromMinutes(10L)) && SystemInfo.GetMemory().LoadPercent >= s.SmartBoostThreshold)
-		{
-			_lastSmartBoost = DateTime.Now;
-			(long, long) tuple = await BoostService.RunAsync(cleanTemp: false);
-			History.Add("Boost intelligente", $"Memoria sopra l'{s.SmartBoostThreshold}%: liberati {Fmt.Bytes(tuple.Item1)} di RAM");
-		}
-	}
 }

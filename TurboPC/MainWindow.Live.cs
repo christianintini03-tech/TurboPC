@@ -12,50 +12,55 @@ public partial class MainWindow
 {
 	// ---------- Aggiornamento di TurboPC ----------
 
-	private readonly DispatcherTimer _updateTimer = new DispatcherTimer
-	{
-		Interval = TimeSpan.FromHours(6.0)
-	};
-
 	private ReleaseInfo? _release;
 
 	private bool _updating;
 
-	/// <summary>Primo controllo pochi secondi dopo l'avvio (per non rallentarlo), poi ogni 6 ore.</summary>
+	/// <summary>La ricerca di versioni nuove la fa BackgroundMonitor (anche con la finestra chiusa): qui si mostra solo il pulsante.</summary>
 	private void StartUpdateChecks()
 	{
-		var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8.0) };
-		first.Tick += (object? _, EventArgs _) =>
+		if (App.Monitor != null)
 		{
-			first.Stop();
-			SelfUpdate.CleanupOld();
-			_ = CheckForUpdateAsync(manual: false);
-		};
-		first.Start();
-		_updateTimer.Tick += (object? _, EventArgs _) => _ = CheckForUpdateAsync(manual: false);
-		_updateTimer.Start();
+			App.Monitor.ReleaseChanged += OnReleaseChanged;
+			Closed += (object? _, EventArgs _) => App.Monitor.ReleaseChanged -= OnReleaseChanged;
+			OnReleaseChanged();
+		}
 	}
 
-	private async Task CheckForUpdateAsync(bool manual)
+	private void OnReleaseChanged()
 	{
+		ReleaseInfo? release = App.Monitor?.Release;
+		_release = release;
 		if (_updating)
 		{
 			return;
 		}
-		ReleaseInfo? release = await SelfUpdate.CheckAsync();
-		_release = release;
 		if (release == null)
 		{
 			UpdateButton.Visibility = Visibility.Collapsed;
+			return;
+		}
+		UpdateButton.Content = "Aggiorna a " + release.Version.ToString(3);
+		UpdateButton.ToolTip = "È disponibile TurboPC " + release.Version.ToString(3) + " (ora hai " + SelfUpdate.Current.ToString(3) + ")";
+		UpdateButton.Visibility = Visibility.Visible;
+	}
+
+	/// <summary>Controllo a mano (da Ctrl+K): dice anche quando non c'è niente di nuovo.</summary>
+	private async Task CheckForUpdateAsync(bool manual)
+	{
+		if (_updating || App.Monitor == null)
+		{
+			return;
+		}
+		ReleaseInfo? release = await App.Monitor.CheckReleaseAsync();
+		if (release == null)
+		{
 			if (manual)
 			{
 				MessageBox.Show(this, "Hai già l'ultima versione di TurboPC (" + SelfUpdate.Current.ToString(3) + ").\n\nSe non sei collegato a internet, il controllo non è possibile.", "TurboPC", MessageBoxButton.OK, MessageBoxImage.Information);
 			}
 			return;
 		}
-		UpdateButton.Content = "Aggiorna a " + release.Version.ToString(3);
-		UpdateButton.ToolTip = "È disponibile TurboPC " + release.Version.ToString(3) + " (ora hai " + SelfUpdate.Current.ToString(3) + ")";
-		UpdateButton.Visibility = Visibility.Visible;
 		if (manual)
 		{
 			await InstallUpdateAsync(release);
@@ -96,7 +101,7 @@ public partial class MainWindow
 			UpdateButton.Content = "Installo…";
 			SelfUpdate.InstallAndStart(file);
 			History.Add("TurboPC", "Aggiornato alla versione " + release.Version.ToString(3));
-			Application.Current.Shutdown();
+			App.Current.ExitApp(keepGameMode: true);
 		}
 		catch (Exception ex)
 		{
@@ -124,24 +129,28 @@ public partial class MainWindow
 			ApplyLiveRate();
 			if (WindowState == WindowState.Minimized)
 			{
-				// Ridotta a icona: restituisce a Windows la memoria che non serve finché la finestra non torna.
-				try
-				{
-					GC.Collect();
-					EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle);
-				}
-				catch
-				{
-				}
+				TrimMemory();
 			}
 		};
+		IsVisibleChanged += (object _, DependencyPropertyChangedEventArgs _) =>
+		{
+			ApplyLiveRate();
+			if (!IsVisible)
+			{
+				TrimMemory();
+			}
+		};
+		Closing += OnClosingToTray;
+		GameMode.Changed += OnGameModeChanged;
+		Closed += (object? _, EventArgs _) => GameMode.Changed -= OnGameModeChanged;
+		OnGameModeChanged();
 		LiveUpdates.Changed += OnLiveRateChanged;
 		Closed += (object? _, EventArgs _) => LiveUpdates.Changed -= OnLiveRateChanged;
 	}
 
 	private void ApplyLiveRate()
 	{
-		LiveUpdates.Set(paused: WindowState == WindowState.Minimized, slow: !IsActive);
+		LiveUpdates.Set(paused: WindowState == WindowState.Minimized || !IsVisible, slow: !IsActive);
 	}
 
 	private void OnLiveRateChanged()
@@ -156,5 +165,83 @@ public partial class MainWindow
 			UpdateStatus();
 			_statusTimer.Start();
 		}
+	}
+	/// <summary>Restituisce a Windows la memoria che non serve finché la finestra non torna visibile.</summary>
+	private static void TrimMemory()
+	{
+		try
+		{
+			GC.Collect();
+			GC.WaitForPendingFinalizers();
+			EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle);
+		}
+		catch
+		{
+		}
+	}
+
+	// ---------- Vicino all'orologio ----------
+
+	/// <summary>Chiudendo la finestra TurboPC resta attivo vicino all'orologio (se l'opzione è accesa).</summary>
+	private void OnClosingToTray(object? sender, System.ComponentModel.CancelEventArgs e)
+	{
+		if (App.Exiting)
+		{
+			return;
+		}
+		if (!AppSettings.Current.KeepInTray || App.Tray == null)
+		{
+			// Opzione spenta: chiudere la finestra chiude TurboPC.
+			e.Cancel = true;
+			App.Current.ExitApp();
+			return;
+		}
+		e.Cancel = true;
+		Hide();
+		if (!AppSettings.Current.TrayHintShown)
+		{
+			AppSettings.Current.TrayHintShown = true;
+			AppSettings.Current.Save();
+			App.Tray.Notify("TurboPC è ancora attivo", "Lo trovi qui, vicino all'orologio: controlla temperature e spazio e ti avvisa se serve. Per chiuderlo del tutto: clic destro sull'icona e «Esci da TurboPC».");
+		}
+	}
+
+	[DllImport("user32.dll")]
+	private static extern bool SetForegroundWindow(nint hwnd);
+
+	/// <summary>Mostra la finestra in primo piano ed eventualmente apre una pagina.</summary>
+	public void Reveal(string? page)
+	{
+		if (!IsVisible)
+		{
+			Show();
+		}
+		if (WindowState == WindowState.Minimized)
+		{
+			WindowState = WindowState.Normal;
+		}
+		Activate();
+		try
+		{
+			SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+		}
+		catch
+		{
+		}
+		if (!string.IsNullOrEmpty(page))
+		{
+			Navigate(page);
+		}
+	}
+	// ---------- Modalità gioco ----------
+
+	private void OnGameModeChanged()
+	{
+		Dispatcher.InvokeAsync(() => StGame.Visibility = GameMode.IsActive ? Visibility.Visible : Visibility.Collapsed);
+	}
+
+	private void StGame_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+	{
+		Navigate("game");
 	}
 }

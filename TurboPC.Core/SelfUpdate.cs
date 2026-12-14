@@ -179,7 +179,7 @@ public static class SelfUpdate
 		}
 		try
 		{
-			Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+			Process.Start(new ProcessStartInfo(exe, "--updated") { UseShellExecute = true });
 		}
 		catch (Exception ex)
 		{
