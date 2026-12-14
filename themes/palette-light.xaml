@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tema A «Chiaro»: stesse chiavi di palette-dark.xaml. Contrasto alto: sfondo grigio deciso, schede bianche con bordo visibile, testi scuri. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="WindowBgBrush" Color="#E9ECF1" />
   <SolidColorBrush x:Key="BgBrush" Color="#E9ECF1" />
   <SolidColorBrush x:Key="SidebarBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="CardAltBrush" Color="#F4F6F9" />
   <SolidColorBrush x:Key="CardHoverBrush" Color="#F4F6F9" />
   <SolidColorBrush x:Key="LineBrush" Color="#D3D9E1" />
+  <SolidColorBrush x:Key="CardBorderBrush" Color="#D3D9E1" />
   <SolidColorBrush x:Key="LineStrongBrush" Color="#B9C1CC" />
   <SolidColorBrush x:Key="HoverBrush" Color="#E7EBF1" />
   <SolidColorBrush x:Key="SelectedBrush" Color="#DAE4FC" />
@@ -48,4 +50,6 @@
   <SolidColorBrush x:Key="AccentGradientV" Color="#2B5CE6" />
   <DropShadowEffect x:Key="SoftShadow" BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.14" Color="#101828" />
   <DropShadowEffect x:Key="GlowShadow" BlurRadius="10" ShadowDepth="2" Direction="270" Opacity="0.22" Color="#2B5CE6" />
+  <CornerRadius x:Key="CardRadius">12</CornerRadius>
+  <CornerRadius x:Key="ControlRadius">8</CornerRadius>
 </ResourceDictionary>

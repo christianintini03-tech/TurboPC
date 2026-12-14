@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Window x:Class="TurboPC.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="TurboPC" Icon="pack://application:,,,/app.ico" Width="1240" Height="800" MinWidth="1020" MinHeight="640" WindowStartupLocation="CenterScreen" Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+<Window x:Class="TurboPC.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="TurboPC" Icon="pack://application:,,,/app.ico" Width="1240" Height="800" MinWidth="1020" MinHeight="640" WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBgBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <!-- Sezione nella barra in alto (tema Chiaro) -->
     <Style x:Key="HubTab" TargetType="{x:Type RadioButton}">
@@ -313,6 +313,24 @@
               <StackPanel>
                 <TextBlock Text="Grafite" FontWeight="SemiBold" />
                 <TextBlock Text="Fondo nero, accento lime" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
+              </StackPanel>
+            </DockPanel>
+          </RadioButton>
+          <RadioButton Name="ThemeGlass" Style="{StaticResource ThemeOption}" Tag="glass" Checked="ThemeOption_Checked">
+            <DockPanel>
+              <Border Width="34" Height="24" Margin="0,0,12,0" CornerRadius="7" BorderBrush="#FFFFFF" BorderThickness="1">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Offset="0" Color="#9DC4FF" />
+                    <GradientStop Offset="0.55" Color="#C9B8F5" />
+                    <GradientStop Offset="1" Color="#8FE3D6" />
+                  </LinearGradientBrush>
+                </Border.Background>
+                <Border Width="20" Height="12" CornerRadius="6" Background="#B3FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1" />
+              </Border>
+              <StackPanel>
+                <TextBlock Text="Vetro" FontWeight="SemiBold" />
+                <TextBlock Text="Trasparente, segue Windows" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
               </StackPanel>
             </DockPanel>
           </RadioButton>

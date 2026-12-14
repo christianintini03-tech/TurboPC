@@ -65,4 +65,19 @@ internal static class Native
 
 	[DllImport("dwmapi.dll")]
 	public static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
+
+	[StructLayout(LayoutKind.Sequential)]
+	public struct MARGINS
+	{
+		public int Left;
+
+		public int Right;
+
+		public int Top;
+
+		public int Bottom;
+	}
+
+	[DllImport("dwmapi.dll")]
+	public static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS margins);
 }

@@ -297,10 +297,47 @@ public partial class MainWindow
 			{
 				int dark = ThemeManager.IsLight ? 0 : 1;
 				Native.DwmSetWindowAttribute(hwnd, 20, ref dark, 4);
+				ApplyBackdrop(hwnd);
 			}
 		}
 		catch
 		{
+		}
+	}
+
+	/// <summary>
+	/// Tema Vetro: la finestra diventa trasparente e Windows ci mette dietro lo sfondo sfocato (acrilico).
+	/// Serve Windows 11 22H2 o successivo; altrimenti si usa uno sfondo pieno, così il testo resta leggibile.
+	/// </summary>
+	private void ApplyBackdrop(IntPtr hwnd)
+	{
+		System.Windows.Interop.HwndSource? src = System.Windows.Interop.HwndSource.FromHwnd(hwnd);
+		if (src?.CompositionTarget == null)
+		{
+			return;
+		}
+		bool glass = ThemeManager.IsGlass && Environment.OSVersion.Version.Build >= 22621;
+		int backdrop = glass ? 3 : 1; // 3 = acrilico, 1 = nessuno
+		int hr = Native.DwmSetWindowAttribute(hwnd, 38, ref backdrop, 4);
+		if (glass && hr == 0)
+		{
+			src.CompositionTarget.BackgroundColor = System.Windows.Media.Colors.Transparent;
+			Native.MARGINS all = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+			Native.DwmExtendFrameIntoClientArea(hwnd, ref all);
+			SetResourceReference(BackgroundProperty, "WindowBgBrush");
+			return;
+		}
+		Native.MARGINS none = default;
+		Native.DwmExtendFrameIntoClientArea(hwnd, ref none);
+		src.CompositionTarget.BackgroundColor = ThemeManager.IsLight ? System.Windows.Media.Colors.White : System.Windows.Media.Colors.Black;
+		if (ThemeManager.IsGlass)
+		{
+			// Vetro senza effetto di Windows: sfondo pieno nei colori del tema.
+			Background = new System.Windows.Media.SolidColorBrush(ThemeManager.IsLight ? System.Windows.Media.Color.FromRgb(0xE9, 0xEE, 0xF5) : System.Windows.Media.Color.FromRgb(0x15, 0x17, 0x1C));
+		}
+		else
+		{
+			SetResourceReference(BackgroundProperty, "WindowBgBrush");
 		}
 	}
 
@@ -311,6 +348,7 @@ public partial class MainWindow
 		ThemeAuto.IsChecked = pref == ThemeManager.Auto;
 		ThemeLight.IsChecked = pref == ThemeManager.Light;
 		ThemeDark.IsChecked = pref == ThemeManager.Dark;
+		ThemeGlass.IsChecked = pref == ThemeManager.Glass;
 		_syncingNav = false;
 		ThemeAutoDetail.Text = "Ora Windows è " + (ThemeManager.WindowsUsesLight() ? "chiaro → tema Chiaro" : "scuro → tema Grafite");
 		SettingsPopup.PlacementTarget = (UIElement)sender;
@@ -641,6 +679,7 @@ public partial class MainWindow
 		list.Add(Entry("\uE790", "Tema Chiaro", "Bianco e blu", "Tema", "theme:light", "aspetto colori luce bianco"));
 		list.Add(Entry("\uE790", "Tema Grafite", "Nero e lime", "Tema", "theme:dark", "aspetto colori scuro nero dark"));
 		list.Add(Entry("\uE790", "Tema: segui Windows", "Chiaro o Grafite come la modalità di Windows", "Tema", "theme:auto", "aspetto colori automatico sistema"));
+		list.Add(Entry("\uE790", "Tema Vetro", "Trasparente e sfocato, stile vetro", "Tema", "theme:glass", "aspetto colori vetro trasparente glass liquid apple"));
 		void AddActions(string key, IEnumerable<ActionItem> items)
 		{
 			string where = pageTitles.GetValueOrDefault(key, key);

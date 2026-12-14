@@ -28,13 +28,17 @@ public static class Palette
 		Apply(light: false);
 	}
 
-	/// <summary>Imposta i colori per il tema chiaro (A) o grafite (B).</summary>
-	public static void Apply(bool light)
+	/// <summary>Imposta i colori per il tema chiaro (A) o grafite (B); con glass l'accento è il blu del tema Vetro.</summary>
+	public static void Apply(bool light, bool glass = false)
 	{
 		Ok.Color = Hex(light ? "#11733A" : "#4ADE80");
 		Warn.Color = Hex(light ? "#A14A06" : "#FBBF24");
 		Danger.Color = Hex(light ? "#C81E1E" : "#F87171");
 		Accent.Color = Hex(light ? "#2B5CE6" : "#C6F24E");
+		if (glass)
+		{
+			Accent.Color = Hex(light ? "#0071E3" : "#0A84FF");
+		}
 		Text.Color = Hex(light ? "#0F172A" : "#EDEDED");
 		Sub.Color = Hex(light ? "#3E4A5C" : "#9A9A9A");
 	}

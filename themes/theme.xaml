@@ -53,9 +53,9 @@
   <!-- Contenitori -->
   <Style x:Key="Card" TargetType="{x:Type Border}">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Border.CornerRadius" Value="12" />
+    <Setter Property="Border.CornerRadius" Value="{DynamicResource CardRadius}" />
     <Setter Property="Border.Padding" Value="16" />
   </Style>
   <Style x:Key="IconTile" TargetType="{x:Type Border}">
@@ -106,8 +106,8 @@
       <Setter.Value>
         <ControlTemplate TargetType="{x:Type Button}">
           <Grid>
-            <Border Name="bd" Background="{TemplateBinding Control.Background}" BorderBrush="{TemplateBinding Control.BorderBrush}" BorderThickness="{TemplateBinding Control.BorderThickness}" CornerRadius="8" />
-            <Border Name="hl" CornerRadius="8" Background="{DynamicResource TextBrush}" Opacity="0" />
+            <Border Name="bd" Background="{TemplateBinding Control.Background}" BorderBrush="{TemplateBinding Control.BorderBrush}" BorderThickness="{TemplateBinding Control.BorderThickness}" CornerRadius="{DynamicResource ControlRadius}" />
+            <Border Name="hl" CornerRadius="{DynamicResource ControlRadius}" Background="{DynamicResource TextBrush}" Opacity="0" />
             <ContentPresenter Margin="{TemplateBinding Control.Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Grid>
           <ControlTemplate.Triggers>
@@ -587,7 +587,7 @@
 
   <!-- Pannello di output delle operazioni lunghe: scheda che compare in basso. -->
   <Style x:Key="OutputDrawer" TargetType="{x:Type Border}">
-    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+    <Setter Property="Background" Value="{DynamicResource PopupBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="12" />

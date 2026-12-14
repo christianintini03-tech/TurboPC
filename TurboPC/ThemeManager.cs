@@ -8,7 +8,8 @@ namespace TurboPC;
 
 /// <summary>
 /// Gestisce il tema: «light» = A Chiaro, «dark» = B Grafite, «auto» = segue Windows
-/// (app in modalità chiara → A, scura → B). Il cambio avviene dal vivo scambiando la
+/// (app in modalità chiara → A, scura → B), «glass» = Vetro, traslucido sopra lo sfondo
+/// sfocato di Windows, chiaro o scuro come la modalità di Windows. Il cambio avviene dal vivo scambiando la
 /// palette nelle risorse dell'app: le operazioni in corso non vengono interrotte.
 /// </summary>
 public static class ThemeManager
@@ -19,10 +20,15 @@ public static class ThemeManager
 
 	public const string Dark = "dark";
 
+	public const string Glass = "glass";
+
 	private static ResourceDictionary? _current;
 
 	/// <summary>Vero se il tema attivo è quello chiaro (A).</summary>
 	public static bool IsLight { get; private set; }
+
+	/// <summary>Vero se il tema attivo è Vetro (sfondo traslucido della finestra).</summary>
+	public static bool IsGlass { get; private set; }
 
 	/// <summary>Chiamato dopo ogni cambio di tema effettivo.</summary>
 	public static event Action? Changed;
@@ -34,20 +40,20 @@ public static class ThemeManager
 		SystemEvents.UserPreferenceChanged += (object _, UserPreferenceChangedEventArgs e) =>
 		{
 			// Nessun filtro sulla categoria: se il tema non è cambiato Apply non fa nulla.
-			if (Preference == Auto)
+			if (Preference is Auto or Glass)
 			{
 				Application.Current?.Dispatcher.BeginInvoke(() => Apply(force: false));
 			}
 		};
 	}
 
-	/// <summary>Preferenza salvata: auto, light o dark.</summary>
+	/// <summary>Preferenza salvata: auto, light, dark o glass.</summary>
 	public static string Preference
 	{
 		get
 		{
 			string p = AppSettings.Current.Theme ?? Auto;
-			return p is Light or Dark ? p : Auto;
+			return p is Light or Dark or Glass ? p : Auto;
 		}
 	}
 
@@ -80,15 +86,17 @@ public static class ThemeManager
 			Dark => false,
 			_ => WindowsUsesLight()
 		};
-		if (!force && light == IsLight && _current != null)
+		bool glass = Preference == Glass;
+		if (!force && light == IsLight && glass == IsGlass && _current != null)
 		{
 			return;
 		}
 		IsLight = light;
-		Palette.Apply(light);
+		IsGlass = glass;
+		Palette.Apply(light, glass);
 		var dict = new ResourceDictionary
 		{
-			Source = new Uri("pack://application:,,,/TurboPC;component/themes/" + (light ? "palette-light.xaml" : "palette-dark.xaml"), UriKind.Absolute)
+			Source = new Uri("pack://application:,,,/TurboPC;component/themes/" + (glass ? (light ? "palette-glass-light.xaml" : "palette-glass-dark.xaml") : (glass ? (light ? "palette-glass-light.xaml" : "palette-glass-dark.xaml") : (light ? "palette-light.xaml" : "palette-dark.xaml"))), UriKind.Absolute)
 		};
 		var merged = Application.Current.Resources.MergedDictionaries;
 		if (_current != null)
@@ -108,6 +116,7 @@ public static class ThemeManager
 		{
 			Light => "Chiaro",
 			Dark => "Grafite",
+			Glass => "Vetro (" + (WindowsUsesLight() ? "chiaro" : "scuro") + ")",
 			_ => "Segui Windows (" + (WindowsUsesLight() ? "Chiaro" : "Grafite") + ")"
 		};
 	}

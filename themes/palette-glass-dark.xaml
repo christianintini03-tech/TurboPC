@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema «Vetro» scuro: superfici traslucide sopra lo sfondo sfocato di Windows (acrilico). Stesse chiavi delle altre palette. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Sfumatura colorata sopra lo sfondo sfocato: dà al vetro dei riquadri qualcosa da lasciar trasparire. -->
+  <LinearGradientBrush x:Key="WindowBgBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Offset="0" Color="#B30B2552" />
+    <GradientStop Offset="0.55" Color="#A6251A47" />
+    <GradientStop Offset="1" Color="#A60A3540" />
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="BgBrush" Color="#00000000" />
+  <SolidColorBrush x:Key="SidebarBrush" Color="#33000000" />
+  <SolidColorBrush x:Key="CardBrush" Color="#29FFFFFF" />
+  <SolidColorBrush x:Key="CardAltBrush" Color="#17FFFFFF" />
+  <SolidColorBrush x:Key="CardHoverBrush" Color="#3DFFFFFF" />
+  <LinearGradientBrush x:Key="CardBorderBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Offset="0" Color="#66FFFFFF" />
+    <GradientStop Offset="1" Color="#0FFFFFFF" />
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="LineBrush" Color="#1FFFFFFF" />
+  <SolidColorBrush x:Key="LineStrongBrush" Color="#38FFFFFF" />
+  <SolidColorBrush x:Key="HoverBrush" Color="#1AFFFFFF" />
+  <SolidColorBrush x:Key="SelectedBrush" Color="#38FFFFFF" />
+  <SolidColorBrush x:Key="SelectedTextBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="FieldBrush" Color="#1FFFFFFF" />
+  <SolidColorBrush x:Key="FieldHoverBrush" Color="#2EFFFFFF" />
+  <SolidColorBrush x:Key="BadgeBgBrush" Color="#1AFFFFFF" />
+  <SolidColorBrush x:Key="TextBrush" Color="#F5F7FA" />
+  <SolidColorBrush x:Key="SubBrush" Color="#BAC0CA" />
+  <SolidColorBrush x:Key="FaintBrush" Color="#8E95A0" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#0A84FF" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="#380A84FF" />
+  <SolidColorBrush x:Key="AccentTextBrush" Color="#6CB8FF" />
+  <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="OkBrush" Color="#4ADE80" />
+  <SolidColorBrush x:Key="WarnBrush" Color="#FBBF24" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+  <SolidColorBrush x:Key="DangerSoftBrush" Color="#29F87171" />
+  <SolidColorBrush x:Key="DangerLineBrush" Color="#66F87171" />
+  <SolidColorBrush x:Key="OutputBgBrush" Color="#F51A1D23" />
+  <SolidColorBrush x:Key="OutputTextBrush" Color="#E6E8EB" />
+  <SolidColorBrush x:Key="OverlayBrush" Color="#73000000" />
+  <SolidColorBrush x:Key="PopupBrush" Color="#F71E2128" />
+  <SolidColorBrush x:Key="ControlStrokeBrush" Color="#A0A6B0" />
+  <SolidColorBrush x:Key="ControlStrokeHoverBrush" Color="#E0E3E8" />
+  <SolidColorBrush x:Key="ThumbOffBrush" Color="#C8CCD2" />
+  <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4DFFFFFF" />
+  <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#80FFFFFF" />
+  <SolidColorBrush x:Key="TrackBrush" Color="#26FFFFFF" />
+  <!-- Riquadro principale della Home -->
+  <SolidColorBrush x:Key="HeroBrush" Color="#29FFFFFF" />
+  <SolidColorBrush x:Key="HeroTextBrush" Color="#F5F7FA" />
+  <SolidColorBrush x:Key="HeroSubBrush" Color="#BAC0CA" />
+  <SolidColorBrush x:Key="HeroRingBrush" Color="#0A84FF" />
+  <SolidColorBrush x:Key="HeroTrackBrush" Color="#26FFFFFF" />
+  <SolidColorBrush x:Key="HeroButtonBrush" Color="#0A84FF" />
+  <SolidColorBrush x:Key="HeroButtonTextBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="AccentGradient" Color="#0A84FF" />
+  <SolidColorBrush x:Key="AccentGradientV" Color="#0A84FF" />
+  <DropShadowEffect x:Key="SoftShadow" BlurRadius="30" ShadowDepth="6" Direction="270" Opacity="0.35" Color="#000000" />
+  <DropShadowEffect x:Key="GlowShadow" BlurRadius="12" ShadowDepth="2" Direction="270" Opacity="0.35" Color="#0A84FF" />
+  <!-- Forme: angoli più morbidi, pulsanti a capsula -->
+  <CornerRadius x:Key="CardRadius">20</CornerRadius>
+  <CornerRadius x:Key="ControlRadius">16</CornerRadius>
+</ResourceDictionary>
