@@ -80,4 +80,54 @@ internal static class Native
 
 	[DllImport("dwmapi.dll")]
 	public static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS margins);
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct AccentPolicy
+	{
+		public int AccentState;
+
+		public int AccentFlags;
+
+		public uint GradientColor;
+
+		public int AnimationId;
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct WindowCompositionAttributeData
+	{
+		public int Attribute;
+
+		public nint Data;
+
+		public int SizeOfData;
+	}
+
+	[DllImport("user32.dll")]
+	private static extern int SetWindowCompositionAttribute(nint hwnd, ref WindowCompositionAttributeData data);
+
+	/// <summary>
+	/// Sfocatura semplice dietro la finestra (senza il velo dell'acrilico), oppure la toglie.
+	/// Restituisce false se Windows non la accetta.
+	/// </summary>
+	public static bool SetBlurBehind(nint hwnd, bool on)
+	{
+		AccentPolicy accent = new AccentPolicy { AccentState = on ? 3 : 0 };
+		int size = Marshal.SizeOf<AccentPolicy>();
+		nint ptr = Marshal.AllocHGlobal(size);
+		try
+		{
+			Marshal.StructureToPtr(accent, ptr, fDeleteOld: false);
+			WindowCompositionAttributeData data = new WindowCompositionAttributeData { Attribute = 19, Data = ptr, SizeOfData = size };
+			return SetWindowCompositionAttribute(hwnd, ref data) != 0;
+		}
+		catch
+		{
+			return false;
+		}
+		finally
+		{
+			Marshal.FreeHGlobal(ptr);
+		}
+	}
 }

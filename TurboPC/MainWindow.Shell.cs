@@ -316,16 +316,23 @@ public partial class MainWindow
 		{
 			return;
 		}
-		bool glass = ThemeManager.IsTransparent;
-		int backdrop = glass ? 3 : 1; // 3 = acrilico, 1 = nessuno
-		int hr = Native.DwmSetWindowAttribute(hwnd, 38, ref backdrop, 4);
-		if (glass && hr == 0)
+		// Si parte sempre senza effetti di Windows, poi si attiva quello scelto.
+		int noBackdrop = 1;
+		Native.DwmSetWindowAttribute(hwnd, 38, ref noBackdrop, 4);
+		Native.SetBlurBehind(hwnd, on: false);
+		if (ThemeManager.IsTransparent)
 		{
 			src.CompositionTarget.BackgroundColor = System.Windows.Media.Colors.Transparent;
 			Native.MARGINS all = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
 			Native.DwmExtendFrameIntoClientArea(hwnd, ref all);
-			SetResourceReference(BackgroundProperty, "WindowBgBrush");
-			return;
+			// Sfocatura semplice: lascia vedere davvero cosa c'è dietro. Se non è disponibile, acrilico (Windows 11 22H2+).
+			int acrylic = 3;
+			bool ok = Native.SetBlurBehind(hwnd, on: true) || (Environment.OSVersion.Version.Build >= 22621 && Native.DwmSetWindowAttribute(hwnd, 38, ref acrylic, 4) == 0);
+			if (ok)
+			{
+				SetResourceReference(BackgroundProperty, "WindowBgBrush");
+				return;
+			}
 		}
 		Native.MARGINS none = default;
 		Native.DwmExtendFrameIntoClientArea(hwnd, ref none);
@@ -351,6 +358,9 @@ public partial class MainWindow
 		ThemeGlass.IsChecked = pref == ThemeManager.Glass;
 		TransparencySwitch.IsChecked = ThemeManager.IsTransparent;
 		TransparencySwitch.IsEnabled = ThemeManager.TransparencySupported;
+		TransparencySlider.Value = Math.Clamp(AppSettings.Current.TransparencyLevel, 10, 100);
+		TransparencySlider.IsEnabled = ThemeManager.IsTransparent;
+		TransparencyValue.Text = (int)TransparencySlider.Value + "%";
 		TransparencyDetail.Text = ThemeManager.TransparencySupported ? "Mostra, sfocato, ciò che c'è dietro la finestra" : "Richiede Windows 11 (22H2 o successivo)";
 		_syncingNav = false;
 		ThemeAutoDetail.Text = "Ora Windows è " + (ThemeManager.WindowsUsesLight() ? "chiaro → tema Chiaro" : "scuro → tema Grafite");
@@ -385,7 +395,32 @@ public partial class MainWindow
 		if (sender is System.Windows.Controls.Primitives.ToggleButton t)
 		{
 			ThemeManager.SetTransparency(t.IsChecked == true);
+			TransparencySlider.IsEnabled = ThemeManager.IsTransparent;
 		}
+	}
+
+	private System.Windows.Threading.DispatcherTimer? _levelTimer;
+
+	/// <summary>Il cursore aggiorna il valore subito e applica la trasparenza poco dopo, per non ridisegnare a ogni passo.</summary>
+	private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+	{
+		if (TransparencyValue == null || _syncingNav)
+		{
+			return;
+		}
+		int level = (int)Math.Round(e.NewValue / 5.0) * 5;
+		TransparencyValue.Text = level + "%";
+		if (_levelTimer == null)
+		{
+			_levelTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+			_levelTimer.Tick += (object? _, EventArgs _) =>
+			{
+				_levelTimer!.Stop();
+				ThemeManager.SetTransparencyLevel((int)Math.Round(TransparencySlider.Value / 5.0) * 5);
+			};
+		}
+		_levelTimer.Stop();
+		_levelTimer.Start();
 	}
 
 	private void OpenHistory_Click(object sender, RoutedEventArgs e)

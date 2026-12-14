@@ -38,12 +38,22 @@ public static class ThemeManager
 	/// <summary>Sfondo pieno della finestra per lo stile attivo: si usa se Windows non offre l'effetto acrilico.</summary>
 	public static System.Windows.Media.Brush? OpaqueWindowBackground { get; private set; }
 
-	/// <summary>L'effetto acrilico dietro la finestra richiede Windows 11 22H2 o successivo.</summary>
-	public static bool TransparencySupported => Environment.OSVersion.Version.Build >= 22621;
+	/// <summary>La sfocatura dietro la finestra richiede Windows 10 (1809) o successivo.</summary>
+	public static bool TransparencySupported => Environment.OSVersion.Version.Build >= 17763;
+
+	/// <summary>Intensità della trasparenza attiva, da 10 (quasi pieno) a 100 (massima).</summary>
+	public static int TransparencyLevel { get; private set; }
 
 	public static void SetTransparency(bool on)
 	{
 		AppSettings.Current.Transparency = on;
+		AppSettings.Current.Save();
+		Apply(force: false);
+	}
+
+	public static void SetTransparencyLevel(int level)
+	{
+		AppSettings.Current.TransparencyLevel = Math.Clamp(level, 10, 100);
 		AppSettings.Current.Save();
 		Apply(force: false);
 	}
@@ -106,13 +116,15 @@ public static class ThemeManager
 		};
 		bool glass = Preference == Glass;
 		bool transparent = AppSettings.Current.Transparency && TransparencySupported;
-		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && _current != null)
+		int level = Math.Clamp(AppSettings.Current.TransparencyLevel, 10, 100);
+		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && level == TransparencyLevel && _current != null)
 		{
 			return;
 		}
 		IsLight = light;
 		IsGlass = glass;
 		IsTransparent = transparent;
+		TransparencyLevel = level;
 		Palette.Apply(light, glass);
 		string file = glass ? (light ? "palette-glass-light.xaml" : "palette-glass-dark.xaml") : (light ? "palette-light.xaml" : "palette-dark.xaml");
 		var dict = new ResourceDictionary
@@ -122,7 +134,7 @@ public static class ThemeManager
 		OpaqueWindowBackground = dict["WindowBgBrush"] as System.Windows.Media.Brush;
 		if (transparent)
 		{
-			MakeTranslucent(dict, light);
+			MakeTranslucent(dict, light, level);
 		}
 		var merged = Application.Current.Resources.MergedDictionaries;
 		if (_current != null)
@@ -140,19 +152,21 @@ public static class ThemeManager
 	/// riquadri lasciano passare lo sfondo sfocato. I colori già semitrasparenti (Vetro) restano come sono,
 	/// testi e accenti restano pieni per la leggibilità.
 	/// </summary>
-	private static void MakeTranslucent(ResourceDictionary dict, bool light)
+	private static void MakeTranslucent(ResourceDictionary dict, bool light, int level)
 	{
+		// Opacità di ogni superficie alla trasparenza massima (100); a intensità minore si va verso il pieno.
 		(string Key, double Light, double Dark)[] surfaces =
 		{
-			("WindowBgBrush", 0.72, 0.6),
-			("SidebarBrush", 0.68, 0.5),
-			("CardBrush", 0.72, 0.6),
-			("CardAltBrush", 0.6, 0.5),
-			("CardHoverBrush", 0.85, 0.75),
-			("HeroBrush", 0.72, 0.6),
-			("FieldBrush", 0.7, 0.6),
-			("BadgeBgBrush", 0.6, 0.5)
+			("WindowBgBrush", 0.10, 0.08),
+			("SidebarBrush", 0.14, 0.10),
+			("CardBrush", 0.40, 0.28),
+			("CardAltBrush", 0.30, 0.20),
+			("CardHoverBrush", 0.60, 0.45),
+			("HeroBrush", 0.40, 0.28),
+			("FieldBrush", 0.35, 0.25),
+			("BadgeBgBrush", 0.30, 0.20)
 		};
+		double t = level / 100.0;
 		// Il riquadro principale della Home resta pieno quando è colorato (es. lime di Grafite): solo se è un riquadro normale diventa vetro.
 		bool heroIsCard = dict["HeroBrush"] is System.Windows.Media.SolidColorBrush hero && dict["CardBrush"] is System.Windows.Media.SolidColorBrush card && hero.Color == card.Color;
 		foreach ((string key, double l, double d) in surfaces)
@@ -163,7 +177,8 @@ public static class ThemeManager
 			}
 			if (dict[key] is System.Windows.Media.Brush b)
 			{
-				dict[key] = WithAlpha(b, light ? l : d);
+				double min = light ? l : d;
+				dict[key] = WithAlpha(b, 1.0 - t * (1.0 - min));
 			}
 		}
 		dict["BgBrush"] = System.Windows.Media.Brushes.Transparent;

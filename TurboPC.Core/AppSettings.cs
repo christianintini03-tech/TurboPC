@@ -18,6 +18,9 @@ public class AppSettings
 	/// <summary>Finestra trasparente con lo sfondo sfocato di Windows, con qualsiasi stile.</summary>
 	public bool Transparency { get; set; }
 
+	/// <summary>Intensità della trasparenza, da 10 a 100.</summary>
+	public int TransparencyLevel { get; set; } = 70;
+
 	public static AppSettings Current { get; private set; } = new AppSettings();
 
 	private static string FilePath => Path.Combine(History.DataDir, "impostazioni.json");
