@@ -327,7 +327,7 @@ public partial class MainWindow
 			Native.DwmExtendFrameIntoClientArea(hwnd, ref all);
 			// Sfocatura semplice: lascia vedere davvero cosa c'è dietro. Se non è disponibile, acrilico (Windows 11 22H2+).
 			int acrylic = 3;
-			bool ok = Native.SetBlurBehind(hwnd, on: true) || (Environment.OSVersion.Version.Build >= 22621 && Native.DwmSetWindowAttribute(hwnd, 38, ref acrylic, 4) == 0);
+			bool ok = Native.SetBlurBehind(hwnd, on: true, blur: ThemeManager.IsBlur) || (Environment.OSVersion.Version.Build >= 22621 && Native.DwmSetWindowAttribute(hwnd, 38, ref acrylic, 4) == 0);
 			if (ok)
 			{
 				SetResourceReference(BackgroundProperty, "WindowBgBrush");
@@ -359,6 +359,8 @@ public partial class MainWindow
 		TransparencySwitch.IsChecked = ThemeManager.IsTransparent;
 		TransparencySwitch.IsEnabled = ThemeManager.TransparencySupported;
 		TransparencySlider.Value = Math.Clamp(AppSettings.Current.TransparencyLevel, 10, 100);
+		BlurSwitch.IsChecked = ThemeManager.IsBlur;
+		BlurSwitch.IsEnabled = ThemeManager.IsTransparent;
 		TransparencySlider.IsEnabled = ThemeManager.IsTransparent;
 		TransparencyValue.Text = (int)TransparencySlider.Value + "%";
 		TransparencyDetail.Text = ThemeManager.TransparencySupported ? "Mostra, sfocato, ciò che c'è dietro la finestra" : "Richiede Windows 11 (22H2 o successivo)";
@@ -395,7 +397,16 @@ public partial class MainWindow
 		if (sender is System.Windows.Controls.Primitives.ToggleButton t)
 		{
 			ThemeManager.SetTransparency(t.IsChecked == true);
+			BlurSwitch.IsEnabled = ThemeManager.IsTransparent;
 			TransparencySlider.IsEnabled = ThemeManager.IsTransparent;
+		}
+	}
+
+	private void Blur_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is System.Windows.Controls.Primitives.ToggleButton t)
+		{
+			ThemeManager.SetTransparencyBlur(t.IsChecked == true);
 		}
 	}
 

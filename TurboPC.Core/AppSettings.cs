@@ -19,7 +19,10 @@ public class AppSettings
 	public bool Transparency { get; set; }
 
 	/// <summary>Intensità della trasparenza, da 10 a 100.</summary>
-	public int TransparencyLevel { get; set; } = 70;
+	public int TransparencyLevel { get; set; } = 85;
+
+	/// <summary>Con la trasparenza: sfondo dietro la finestra sfocato (true) o nitido (false).</summary>
+	public bool TransparencyBlur { get; set; } = true;
 
 	public static AppSettings Current { get; private set; } = new AppSettings();
 

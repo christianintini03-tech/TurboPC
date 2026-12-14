@@ -51,6 +51,16 @@ public static class ThemeManager
 		Apply(force: false);
 	}
 
+	/// <summary>Con la trasparenza: sfondo dietro la finestra sfocato (true) o nitido (false).</summary>
+	public static bool IsBlur { get; private set; } = true;
+
+	public static void SetTransparencyBlur(bool blur)
+	{
+		AppSettings.Current.TransparencyBlur = blur;
+		AppSettings.Current.Save();
+		Apply(force: false);
+	}
+
 	public static void SetTransparencyLevel(int level)
 	{
 		AppSettings.Current.TransparencyLevel = Math.Clamp(level, 10, 100);
@@ -117,10 +127,12 @@ public static class ThemeManager
 		bool glass = Preference == Glass;
 		bool transparent = AppSettings.Current.Transparency && TransparencySupported;
 		int level = Math.Clamp(AppSettings.Current.TransparencyLevel, 10, 100);
-		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && level == TransparencyLevel && _current != null)
+		bool blur = AppSettings.Current.TransparencyBlur;
+		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && level == TransparencyLevel && blur == IsBlur && _current != null)
 		{
 			return;
 		}
+		IsBlur = blur;
 		IsLight = light;
 		IsGlass = glass;
 		IsTransparent = transparent;
@@ -157,14 +169,14 @@ public static class ThemeManager
 		// Opacità di ogni superficie alla trasparenza massima (100); a intensità minore si va verso il pieno.
 		(string Key, double Light, double Dark)[] surfaces =
 		{
-			("WindowBgBrush", 0.10, 0.08),
-			("SidebarBrush", 0.14, 0.10),
-			("CardBrush", 0.40, 0.28),
-			("CardAltBrush", 0.30, 0.20),
-			("CardHoverBrush", 0.60, 0.45),
-			("HeroBrush", 0.40, 0.28),
-			("FieldBrush", 0.35, 0.25),
-			("BadgeBgBrush", 0.30, 0.20)
+			("WindowBgBrush", 0.0, 0.0),
+			("SidebarBrush", 0.04, 0.03),
+			("CardBrush", 0.20, 0.12),
+			("CardAltBrush", 0.14, 0.08),
+			("CardHoverBrush", 0.38, 0.26),
+			("HeroBrush", 0.20, 0.12),
+			("FieldBrush", 0.18, 0.12),
+			("BadgeBgBrush", 0.14, 0.08)
 		};
 		double t = level / 100.0;
 		// Il riquadro principale della Home resta pieno quando è colorato (es. lime di Grafite): solo se è un riquadro normale diventa vetro.
@@ -188,8 +200,9 @@ public static class ThemeManager
 	{
 		System.Windows.Media.Color Fade(System.Windows.Media.Color c)
 		{
-			// Solo i colori pieni: quelli già trasparenti sono stati scelti apposta.
-			return (c.A == 255) ? System.Windows.Media.Color.FromArgb((byte)Math.Round(255 * factor), c.R, c.G, c.B) : c;
+			// I colori pieni prendono l'opacità calcolata; quelli già trasparenti (Vetro) la tengono se è già più bassa.
+			byte target = (byte)Math.Round(255 * factor);
+			return System.Windows.Media.Color.FromArgb((c.A == 255) ? target : Math.Min(c.A, target), c.R, c.G, c.B);
 		}
 		switch (brush)
 		{
