@@ -29,10 +29,16 @@ public sealed class GameCandidate
 
 	public List<int> Pids { get; init; } = new List<int>();
 
+	/// <summary>Percorso dell'exe, per riaprirlo alla fine (null se non noto).</summary>
+	public string? Path { get; init; }
+
 	public string MemoryText => Fmt.Bytes(Memory);
 
 	public string CountText => Pids.Count <= 1 ? "1 processo" : Pids.Count + " processi";
 }
+
+/// <summary>Cosa si sa di un singolo processo aperto.</summary>
+public sealed record ProcessFacts(string Name, string? Path, string Company, string Description);
 
 /// <summary>
 /// Quali programmi la modalità gioco può proporre di chiudere.
@@ -64,8 +70,15 @@ public static class GameCandidates
 		"WIBU", "PowerWalker", "American Power Conversion", "Schneider", "CyberPower", "Eaton", "AnyDesk", "TeamViewer", "Parsec",
 		"Valve", "Epic Games", "Blizzard", "Ubisoft", "Electronic Arts", "Riot Games", "Rockstar", "GOG", "CD PROJEKT",
 		"Avast", "AVG", "Kaspersky", "Bitdefender", "Norton", "Gen Digital", "ESET", "Malwarebytes", "McAfee", "Sophos",
-		"Trend Micro", "Avira", "F-Secure", "Panda Security", "Ramen Software", "Windhawk"
+		"Trend Micro", "Avira", "F-Secure", "Panda Security", "Ramen Software", "Windhawk", "LizardByte", "Tailscale"
 	};
+
+	/// <summary>
+	/// Programmi sempre esclusi, anche se scelti con versioni precedenti: streaming del PC (Sunshine), rete privata
+	/// (Tailscale) e controllo di audio e tasti per lo streaming (Elgato Wave Link e Stream Deck).
+	/// Si confrontano senza spazi, trattini e punti, così valgono anche «Wave Link», «tailscale-ipn» o «Stream Deck».
+	/// </summary>
+	private static readonly string[] AlwaysProtected = { "sunshine", "tailscale", "wavelink", "streamdeck", "elgato" };
 
 	/// <summary>Parole nel nome del processo che indicano un programma da non chiudere.</summary>
 	private static readonly string[] ProtectedNameParts =
@@ -149,7 +162,7 @@ public static class GameCandidates
 	}
 
 	/// <summary>Vero se il programma non va mai chiuso (o se non si riesce a capire cos'è).</summary>
-	public static bool IsProtected(string name, string? path, string company)
+	public static bool IsProtected(string name, string? path, string company, string description = "")
 	{
 		if (path == null)
 		{
@@ -160,18 +173,38 @@ public static class GameCandidates
 		{
 			return true;
 		}
-		if (IsProtectedName(name))
+		if (IsProtectedName(name) || IsProtectedName(Path.GetFileNameWithoutExtension(path)) || IsAlwaysProtected(description))
 		{
 			return true;
 		}
 		return company.Length > 0 && ProtectedCompanies.Any((string c) => company.Contains(c, StringComparison.OrdinalIgnoreCase) && WholeWord(company, c));
 	}
 
+	/// <summary>Vero se il singolo processo va protetto. Un processo che non si riesce a leggere (o già chiuso) conta come protetto.</summary>
+	public static bool IsProtected(ProcessFacts? facts)
+	{
+		return facts == null || IsProtected(facts.Name, facts.Path, facts.Company, facts.Description);
+	}
+
 	/// <summary>Il nome da solo basta a dire che il programma va protetto (vale anche se non è aperto).</summary>
 	public static bool IsProtectedName(string name)
 	{
+		if (string.IsNullOrWhiteSpace(name))
+		{
+			return false;
+		}
 		string lower = name.ToLowerInvariant();
-		return ProtectedNames.Contains(name) || ProtectedNameParts.Any((string p) => lower.Contains(p));
+		return ProtectedNames.Contains(name) || ProtectedNameParts.Any((string p) => lower.Contains(p)) || IsAlwaysProtected(name);
+	}
+
+	private static bool IsAlwaysProtected(string text)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			return false;
+		}
+		string squeezed = new string(text.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+		return AlwaysProtected.Any((string p) => squeezed.Contains(p));
 	}
 
 	/// <summary>
@@ -191,12 +224,49 @@ public static class GameCandidates
 			running.Add(p.ProcessName);
 			p.Dispose();
 		}
-		int removed = chosen.RemoveAll((string n) => IsProtectedName(n) || (running.Contains(n) && !candidates.Any((GameCandidate c) => c.Name.Equals(n, StringComparison.OrdinalIgnoreCase))));
+		int removed = RemoveProtectedChoices(chosen, candidates, running);
 		if (removed > 0)
 		{
 			AppSettings.Current.Save();
 		}
 		return removed;
+	}
+
+	/// <summary>Versione senza effetti esterni (usata dai test): lavora solo sugli elenchi ricevuti.</summary>
+	public static int RemoveProtectedChoices(List<string> chosen, IEnumerable<GameCandidate> candidates, ISet<string> runningNames)
+	{
+		List<GameCandidate> list = candidates.ToList();
+		return chosen.RemoveAll((string n) => IsProtectedName(n) || (runningNames.Contains(n) && !list.Any((GameCandidate c) => c.Name.Equals(n, StringComparison.OrdinalIgnoreCase))));
+	}
+
+	/// <summary>Nome, percorso, produttore e descrizione di un processo aperto; null se non si legge o è già chiuso.</summary>
+	public static ProcessFacts? Facts(int pid)
+	{
+		try
+		{
+			using Process p = Process.GetProcessById(pid);
+			string name = p.ProcessName;
+			string? path = ImagePath(pid);
+			string company = "";
+			string description = "";
+			if (path != null)
+			{
+				try
+				{
+					FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+					company = info.CompanyName?.Trim() ?? "";
+					description = info.FileDescription?.Trim() ?? "";
+				}
+				catch
+				{
+				}
+			}
+			return new ProcessFacts(name, path, company, description);
+		}
+		catch
+		{
+			return null;
+		}
 	}
 
 	private static bool WholeWord(string text, string word)
@@ -247,25 +317,19 @@ public static class GameCandidates
 		var result = new List<GameCandidate>();
 		foreach (var (name, (mem, pids)) in groups)
 		{
-			string? path = pids.Select(ImagePath).FirstOrDefault((string? x) => x != null);
-			string company = "";
-			string description = "";
-			if (path != null)
-			{
-				try
-				{
-					FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
-					company = info.CompanyName?.Trim() ?? "";
-					description = info.FileDescription?.Trim() ?? "";
-				}
-				catch
-				{
-				}
-			}
-			if (IsProtected(name, path, company))
+			if (IsProtectedName(name))
 			{
 				continue;
 			}
+			// Ogni processo del gruppo viene controllato: basta uno protetto (o illeggibile) per escludere tutto il programma.
+			List<ProcessFacts?> facts = pids.Select(Facts).ToList();
+			if (facts.Any(IsProtected))
+			{
+				continue;
+			}
+			ProcessFacts first = facts[0]!;
+			string? path = first.Path;
+			string description = facts.Select((ProcessFacts? f) => f!.Description).FirstOrDefault((string d) => d.Length > 0) ?? "";
 			GameCloseKind? kind = SuggestedNames.Contains(name) ? GameCloseKind.Suggested : (pids.Any(windowed.Contains) ? GameCloseKind.App : null);
 			if (kind == null)
 			{
@@ -277,7 +341,8 @@ public static class GameCandidates
 				DisplayName = description.Length > 0 ? description : (path != null ? Path.GetFileNameWithoutExtension(path) : name),
 				Kind = kind.Value,
 				Memory = mem,
-				Pids = pids
+				Pids = pids,
+				Path = path
 			});
 		}
 		return result.OrderBy((GameCandidate c) => c.Kind).ThenByDescending((GameCandidate c) => c.Memory).ToList();

@@ -400,7 +400,7 @@ public sealed class BackgroundMonitor
 		AppSettings s = AppSettings.Current;
 		if (release != null && s.AlertUpdates && !_windowVisible())
 		{
-			string v = release.Version.ToString(3);
+			string v = SelfUpdate.Display(release.Version);
 			if (v != s.VersionAlerted || _test)
 			{
 				s.VersionAlerted = v;

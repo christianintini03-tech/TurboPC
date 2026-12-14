@@ -99,6 +99,11 @@ public partial class App : Application
 			};
 			trim.Start();
 		}
+		if (updated)
+		{
+			// Avvio dopo un aggiornamento riuscito: la versione precedente può chiudersi (e la sua copia verrà eliminata).
+			SelfUpdate.ConfirmStarted();
+		}
 	}
 
 	/// <summary>Lavori di avvio che non devono rallentare l'apertura della finestra.</summary>
@@ -107,7 +112,14 @@ public partial class App : Application
 		string? restored = await GameMode.LoadAsync();
 		if (restored != null)
 		{
-			Tray?.Notify("Modalità gioco disattivata", "Il PC è stato riavviato mentre era attiva: TurboPC ha rimesso tutto com'era (" + restored + ").");
+			if (GameMode.RestorePending)
+			{
+				Tray?.Notify("Ripristino incompleto", "Il PC è stato riavviato con la modalità gioco attiva, ma non tutto è tornato com'era (manca: " + GameMode.PendingText + "). Apri Modalità gioco e premi «Riprova ripristino».", warning: true);
+			}
+			else
+			{
+				Tray?.Notify("Modalità gioco disattivata", "Il PC è stato riavviato mentre era attiva: TurboPC ha rimesso tutto com'era (" + restored + ").");
+			}
 		}
 		UpdateTrayTip();
 		await Task.Run(() =>
@@ -202,7 +214,7 @@ public partial class App : Application
 			new TrayMenuItem(CmdOpen, "Apri TurboPC", Default: true),
 			new TrayMenuItem(0, ""),
 			new TrayMenuItem(CmdBoost, _boosting ? "Boost in corso…" : "Boost (libera RAM e file temporanei)", Enabled: !_boosting),
-			new TrayMenuItem(CmdGame, "Modalità gioco", Checked: GameMode.IsActive, Enabled: !_gameBusy),
+			new TrayMenuItem(CmdGame, GameMode.RestorePending ? "Riprova ripristino (modalità gioco)" : "Modalità gioco", Checked: GameMode.IsActive && !GameMode.RestorePending, Enabled: !_gameBusy),
 			new TrayMenuItem(0, ""),
 			new TrayMenuItem(CmdExit, "Esci da TurboPC")
 		};
@@ -281,7 +293,7 @@ public partial class App : Application
 			string text = activating ? await GameMode.ActivateAsync() : await GameMode.DeactivateAsync();
 			if (_main?.IsVisible != true && text.Length > 0)
 			{
-				Tray?.Notify(activating ? "Modalità gioco attiva" : "Modalità gioco disattivata", char.ToUpper(text[0]) + text.Substring(1) + ".");
+				Tray?.Notify(activating ? "Modalità gioco attiva" : GameMode.RestorePending ? "Ripristino incompleto" : "Modalità gioco disattivata", char.ToUpper(text[0]) + text.Substring(1) + ".", warning: GameMode.RestorePending);
 			}
 			return text;
 		}
@@ -295,7 +307,7 @@ public partial class App : Application
 	{
 		if (Tray != null)
 		{
-			Tray.Tooltip = GameMode.IsActive ? "TurboPC • modalità gioco attiva" : "TurboPC";
+			Tray.Tooltip = GameMode.RestorePending ? "TurboPC • ripristino della modalità gioco incompleto" : GameMode.IsActive ? "TurboPC • modalità gioco attiva" : "TurboPC";
 		}
 	}
 
@@ -319,6 +331,31 @@ public partial class App : Application
 			}
 		}
 		Shutdown();
+	}
+
+	/// <summary>Durante un aggiornamento: lascia il posto alla nuova versione (va chiamato dal thread della finestra).</summary>
+	public void ReleaseInstanceForUpdate()
+	{
+		if (_ownsInstance)
+		{
+			try
+			{
+				_instance?.ReleaseMutex();
+			}
+			catch
+			{
+			}
+			_ownsInstance = false;
+		}
+	}
+
+	/// <summary>Aggiornamento non riuscito: questa copia torna a essere l'unico TurboPC aperto.</summary>
+	public void ReacquireInstance()
+	{
+		if (!_ownsInstance && _instance != null)
+		{
+			_ownsInstance = TryTake(2000);
+		}
 	}
 
 	protected override void OnExit(ExitEventArgs e)

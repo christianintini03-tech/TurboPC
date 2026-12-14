@@ -3,7 +3,7 @@
 App per Windows 10 e 11 che pulisce, ottimizza e controlla il PC. Per ogni modifica spiega in italiano cosa fa, cosa ci guadagni e cosa tenere presente. Tutto quello che cambia nelle impostazioni di Windows si può annullare.
 
 - **Scarica:** pagina [Releases](../../releases/latest), file `TurboPC.exe`. Non serve installare nulla: è un solo file, da mettere dove vuoi (anche sul desktop). All'avvio chiede i permessi di amministratore, che servono per pulizia, servizi e riparazioni.
-- **Si aggiorna da solo:** quando esce una versione nuova compare in alto il pulsante «Aggiorna a X».
+- **Avvisa degli aggiornamenti:** quando esce una versione nuova compare in alto il pulsante «Aggiorna a X», che apre la pagina per scaricarla. L'installazione automatica è spenta finché le versioni pubblicate non sono firmate digitalmente (vedi «Aggiornamento automatico» in fondo).
 - **Novità di ogni versione:** [CHANGELOG.md](CHANGELOG.md).
 
 ---
@@ -80,6 +80,10 @@ Con un clic prepara il PC per giocare; quando hai finito rimette tutto com'era. 
 - chiusura dei programmi che scegli tu, riaperti alla fine. L'elenco mostra solo programmi che si chiudono senza danni (prima quelli consigliati, come sincronizzazione e chat, poi le app aperte): non compaiono mai programmi di Windows, driver, periferiche, scheda video, ventole e overclock, antivirus, VPN e launcher dei giochi. Nessuno è scelto in partenza e prima di chiuderli TurboPC chiede conferma.
 
 Si attiva dalla pagina, dall'icona vicino all'orologio o da Ctrl+K; mentre è attiva compare un'etichetta nella barra di stato. Se spegni o riavvii il PC mentre è attiva, TurboPC rimette tutto com'era.
+
+Prima di ogni modifica TurboPC salva cosa sta per cambiare; se non riesce a salvarlo, quella modifica non la fa. Se alla fine qualcosa non torna com'era (per esempio il piano energetico, quando mancano i permessi), la pagina mostra «Ripristino incompleto» e il pulsante «Riprova ripristino», che rifà solo le parti mancanti; i programmi chiusi si riaprono una volta sola.
+
+I programmi vengono chiusi con prudenza: un attimo prima TurboPC ricontrolla ogni singolo processo, chiede la chiusura normale e non forza mai un'app che mostra una richiesta come «Salvare le modifiche?». Sunshine, Tailscale, Elgato Wave Link e Stream Deck non vengono mai chiusi, anche se scelti con versioni precedenti.
 
 ### Diagnosi problemi
 Legge il registro eventi di Windows e spiega in parole semplici:
@@ -194,10 +198,19 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 
 L'exe compilato finisce in `dist\TurboPC.exe` (cartella esclusa da git).
 
+### Test automatici
+
+```powershell
+dotnet test tests\TurboPC.Tests -c Release
+```
+
+I test simulano registro, powercfg, chiusura delle app e sostituzione dell'exe: non cambiano niente sul PC e usano solo cartelle temporanee.
+
 ## Cartelle
 
 - `TurboPC\`, `TurboPC.Core\`, `TurboPC.Views\`, `themes\`: codice dell'app.
 - `dist\`: exe compilato (non salvato su git).
+- `tests\TurboPC.Tests\`: test automatici (progetto a parte, non entra nell'exe).
 - `TurboMac\`: istruzioni per la versione macOS (`ISTRUZIONI-TURBOMAC.md`).
 
 ## Pubblicare una nuova versione
@@ -209,4 +222,18 @@ L'exe compilato finisce in `dist\TurboPC.exe` (cartella esclusa da git).
 .\rilascia.ps1 -Versione X.Y.Z
 ```
 
-Lo script aggiorna il numero di versione, compila, salva su GitHub (commit + tag `vX.Y.Z`) e crea la release con l'exe allegato. Le copie di TurboPC già installate vedono la nuova versione e si aggiornano da sole.
+Lo script aggiorna il numero di versione, compila, salva su GitHub (commit + tag `vX.Y.Z`) e crea la release con l'exe allegato. Le copie di TurboPC già installate vedono la nuova versione e mostrano il pulsante «Aggiorna».
+
+Le versioni pubblicate usano sempre **tre numeri** (`X.Y.Z`): lo script rifiuta gli altri formati. L'app comunque legge correttamente anche un quarto numero (`2.7.1.1` è più nuova di `2.7.1`) invece di ignorarlo.
+
+## Aggiornamento automatico
+
+TurboPC installa da solo una nuova versione solo se l'exe scaricato ha una **firma digitale Authenticode valida dell'editore atteso**. Un hash scaricato insieme all'exe non basta: chi può cambiare l'exe può cambiare anche l'hash.
+
+**Oggi l'installazione automatica è spenta**, perché le release non sono firmate: il pulsante «Aggiorna» apre la pagina della release. Per accenderla serve:
+
+1. un certificato di firma del codice (da un'autorità di certificazione, oppure Azure Trusted Signing);
+2. firmare `dist\TurboPC.exe` in `rilascia.ps1` prima di creare la release (`signtool sign /fd SHA256 /tr <server orario> /td SHA256 ...`);
+3. scrivere in `TurboPC.Core\SelfUpdate.cs` il nome dell'editore del certificato in `ExpectedPublisher` (e, per accettare solo quel certificato, l'impronta in `ExpectedThumbprint`), poi pubblicare quella versione: le copie già installate la scaricano a mano una volta.
+
+Quando è accesa, la versione precedente resta accanto (`TurboPC.exe.old`) finché la nuova non conferma di essersi avviata; se non conferma entro un minuto, torna al suo posto la versione precedente.

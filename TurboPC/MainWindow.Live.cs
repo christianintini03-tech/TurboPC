@@ -40,8 +40,8 @@ public partial class MainWindow
 			UpdateButton.Visibility = Visibility.Collapsed;
 			return;
 		}
-		UpdateButton.Content = "Aggiorna a " + release.Version.ToString(3);
-		UpdateButton.ToolTip = "È disponibile TurboPC " + release.Version.ToString(3) + " (ora hai " + SelfUpdate.Current.ToString(3) + ")";
+		UpdateButton.Content = "Aggiorna a " + SelfUpdate.Display(release.Version);
+		UpdateButton.ToolTip = "È disponibile TurboPC " + SelfUpdate.Display(release.Version) + " (ora hai " + SelfUpdate.Display(SelfUpdate.Current) + ")";
 		UpdateButton.Visibility = Visibility.Visible;
 	}
 
@@ -57,7 +57,7 @@ public partial class MainWindow
 		{
 			if (manual)
 			{
-				MessageBox.Show(this, "Hai già l'ultima versione di TurboPC (" + SelfUpdate.Current.ToString(3) + ").\n\nSe non sei collegato a internet, il controllo non è possibile.", "TurboPC", MessageBoxButton.OK, MessageBoxImage.Information);
+				MessageBox.Show(this, "Hai già l'ultima versione di TurboPC (" + SelfUpdate.Display(SelfUpdate.Current) + ").\n\nSe non sei collegato a internet, il controllo non è possibile.", "TurboPC", MessageBoxButton.OK, MessageBoxImage.Information);
 			}
 			return;
 		}
@@ -82,7 +82,7 @@ public partial class MainWindow
 		{
 			notes = notes.Substring(0, 700).TrimEnd() + "…";
 		}
-		string question = "È disponibile TurboPC " + release.Version.ToString(3) + " (ora hai " + SelfUpdate.Current.ToString(3) + ").\n\n" + (notes.Length > 0 ? "Novità:\n" + notes + "\n\n" : "") + (SelfUpdate.CanInstall ? "Scaricarla e installarla ora? TurboPC si riavvierà da solo (" + Math.Round(release.Size / 1048576.0) + " MB)." : "Aprire la pagina di download?");
+		string question = "È disponibile TurboPC " + SelfUpdate.Display(release.Version) + " (ora hai " + SelfUpdate.Display(SelfUpdate.Current) + ").\n\n" + (notes.Length > 0 ? "Novità:\n" + notes + "\n\n" : "") + (SelfUpdate.CanInstall ? "Scaricarla e installarla ora? TurboPC si riavvierà da solo (" + Math.Round(release.Size / 1048576.0) + " MB)." : SelfUpdate.WhyNoInstall + "\n\nAprire la pagina di download?");
 		if (MessageBox.Show(this, question, "Aggiornamento di TurboPC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
 		{
 			return;
@@ -99,14 +99,24 @@ public partial class MainWindow
 			var progress = new Progress<double>((double p) => UpdateButton.Content = "Scarico… " + (int)(p * 100.0) + "%");
 			string file = await SelfUpdate.DownloadAsync(release, progress);
 			UpdateButton.Content = "Installo…";
-			SelfUpdate.InstallAndStart(file);
-			History.Add("TurboPC", "Aggiornato alla versione " + release.Version.ToString(3));
-			App.Current.ExitApp(keepGameMode: true);
+			// La nuova versione deve poter prendere il posto di questa: si libera il «solo un TurboPC alla volta»
+			// e si aspetta che confermi di essere partita; se non conferma torna la versione precedente.
+			App.Current.ReleaseInstanceForUpdate();
+			InstallReport report = await Task.Run(() => SelfUpdate.Install(file));
+			if (report.Outcome == InstallOutcome.Confirmed)
+			{
+				History.Add("TurboPC", "Aggiornato alla versione " + SelfUpdate.Display(release.Version));
+				App.Current.ExitApp(keepGameMode: true);
+				return;
+			}
+			App.Current.ReacquireInstance();
+			History.Add("TurboPC", "Aggiornamento alla versione " + SelfUpdate.Display(release.Version) + " non installato: " + report.Message);
+			throw new InvalidOperationException(report.Message);
 		}
 		catch (Exception ex)
 		{
 			MessageBox.Show(this, "Aggiornamento non riuscito: " + ex.Message + "\n\nPuoi scaricare la nuova versione a mano dalla pagina di GitHub.", "TurboPC", MessageBoxButton.OK, MessageBoxImage.Exclamation);
-			UpdateButton.Content = "Aggiorna a " + release.Version.ToString(3);
+			UpdateButton.Content = "Aggiorna a " + SelfUpdate.Display(release.Version);
 			UpdateButton.IsEnabled = true;
 		}
 		finally
@@ -237,7 +247,12 @@ public partial class MainWindow
 
 	private void OnGameModeChanged()
 	{
-		Dispatcher.InvokeAsync(() => StGame.Visibility = GameMode.IsActive ? Visibility.Visible : Visibility.Collapsed);
+		Dispatcher.InvokeAsync(() =>
+		{
+			StGame.Visibility = GameMode.IsActive ? Visibility.Visible : Visibility.Collapsed;
+			StGameText.Text = GameMode.RestorePending ? "Ripristino incompleto" : "Modalità gioco";
+			StGame.ToolTip = GameMode.RestorePending ? "La modalità gioco non ha rimesso tutto com'era: clicca per riprovare" : "Modalità gioco attiva: clicca per aprire la pagina";
+		});
 	}
 
 	private void StGame_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)

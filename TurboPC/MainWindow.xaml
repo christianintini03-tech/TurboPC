@@ -277,7 +277,7 @@
         <Border Name="StGame" DockPanel.Dock="Right" Visibility="Collapsed" Background="{DynamicResource AccentSoftBrush}" CornerRadius="9" Padding="9,2" Margin="0,0,12,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Modalità gioco attiva: clicca per aprire la pagina" MouseLeftButtonUp="StGame_Click">
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <TextBlock Text="Modalità gioco" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+            <TextBlock Name="StGameText" Text="Modalità gioco" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
           </StackPanel>
         </Border>
         <StackPanel Orientation="Horizontal">

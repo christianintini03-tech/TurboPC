@@ -40,19 +40,38 @@ public static class SelfUpdate
 		get
 		{
 			string? info = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-			return ParseVersion(info) ?? new Version(0, 0, 0);
+			return ParseVersion(info) ?? new Version(0, 0, 0, 0);
 		}
 	}
 
 	/// <summary>
-	/// Si può sostituire l'exe solo nella versione pubblicata (un unico file); la copia di sviluppo,
-	/// fatta di più file, apre invece la pagina della release.
+	/// Editore atteso nella firma Authenticode dell'exe (nome del certificato di firma del codice).
+	/// Finché è null l'installazione automatica è disattivata: le release non sono ancora firmate e un exe
+	/// non firmato (o un hash scaricato insieme all'exe) non basta a dimostrare che viene da questo progetto.
+	/// Per attivarla: firmare dist\TurboPC.exe in rilascia.ps1 con un certificato di firma del codice
+	/// e scrivere qui il nome dell'editore (ed eventualmente l'impronta in <see cref="ExpectedThumbprint"/>).
 	/// </summary>
-	public static bool CanInstall => string.IsNullOrEmpty(typeof(SelfUpdate).Assembly.Location) && !string.IsNullOrEmpty(Environment.ProcessPath);
+	public static readonly string? ExpectedPublisher = null;
+
+	/// <summary>Facoltativo: impronta del certificato di firma, per accettare solo quel certificato.</summary>
+	public static readonly string? ExpectedThumbprint = null;
+
+	/// <summary>
+	/// Si può sostituire l'exe solo nella versione pubblicata (un unico file) e solo se la verifica della firma è configurata;
+	/// altrimenti «Aggiorna» apre la pagina della release per scaricarla a mano.
+	/// </summary>
+	public static bool CanInstall => ExpectedPublisher != null && string.IsNullOrEmpty(typeof(SelfUpdate).Assembly.Location) && !string.IsNullOrEmpty(Environment.ProcessPath);
+
+	/// <summary>Perché l'installazione automatica non è disponibile (vuoto se lo è).</summary>
+	public static string WhyNoInstall => ExpectedPublisher == null ? "L'installazione automatica è disattivata finché le versioni pubblicate non sono firmate digitalmente: scarica la nuova versione dalla pagina di GitHub." : CanInstall ? "" : "Questa copia di TurboPC non si aggiorna da sola.";
 
 	private static string? OldExePath => Environment.ProcessPath is string exe ? exe + ".old" : null;
 
-	private static Version? ParseVersion(string? text)
+	/// <summary>
+	/// Legge un numero di versione da un tag («v2.7.1», «2.7.1.4», «v2.7»). Vengono tenuti tutti e quattro i numeri
+	/// (quelli mancanti valgono 0), così «2.7.1.1» è più nuova di «2.7.1». Null se il testo non è una versione.
+	/// </summary>
+	public static Version? ParseVersion(string? text)
 	{
 		if (string.IsNullOrWhiteSpace(text))
 		{
@@ -64,7 +83,28 @@ public static class SelfUpdate
 		{
 			t = t.Substring(0, cut);
 		}
-		return Version.TryParse(t, out Version? v) ? new Version(v.Major, v.Minor, Math.Max(v.Build, 0)) : null;
+		if (t.IndexOf('.') < 0 || !Version.TryParse(t, out Version? v))
+		{
+			return null;
+		}
+		return new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
+	}
+
+	/// <summary>Versione da mostrare: tre numeri, o quattro se il quarto non è zero.</summary>
+	public static string Display(Version v)
+	{
+		return v.Revision > 0 ? v.ToString(4) : v.ToString(3);
+	}
+
+	/// <summary>Vero se <paramref name="latest"/> è più nuova di <paramref name="current"/> (confronto su quattro numeri).</summary>
+	public static bool IsNewer(Version latest, Version current)
+	{
+		return Normalize(latest) > Normalize(current);
+	}
+
+	private static Version Normalize(Version v)
+	{
+		return new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 	}
 
 	/// <summary>Restituisce l'ultima versione pubblicata se è più nuova di quella in uso, altrimenti null (anche senza rete).</summary>
@@ -83,7 +123,7 @@ public static class SelfUpdate
 			JsonElement root = doc.RootElement;
 			string tag = root.GetProperty("tag_name").GetString() ?? "";
 			Version? latest = ParseVersion(tag);
-			if (latest == null || latest <= Current)
+			if (latest == null || !IsNewer(latest, Current))
 			{
 				return null;
 			}
@@ -158,32 +198,42 @@ public static class SelfUpdate
 	}
 
 	/// <summary>
-	/// Mette il nuovo exe al posto di quello in uso (Windows permette di rinominare un exe in esecuzione)
-	/// e avvia la nuova versione. Chi chiama deve poi chiudere il programma.
+	/// Installa l'exe scaricato solo se la firma è verificata, avvia la nuova versione e aspetta che confermi di essere partita.
+	/// Se non conferma rimette la versione precedente. Chi chiama, con esito Confirmed, deve chiudere il programma.
 	/// </summary>
-	public static void InstallAndStart(string downloaded)
+	public static InstallReport Install(string downloaded)
 	{
 		string exe = Environment.ProcessPath ?? throw new InvalidOperationException("Percorso del programma sconosciuto.");
-		string old = OldExePath!;
-		TryDelete(old);
-		File.Move(exe, old);
+		var installer = new UpdateInstaller(new AuthenticodeVerifier(ExpectedPublisher, ExpectedThumbprint), new WindowsInstallPlatform());
+		return installer.Install(exe, downloaded);
+	}
+
+	/// <summary>Nome dell'evento con cui la nuova versione conferma di essere partita (dipende dal percorso dell'exe).</summary>
+	public static string ConfirmEventName(string exe)
+	{
+		uint h = 2166136261;
+		foreach (char ch in exe.ToLowerInvariant())
+		{
+			h = (h ^ ch) * 16777619;
+		}
+		return "Local\\TurboPC-avviato-" + h.ToString("x8");
+	}
+
+	/// <summary>La nuova versione, appena avviata dopo un aggiornamento, conferma alla precedente di essere partita.</summary>
+	public static void ConfirmStarted()
+	{
 		try
 		{
-			File.Move(downloaded, exe);
+			if (Environment.ProcessPath is string exe && EventWaitHandle.TryOpenExisting(ConfirmEventName(exe), out EventWaitHandle? ev))
+			{
+				using (ev)
+				{
+					ev.Set();
+				}
+			}
 		}
 		catch
 		{
-			// Rimette tutto com'era.
-			File.Move(old, exe);
-			throw;
-		}
-		try
-		{
-			Process.Start(new ProcessStartInfo(exe, "--updated") { UseShellExecute = true });
-		}
-		catch (Exception ex)
-		{
-			throw new InvalidOperationException("la nuova versione è installata ma non è partita da sola (" + ex.Message + "). Riapri TurboPC.", ex);
 		}
 	}
 
@@ -197,6 +247,7 @@ public static class SelfUpdate
 		if (Environment.ProcessPath is string exe)
 		{
 			TryDelete(Path.Combine(Path.GetDirectoryName(exe)!, "TurboPC.update.exe"));
+			TryDelete(exe + ".non-partito");
 		}
 	}
 

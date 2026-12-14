@@ -34,6 +34,9 @@ public class CleanCategory : INotifyPropertyChanged
 
 	public int Count { get; set; }
 
+	/// <summary>File trovati nell'anteprima ma lasciati stare (troppo recenti o non leggibili).</summary>
+	public int Ignored { get; set; }
+
 	public bool IsSelected
 	{
 		get

@@ -11,7 +11,10 @@ using Microsoft.Win32;
 
 namespace TurboPC.Core;
 
-/// <summary>Cosa la modalità gioco ha cambiato, salvato su disco PRIMA di cambiarlo: così si può sempre rimettere tutto com'era.</summary>
+/// <summary>
+/// Cosa la modalità gioco ha cambiato, salvato su disco PRIMA di cambiarlo: così si può sempre rimettere tutto com'era.
+/// Durante il ripristino ogni operazione riuscita viene tolta, quindi restano solo quelle ancora da fare.
+/// </summary>
 public sealed class GameModeState
 {
 	public DateTime Since { get; set; }
@@ -19,15 +22,64 @@ public sealed class GameModeState
 	/// <summary>Ora di accensione del PC: se al riavvio di TurboPC è diversa, il PC è stato riavviato.</summary>
 	public DateTime BootTime { get; set; }
 
+	/// <summary>Piano energetico da rimettere (null = niente da rimettere).</summary>
 	public string? PreviousPowerScheme { get; set; }
 
+	/// <summary>Gli aggiornamenti di Windows sono in pausa per la modalità gioco e la pausa va tolta.</summary>
 	public bool PausedUpdates { get; set; }
 
 	/// <summary>Valori di «Sospendi aggiornamenti» prima della modalità gioco (null = non c'era).</summary>
 	public Dictionary<string, string?> PreviousPause { get; set; } = new Dictionary<string, string?>();
 
-	/// <summary>Programmi chiusi (percorso dell'exe), da riaprire alla fine.</summary>
+	/// <summary>Programmi chiusi (percorso dell'exe), da riaprire alla fine. Si svuota prima di riaprirli, così non si riaprono due volte.</summary>
 	public List<string> Closed { get; set; } = new List<string>();
+
+	/// <summary>È stata chiesta la disattivazione ma qualcosa non è tornato com'era: serve «Riprova ripristino».</summary>
+	public bool RestoreIncomplete { get; set; }
+}
+
+/// <summary>Le scelte dell'utente usate dalla modalità gioco.</summary>
+public sealed record GameModeOptions(bool Power, bool PauseUpdates, bool BoostRam, bool Reopen);
+
+/// <summary>
+/// Tutto quello che la modalità gioco fa sul PC (file di stato, powercfg, registro, programmi, RAM, cronologia).
+/// Nei test viene sostituito da una simulazione, così non si tocca niente di reale.
+/// </summary>
+public interface IGameModeSystem
+{
+	DateTime BootTime { get; }
+
+	GameModeOptions Options { get; }
+
+	/// <summary>Contenuto del file di stato, o null se non c'è.</summary>
+	string? ReadState();
+
+	/// <summary>Scrive il file di stato (null = lo elimina). Falso se non riesce.</summary>
+	bool WriteState(string? json);
+
+	/// <summary>Piano energetico attivo, o null se non si legge.</summary>
+	string? GetActivePowerScheme();
+
+	bool SetActivePowerScheme(string guid);
+
+	/// <summary>Attiva il piano più veloce disponibile e ne restituisce il nome; null se non è cambiato niente.</summary>
+	string? ActivateFastestPowerScheme();
+
+	string? GetPauseValue(string name);
+
+	void SetPauseValue(string name, string value);
+
+	void DeletePauseValue(string name);
+
+	List<GameCandidate> RunningToClose();
+
+	CloseResult Close(GameCandidate program);
+
+	bool Start(string exePath);
+
+	long BoostRam();
+
+	void Log(string text);
 }
 
 /// <summary>
@@ -36,28 +88,53 @@ public sealed class GameModeState
 /// </summary>
 public static class GameMode
 {
-	private const string UxSettings = "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings";
-
-	private const string HighPerformance = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
-
-	private static readonly string[] PauseValues =
+	internal static readonly string[] PauseValues =
 	{
 		"PauseUpdatesStartTime", "PauseUpdatesExpiryTime",
 		"PauseFeatureUpdatesStartTime", "PauseFeatureUpdatesEndTime",
 		"PauseQualityUpdatesStartTime", "PauseQualityUpdatesEndTime"
 	};
 
-	private static readonly Regex GuidRx = new Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-
-	private static string FilePath => Path.Combine(History.DataDir, "modalita-gioco.json");
+	/// <summary>Le azioni vere sul PC. I test la sostituiscono con una simulazione.</summary>
+	public static IGameModeSystem Sys { get; set; } = new WindowsGameModeSystem();
 
 	public static GameModeState? State { get; private set; }
 
 	public static bool IsActive => State != null;
 
+	/// <summary>La disattivazione non è riuscita del tutto: va mostrato «Riprova ripristino».</summary>
+	public static bool RestorePending => State?.RestoreIncomplete == true;
+
+	/// <summary>Cosa resta da rimettere com'era, in parole semplici.</summary>
+	public static string PendingText
+	{
+		get
+		{
+			GameModeState? st = State;
+			if (st == null)
+			{
+				return "";
+			}
+			var left = new List<string>();
+			if (st.PreviousPowerScheme != null)
+			{
+				left.Add("piano energetico di prima");
+			}
+			if (st.PausedUpdates)
+			{
+				left.Add("ripresa degli aggiornamenti di Windows");
+			}
+			return string.Join(" e ", left);
+		}
+	}
+
 	public static event Action? Changed;
 
-	private static DateTime BootTime => DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+	/// <summary>Solo per i test: dimentica lo stato in memoria.</summary>
+	public static void ResetForTests()
+	{
+		State = null;
+	}
 
 	/// <summary>
 	/// All'avvio di TurboPC: se la modalità gioco era attiva e nel frattempo il PC è stato riavviato
@@ -67,11 +144,8 @@ public static class GameMode
 	{
 		try
 		{
-			if (!File.Exists(FilePath))
-			{
-				return null;
-			}
-			State = JsonSerializer.Deserialize<GameModeState>(File.ReadAllText(FilePath));
+			string? json = Sys.ReadState();
+			State = json == null ? null : JsonSerializer.Deserialize<GameModeState>(json);
 		}
 		catch
 		{
@@ -81,8 +155,9 @@ public static class GameMode
 		{
 			return null;
 		}
-		// Stessa accensione del PC (per esempio TurboPC si è appena aggiornato): la modalità gioco resta attiva.
-		if (Math.Abs((State.BootTime - BootTime).TotalMinutes) < 2.0)
+		// Stessa accensione del PC (per esempio TurboPC si è appena aggiornato): la modalità gioco resta attiva
+		// (o resta in attesa di «Riprova ripristino»).
+		if (Math.Abs((State.BootTime - Sys.BootTime).TotalMinutes) < 2.0)
 		{
 			Changed?.Invoke();
 			return null;
@@ -90,27 +165,475 @@ public static class GameMode
 		return await DeactivateAsync(reopen: false);
 	}
 
-	private static void Save()
+	private static bool Save()
 	{
 		try
 		{
-			if (State == null)
-			{
-				File.Delete(FilePath);
-			}
-			else
-			{
-				File.WriteAllText(FilePath, JsonSerializer.Serialize(State));
-			}
+			return Sys.WriteState(State == null ? null : JsonSerializer.Serialize(State));
 		}
 		catch
 		{
+			return false;
 		}
 	}
 
 	/// <summary>Programmi della lista dell'utente aperti in questo momento. Passano dal filtro di sicurezza:
 	/// un programma protetto (Windows, driver, periferiche, ventole, antivirus…) non viene mai chiuso, anche se era stato scelto.</summary>
 	public static List<GameCandidate> RunningToClose()
+	{
+		return Sys.RunningToClose();
+	}
+
+	/// <summary>Attiva la modalità gioco. Restituisce il riepilogo di cosa è stato fatto.</summary>
+	public static Task<string> ActivateAsync()
+	{
+		return Task.Run(Activate);
+	}
+
+	public static string Activate()
+	{
+		if (State != null)
+		{
+			return RestorePending ? "prima va completato il ripristino precedente (" + PendingText + ")" : "la modalità gioco è già attiva";
+		}
+		GameModeOptions o = Sys.Options;
+		var done = new List<string>();
+		var failed = new List<string>();
+		State = new GameModeState { Since = DateTime.Now, BootTime = Sys.BootTime };
+		if (!Save())
+		{
+			// Senza lo stato su disco non si potrebbe rimettere tutto com'era: non si cambia niente.
+			State = null;
+			return "non attivata: TurboPC non riesce a salvare i suoi dati, quindi non ha cambiato niente";
+		}
+
+		if (o.Power)
+		{
+			ApplyPower(done, failed);
+		}
+		if (o.PauseUpdates)
+		{
+			ApplyPause(done, failed);
+		}
+		CloseChosen(o, done, failed);
+
+		if (o.BoostRam)
+		{
+			try
+			{
+				done.Add("liberati " + Fmt.Bytes(Sys.BoostRam()) + " di RAM");
+			}
+			catch
+			{
+			}
+		}
+
+		string text = Summary(done, failed);
+		Sys.Log("Attivata: " + text);
+		Changed?.Invoke();
+		return text;
+	}
+
+	private static void ApplyPower(List<string> done, List<string> failed)
+	{
+		GameModeState st = State!;
+		string? previous;
+		try
+		{
+			previous = Sys.GetActivePowerScheme();
+		}
+		catch
+		{
+			previous = null;
+		}
+		if (previous == null)
+		{
+			failed.Add("piano energetico (non si legge quello attuale, quindi non è stato cambiato)");
+			return;
+		}
+		st.PreviousPowerScheme = previous;
+		if (!Save())
+		{
+			st.PreviousPowerScheme = null;
+			failed.Add("piano energetico (stato non salvato, quindi non è stato cambiato)");
+			return;
+		}
+		string? name = null;
+		try
+		{
+			name = Sys.ActivateFastestPowerScheme();
+		}
+		catch
+		{
+		}
+		if (name == null)
+		{
+			st.PreviousPowerScheme = null;
+			Save();
+			failed.Add("piano energetico");
+			return;
+		}
+		done.Add("piano «" + name + "»");
+	}
+
+	private static void ApplyPause(List<string> done, List<string> failed)
+	{
+		GameModeState st = State!;
+		try
+		{
+			string? expiry = Sys.GetPauseValue("PauseUpdatesExpiryTime");
+			if (expiry != null && DateTime.TryParse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime until) && until > DateTime.UtcNow)
+			{
+				done.Add("aggiornamenti di Windows già in pausa"); // l'utente li aveva già sospesi: non si tocca niente
+				return;
+			}
+			var previous = new Dictionary<string, string?>();
+			foreach (string name in PauseValues)
+			{
+				previous[name] = Sys.GetPauseValue(name);
+			}
+			st.PreviousPause = previous;
+			st.PausedUpdates = true;
+		}
+		catch
+		{
+			failed.Add("pausa degli aggiornamenti (valori attuali non leggibili)");
+			return;
+		}
+		if (!Save())
+		{
+			st.PausedUpdates = false;
+			st.PreviousPause = new Dictionary<string, string?>();
+			failed.Add("pausa degli aggiornamenti (stato non salvato, quindi non è stata messa)");
+			return;
+		}
+		string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+		string end = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+		try
+		{
+			Sys.SetPauseValue("PauseUpdatesStartTime", now);
+			Sys.SetPauseValue("PauseUpdatesExpiryTime", end);
+			Sys.SetPauseValue("PauseFeatureUpdatesStartTime", now);
+			Sys.SetPauseValue("PauseFeatureUpdatesEndTime", end);
+			Sys.SetPauseValue("PauseQualityUpdatesStartTime", now);
+			Sys.SetPauseValue("PauseQualityUpdatesEndTime", end);
+			done.Add("aggiornamenti di Windows in pausa");
+		}
+		catch
+		{
+			// Scrittura non riuscita (di solito mancano i permessi): rimette quel poco che è stato scritto.
+			// Se nemmeno questo riesce, lo stato resta e la pausa verrà tolta alla disattivazione.
+			if (TryRestorePause(st))
+			{
+				st.PausedUpdates = false;
+				st.PreviousPause = new Dictionary<string, string?>();
+			}
+			Save();
+			failed.Add("pausa degli aggiornamenti");
+		}
+	}
+
+	private static void CloseChosen(GameModeOptions o, List<string> done, List<string> failed)
+	{
+		GameModeState st = State!;
+		List<GameCandidate> list;
+		try
+		{
+			list = Sys.RunningToClose();
+		}
+		catch
+		{
+			return;
+		}
+		int closed = 0;
+		var leftOpen = new List<string>();
+		foreach (GameCandidate p in list)
+		{
+			// Il percorso va salvato PRIMA di chiudere, così il programma si può riaprire anche se TurboPC si interrompe.
+			bool remember = o.Reopen && p.Path != null && !st.Closed.Contains(p.Path, StringComparer.OrdinalIgnoreCase);
+			if (remember)
+			{
+				st.Closed.Add(p.Path!);
+				if (!Save())
+				{
+					st.Closed.Remove(p.Path!);
+					failed.Add("chiusura di " + p.DisplayName + " (stato non salvato)");
+					continue;
+				}
+			}
+			CloseResult r;
+			try
+			{
+				r = Sys.Close(p);
+			}
+			catch
+			{
+				r = CloseResult.DidNotClose;
+			}
+			if (r == CloseResult.Closed)
+			{
+				closed++;
+				continue;
+			}
+			if (remember)
+			{
+				st.Closed.Remove(p.Path!);
+				Save();
+			}
+			switch (r)
+			{
+			case CloseResult.AsksToSave:
+				leftOpen.Add(p.DisplayName + " (chiede di salvare)");
+				break;
+			case CloseResult.DidNotClose:
+				leftOpen.Add(p.DisplayName + " (non si è chiuso da solo)");
+				break;
+			case CloseResult.Protected:
+				leftOpen.Add(p.DisplayName + " (protetto)");
+				break;
+			}
+		}
+		if (closed > 0)
+		{
+			done.Add(closed == 1 ? "1 programma chiuso" : closed + " programmi chiusi");
+		}
+		if (leftOpen.Count > 0)
+		{
+			done.Add("lasciati aperti: " + string.Join(", ", leftOpen));
+		}
+	}
+
+	/// <summary>Disattiva la modalità gioco e rimette tutto com'era (o riprova le parti rimaste in sospeso).</summary>
+	public static Task<string> DeactivateAsync(bool reopen = true)
+	{
+		return Task.Run(() => Deactivate(reopen));
+	}
+
+	public static string Deactivate(bool reopen = true)
+	{
+		GameModeState? st = State;
+		if (st == null)
+		{
+			return "";
+		}
+		bool retry = st.RestoreIncomplete;
+		var done = new List<string>();
+		var failed = new List<string>();
+		if (st.PreviousPowerScheme != null)
+		{
+			bool ok;
+			try
+			{
+				ok = Sys.SetActivePowerScheme(st.PreviousPowerScheme);
+			}
+			catch
+			{
+				ok = false;
+			}
+			if (ok)
+			{
+				st.PreviousPowerScheme = null; // riuscito: non si ripete
+				done.Add("piano energetico di prima");
+			}
+			else
+			{
+				failed.Add("piano energetico");
+			}
+		}
+		if (st.PausedUpdates)
+		{
+			if (TryRestorePause(st))
+			{
+				st.PausedUpdates = false; // riuscito: non si ripete
+				st.PreviousPause = new Dictionary<string, string?>();
+				done.Add("aggiornamenti di Windows ripresi");
+			}
+			else
+			{
+				failed.Add("ripresa degli aggiornamenti");
+			}
+		}
+
+		// I programmi si riaprono una volta sola: l'elenco si svuota e si salva prima di riaprirli.
+		List<string> toReopen = st.Closed.ToList();
+		st.Closed.Clear();
+		Save();
+		if (reopen && Sys.Options.Reopen && toReopen.Count > 0)
+		{
+			int n = 0;
+			foreach (string path in toReopen)
+			{
+				try
+				{
+					if (Sys.Start(path))
+					{
+						n++;
+					}
+				}
+				catch
+				{
+				}
+			}
+			if (n > 0)
+			{
+				done.Add(n == 1 ? "1 programma riaperto" : n + " programmi riaperti");
+			}
+			if (n < toReopen.Count)
+			{
+				failed.Add(toReopen.Count - n == 1 ? "riapertura di 1 programma" : "riapertura di " + (toReopen.Count - n) + " programmi");
+			}
+		}
+
+		string text;
+		if (st.PreviousPowerScheme == null && !st.PausedUpdates)
+		{
+			State = null;
+			if (!Save())
+			{
+				failed.Add("eliminazione dei dati della modalità gioco");
+			}
+			text = Summary(done, failed);
+			Sys.Log((retry ? "Ripristino completato: " : reopen ? "Disattivata: " : "Disattivata allo spegnimento o al riavvio del PC: ") + text);
+		}
+		else
+		{
+			// Qualcosa non è tornato com'era: lo stato resta, con solo le operazioni ancora da fare.
+			st.RestoreIncomplete = true;
+			Save();
+			text = "ripristino incompleto: " + Summary(done, failed) + ". Premi «Riprova ripristino»";
+			Sys.Log("Ripristino incompleto: manca " + PendingText);
+		}
+		Changed?.Invoke();
+		return text;
+	}
+
+	private static string Summary(List<string> done, List<string> failed)
+	{
+		string text = done.Count > 0 ? string.Join(", ", done) : "nessuna modifica";
+		if (failed.Count > 0)
+		{
+			text += ". Non riuscito: " + string.Join(", ", failed);
+		}
+		return text;
+	}
+
+	/// <summary>Rimette i valori di «Sospendi aggiornamenti» com'erano. Vero se tutti sono stati rimessi.</summary>
+	private static bool TryRestorePause(GameModeState st)
+	{
+		bool ok = true;
+		foreach (string name in PauseValues)
+		{
+			try
+			{
+				if (st.PreviousPause.TryGetValue(name, out string? old) && old != null)
+				{
+					Sys.SetPauseValue(name, old);
+				}
+				else
+				{
+					Sys.DeletePauseValue(name);
+				}
+			}
+			catch
+			{
+				ok = false;
+			}
+		}
+		return ok;
+	}
+}
+
+/// <summary>Le azioni vere della modalità gioco su Windows.</summary>
+public sealed class WindowsGameModeSystem : IGameModeSystem
+{
+	private const string UxSettings = "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings";
+
+	private const string HighPerformance = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+
+	private static readonly Regex GuidRx = new Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
+	private static string FilePath => Path.Combine(History.DataDir, "modalita-gioco.json");
+
+	public DateTime BootTime => DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+
+	public GameModeOptions Options
+	{
+		get
+		{
+			AppSettings s = AppSettings.Current;
+			return new GameModeOptions(s.GamePower, s.GamePauseUpdates, s.GameBoostRam, s.GameReopen);
+		}
+	}
+
+	public string? ReadState()
+	{
+		return File.Exists(FilePath) ? File.ReadAllText(FilePath) : null;
+	}
+
+	public bool WriteState(string? json)
+	{
+		try
+		{
+			if (json == null)
+			{
+				File.Delete(FilePath);
+			}
+			else
+			{
+				// Prima in un file temporaneo, poi al suo posto: un'interruzione non lascia mai un file a metà.
+				string tmp = FilePath + ".tmp";
+				File.WriteAllText(tmp, json);
+				File.Move(tmp, FilePath, overwrite: true);
+			}
+			return true;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	public string? GetActivePowerScheme()
+	{
+		(int ExitCode, string Output) r = Cmd.Run("powercfg.exe", "/getactivescheme");
+		Match m = GuidRx.Match(r.Output);
+		return r.ExitCode == 0 && m.Success ? m.Value : null;
+	}
+
+	public bool SetActivePowerScheme(string guid)
+	{
+		return GuidRx.IsMatch(guid) && Cmd.Run("powercfg.exe", "/setactive " + guid).ExitCode == 0;
+	}
+
+	public string? ActivateFastestPowerScheme()
+	{
+		try
+		{
+			PowerPlans.ActivateUltimate();
+			return "Prestazioni eccellenti";
+		}
+		catch
+		{
+			return Cmd.Run("powercfg.exe", "/setactive " + HighPerformance).ExitCode == 0 ? "Prestazioni elevate" : null;
+		}
+	}
+
+	public string? GetPauseValue(string name)
+	{
+		return RegUtil.Get(RegistryHive.LocalMachine, UxSettings, name) as string;
+	}
+
+	public void SetPauseValue(string name, string value)
+	{
+		RegUtil.Set(RegistryHive.LocalMachine, UxSettings, name, value, RegistryValueKind.String);
+	}
+
+	public void DeletePauseValue(string name)
+	{
+		RegUtil.Delete(RegistryHive.LocalMachine, UxSettings, name);
+	}
+
+	public List<GameCandidate> RunningToClose()
 	{
 		HashSet<string> wanted = new HashSet<string>(AppSettings.Current.GameCloseList, StringComparer.OrdinalIgnoreCase);
 		if (wanted.Count == 0)
@@ -122,248 +645,29 @@ public static class GameMode
 		return all.Where((GameCandidate p) => wanted.Contains(p.Name)).ToList();
 	}
 
-	/// <summary>Attiva la modalità gioco. Restituisce il riepilogo di cosa è stato fatto.</summary>
-	public static Task<string> ActivateAsync()
+	public CloseResult Close(GameCandidate program)
 	{
-		return Task.Run(() =>
-		{
-			AppSettings s = AppSettings.Current;
-			List<string> done = new List<string>();
-			List<string> failed = new List<string>();
-			State = new GameModeState { Since = DateTime.Now, BootTime = BootTime };
-			Save();
-
-			if (s.GamePower)
-			{
-				try
-				{
-					Match cur = GuidRx.Match(Cmd.Run("powercfg.exe", "/getactivescheme").Output);
-					State.PreviousPowerScheme = cur.Success ? cur.Value : null;
-					Save();
-					try
-					{
-						PowerPlans.ActivateUltimate();
-						done.Add("piano «Prestazioni eccellenti»");
-					}
-					catch
-					{
-						if (Cmd.Run("powercfg.exe", "/setactive " + HighPerformance).ExitCode != 0)
-						{
-							throw;
-						}
-						done.Add("piano «Prestazioni elevate»");
-					}
-				}
-				catch
-				{
-					failed.Add("piano energetico");
-				}
-			}
-
-			if (s.GamePauseUpdates)
-			{
-				try
-				{
-					if (PauseUpdates())
-					{
-						done.Add("aggiornamenti di Windows in pausa");
-					}
-					else
-					{
-						done.Add("aggiornamenti di Windows già in pausa");
-					}
-				}
-				catch
-				{
-					failed.Add("pausa degli aggiornamenti");
-				}
-			}
-
-			int closed = 0;
-			foreach (GameCandidate p in RunningToClose())
-			{
-				foreach (int pid in p.Pids)
-				{
-					try
-					{
-						using Process proc = Process.GetProcessById(pid);
-						string? path = null;
-						try
-						{
-							path = proc.MainModule?.FileName;
-						}
-						catch
-						{
-						}
-						proc.Kill();
-						if (path != null && !State.Closed.Contains(path, StringComparer.OrdinalIgnoreCase))
-						{
-							State.Closed.Add(path);
-						}
-					}
-					catch
-					{
-					}
-				}
-				closed++;
-			}
-			Save();
-			if (closed > 0)
-			{
-				done.Add(closed == 1 ? "1 programma chiuso" : closed + " programmi chiusi");
-			}
-
-			if (s.GameBoostRam)
-			{
-				try
-				{
-					long freed = MemoryBooster.Boost();
-					done.Add("liberati " + Fmt.Bytes(freed) + " di RAM");
-				}
-				catch
-				{
-				}
-			}
-
-			string text = Summary(done, failed);
-			History.Add("Modalità gioco", "Attivata: " + text);
-			Changed?.Invoke();
-			return text;
-		});
+		return new ProgramCloser(new WindowsProcessOps()).Close(program);
 	}
 
-	/// <summary>Disattiva la modalità gioco e rimette tutto com'era.</summary>
-	public static Task<string> DeactivateAsync(bool reopen = true)
+	public bool Start(string exePath)
 	{
-		return Task.Run(() =>
+		if (!File.Exists(exePath))
 		{
-			GameModeState? st = State;
-			if (st == null)
-			{
-				return "";
-			}
-			List<string> done = new List<string>();
-			List<string> failed = new List<string>();
-			if (st.PreviousPowerScheme != null)
-			{
-				if (Cmd.Run("powercfg.exe", "/setactive " + st.PreviousPowerScheme).ExitCode == 0)
-				{
-					done.Add("piano energetico di prima");
-				}
-				else
-				{
-					failed.Add("piano energetico");
-				}
-			}
-			if (st.PausedUpdates)
-			{
-				try
-				{
-					RestorePause(st.PreviousPause);
-					done.Add("aggiornamenti di Windows ripresi");
-				}
-				catch
-				{
-					failed.Add("ripresa degli aggiornamenti");
-				}
-			}
-			if (reopen && AppSettings.Current.GameReopen && st.Closed.Count > 0)
-			{
-				int n = 0;
-				foreach (string path in st.Closed)
-				{
-					try
-					{
-						if (File.Exists(path))
-						{
-							// Tramite Esplora file: così il programma riparte come prima, senza i permessi di amministratore di TurboPC.
-							Process.Start(new ProcessStartInfo("explorer.exe", "\"" + path + "\"") { UseShellExecute = false });
-							n++;
-						}
-					}
-					catch
-					{
-					}
-				}
-				if (n > 0)
-				{
-					done.Add(n == 1 ? "1 programma riaperto" : n + " programmi riaperti");
-				}
-			}
-			State = null;
-			Save();
-			string text = Summary(done, failed);
-			History.Add("Modalità gioco", (reopen ? "Disattivata: " : "Disattivata allo spegnimento o al riavvio del PC: ") + text);
-			Changed?.Invoke();
-			return text;
-		});
-	}
-
-	private static string Summary(List<string> done, List<string> failed)
-	{
-		string text = done.Count > 0 ? string.Join(", ", done) : "nessuna modifica";
-		if (failed.Count > 0)
-		{
-			text += ". Non riuscito: " + string.Join(", ", failed) + " (servono i permessi di amministratore)";
+			return false;
 		}
-		return text;
-	}
-
-	/// <summary>Stesso meccanismo di «Sospendi aggiornamenti» nelle Impostazioni di Windows, per 24 ore al massimo.</summary>
-	private static bool PauseUpdates()
-	{
-		GameModeState st = State!;
-		object? expiry = RegUtil.Get(RegistryHive.LocalMachine, UxSettings, "PauseUpdatesExpiryTime");
-		if (expiry is string e && DateTime.TryParse(e, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime until) && until > DateTime.UtcNow)
-		{
-			return false; // l'utente li aveva già sospesi: non tocchiamo niente
-		}
-		foreach (string name in PauseValues)
-		{
-			st.PreviousPause[name] = RegUtil.Get(RegistryHive.LocalMachine, UxSettings, name) as string;
-		}
-		st.PausedUpdates = true;
-		Save();
-		string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-		string end = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-		try
-		{
-			RegUtil.Set(RegistryHive.LocalMachine, UxSettings, "PauseUpdatesStartTime", now, RegistryValueKind.String);
-			RegUtil.Set(RegistryHive.LocalMachine, UxSettings, "PauseUpdatesExpiryTime", end, RegistryValueKind.String);
-			RegUtil.Set(RegistryHive.LocalMachine, UxSettings, "PauseFeatureUpdatesStartTime", now, RegistryValueKind.String);
-			RegUtil.Set(RegistryHive.LocalMachine, UxSettings, "PauseFeatureUpdatesEndTime", end, RegistryValueKind.String);
-			RegUtil.Set(RegistryHive.LocalMachine, UxSettings, "PauseQualityUpdatesStartTime", now, RegistryValueKind.String);
-			RegUtil.Set(RegistryHive.LocalMachine, UxSettings, "PauseQualityUpdatesEndTime", end, RegistryValueKind.String);
-		}
-		catch
-		{
-			// Scrittura non riuscita (di solito mancano i permessi): rimette quel poco che è stato scritto.
-			try
-			{
-				RestorePause(st.PreviousPause);
-			}
-			catch
-			{
-			}
-			st.PausedUpdates = false;
-			Save();
-			throw;
-		}
+		// Tramite Esplora file: così il programma riparte come prima, senza i permessi di amministratore di TurboPC.
+		Process.Start(new ProcessStartInfo("explorer.exe", "\"" + exePath + "\"") { UseShellExecute = false })?.Dispose();
 		return true;
 	}
 
-	private static void RestorePause(Dictionary<string, string?> previous)
+	public long BoostRam()
 	{
-		foreach (string name in PauseValues)
-		{
-			if (previous.TryGetValue(name, out string? old) && old != null)
-			{
-				RegUtil.Set(RegistryHive.LocalMachine, UxSettings, name, old, RegistryValueKind.String);
-			}
-			else
-			{
-				RegUtil.Delete(RegistryHive.LocalMachine, UxSettings, name);
-			}
-		}
+		return MemoryBooster.Boost();
+	}
+
+	public void Log(string text)
+	{
+		History.Add("Modalità gioco", text);
 	}
 }

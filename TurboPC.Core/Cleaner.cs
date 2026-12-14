@@ -297,9 +297,37 @@ public static class Cleaner
 		}
 	}
 
-	private static IEnumerable<FileInfo> Files(CleanCategory c)
+	private sealed record Collected(List<FileInfo> Files, int Ignored);
+
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+	private static extern int GetLongPathName(string shortPath, System.Text.StringBuilder longPath, int size);
+
+	/// <summary>Cartella con il nome lungo (per esempio %TEMP% spesso è «C:\Users\NOME~1\...»), così due percorsi uguali si riconoscono.</summary>
+	private static string LongPath(string dir)
+	{
+		try
+		{
+			var sb = new System.Text.StringBuilder(1024);
+			int n = GetLongPathName(dir, sb, sb.Capacity);
+			return n > 0 && n < sb.Capacity ? sb.ToString(0, n) : dir;
+		}
+		catch
+		{
+			return dir;
+		}
+	}
+
+	/// <summary>
+	/// Tutti i file da pulire di una categoria, ciascuno una volta sola anche se due percorsi si sovrappongono
+	/// (per esempio una cartella e una sua sottocartella). Conta i file ignorati: troppo recenti o non leggibili.
+	/// I collegamenti (punti di reparse) non vengono seguiti né elencati.
+	/// </summary>
+	private static Collected Collect(CleanCategory c)
 	{
 		DateTime now = DateTime.UtcNow;
+		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		var files = new List<FileInfo>();
+		int ignored = 0;
 		foreach (CleanPath item in PathsOf(c))
 		{
 			string text = Environment.ExpandEnvironmentVariables(item.Dir);
@@ -307,33 +335,68 @@ public static class Cleaner
 			{
 				continue;
 			}
-			DirectoryInfo directoryInfo = new DirectoryInfo(text);
+			string root;
+			try
+			{
+				root = Path.GetFullPath(LongPath(text));
+			}
+			catch
+			{
+				continue;
+			}
+			DirectoryInfo directoryInfo = new DirectoryInfo(root);
 			if (!directoryInfo.Exists)
+			{
+				continue;
+			}
+			try
+			{
+				if ((directoryInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+				{
+					continue; // la cartella stessa è un collegamento: non si segue
+				}
+			}
+			catch
 			{
 				continue;
 			}
 			foreach (FileInfo item2 in SafeFiles(directoryInfo, item.Pattern, Options(item.Recursive)))
 			{
-				if (c.MinAge > TimeSpan.Zero)
+				string full;
+				try
 				{
-					try
+					full = Path.GetFullPath(item2.FullName);
+				}
+				catch
+				{
+					ignored++;
+					continue;
+				}
+				if (!seen.Add(full))
+				{
+					continue; // già trovato da un altro percorso
+				}
+				try
+				{
+					if (c.MinAge > TimeSpan.Zero && now - item2.LastWriteTimeUtc < c.MinAge)
 					{
-						if (now - item2.LastWriteTimeUtc < c.MinAge)
-						{
-							continue;
-						}
-					}
-					catch
-					{
+						ignored++; // troppo recente: potrebbe essere in uso
 						continue;
 					}
+					_ = item2.Length;
 				}
-				yield return item2;
+				catch
+				{
+					ignored++;
+					continue;
+				}
+				files.Add(item2);
 			}
 		}
+		return new Collected(files, ignored);
 	}
 
-	public static (long Size, int Count) Scan(CleanCategory c)
+	public static CleanScan Scan(CleanCategory c)
 	{
 		if (c.IsRecycleBin)
 		{
@@ -343,34 +406,37 @@ public static class Cleaner
 				{
 					cbSize = Marshal.SizeOf<Native.SHQUERYRBINFO>()
 				};
-				return (Native.SHQueryRecycleBin(null, ref pSHQueryRBInfo) == 0) ? (Size: pSHQueryRBInfo.i64Size, Count: (int)Math.Min(pSHQueryRBInfo.i64NumItems, 2147483647L)) : (Size: 0L, Count: 0);
+				return (Native.SHQueryRecycleBin(null, ref pSHQueryRBInfo) == 0) ? new CleanScan(pSHQueryRBInfo.i64Size, (int)Math.Min(pSHQueryRBInfo.i64NumItems, 2147483647L), 0) : new CleanScan(0L, 0, 0);
 			}
 			catch
 			{
-				return (Size: 0L, Count: 0);
+				return new CleanScan(0L, 0, 0);
 			}
 		}
-		long num = 0L;
-		int num2 = 0;
-		foreach (FileInfo item in Files(c))
+		Collected files = Collect(c);
+		long size = 0L;
+		int count = 0;
+		int ignored = files.Ignored;
+		foreach (FileInfo f in files.Files)
 		{
 			try
 			{
-				num += item.Length;
-				num2++;
+				size += f.Length;
+				count++;
 			}
 			catch
 			{
+				ignored++;
 			}
 		}
-		return (Size: num, Count: num2);
+		return new CleanScan(size, count, ignored);
 	}
 
-	public static (long Freed, int Deleted) Clean(CleanCategory c)
+	public static CleanResult Clean(CleanCategory c)
 	{
 		if (c.IsRecycleBin)
 		{
-			(long, int) tuple = Scan(c);
+			CleanScan before = Scan(c);
 			try
 			{
 				Native.SHEmptyRecycleBin(IntPtr.Zero, null, 7u);
@@ -378,8 +444,8 @@ public static class Cleaner
 			catch
 			{
 			}
-			(long, int) tuple2 = Scan(c);
-			return (Freed: Math.Max(0L, tuple.Item1 - tuple2.Item1), Deleted: Math.Max(0, tuple.Item2 - tuple2.Item2));
+			CleanScan after = Scan(c);
+			return new CleanResult(Math.Max(0L, before.Size - after.Size), Math.Max(0, before.Count - after.Count), after.Count, 0);
 		}
 		try
 		{
@@ -390,10 +456,22 @@ public static class Cleaner
 		}
 		long num = 0L;
 		int num2 = 0;
-		foreach (FileInfo item in Files(c).ToList())
+		int notRemoved = 0;
+		Collected files = Collect(c);
+		foreach (FileInfo item in files.Files)
 		{
 			try
 			{
+				item.Refresh();
+				if (!item.Exists)
+				{
+					continue; // sparito nel frattempo
+				}
+				if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
+				{
+					notRemoved++; // diventato un collegamento: non si segue
+					continue;
+				}
 				long length = item.Length;
 				if ((item.Attributes & FileAttributes.ReadOnly) != 0)
 				{
@@ -405,6 +483,7 @@ public static class Cleaner
 			}
 			catch
 			{
+				notRemoved++; // in uso o senza permessi
 			}
 		}
 		foreach (CleanPath item2 in PathsOf(c))
@@ -442,6 +521,6 @@ public static class Cleaner
 			{
 			}
 		}
-		return (Freed: num, Deleted: num2);
+		return new CleanResult(num, num2, notRemoved, files.Ignored);
 	}
 }

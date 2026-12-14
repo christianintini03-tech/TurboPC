@@ -69,12 +69,18 @@ public partial class CleanupView : UserControl, IPage, IComponentConnector
 		}
 		foreach (CleanCategory c in _cats)
 		{
-			(long, int) tuple = await Task.Run(() => Cleaner.Scan(c));
-			c.Count = tuple.Item2;
-			c.Size = tuple.Item1;
+			CleanScan scan = await Task.Run(() => Cleaner.Scan(c));
+			c.Count = scan.Count;
+			c.Ignored = scan.Ignored;
+			c.Size = scan.Size;
 		}
 		SetBusy(busy: false);
 		UpdateTotal();
+		int ignored = _cats.Sum((CleanCategory x) => x.Ignored);
+		if (ignored > 0 && StatusText.Text.Length == 0)
+		{
+			StatusText.Text = (ignored == 1 ? "1 file verrà lasciato stare" : ignored + " file verranno lasciati stare") + " perché troppo recenti (potrebbero essere in uso) o non leggibili.";
+		}
 	}
 
 	private async void Scan_Click(object sender, RoutedEventArgs e)
@@ -104,14 +110,23 @@ public partial class CleanupView : UserControl, IPage, IComponentConnector
 			}
 			SetBusy(busy: true);
 			long freed = 0L;
+			int deleted = 0;
+			int notRemoved = 0;
+			int ignored = 0;
 			foreach (CleanCategory c in selected)
 			{
 				TotalText.Text = "Pulizia: " + c.Name + "…";
-				freed += (await Task.Run(() => Cleaner.Clean(c))).Item1;
+				CleanResult r = await Task.Run(() => Cleaner.Clean(c));
+				freed += r.Freed;
+				deleted += r.Deleted;
+				notRemoved += r.NotRemoved;
+				ignored += r.Ignored;
 			}
 			History.Add("Pulizia", $"Liberati {Fmt.Bytes(freed)} ({string.Join(", ", selected.Select((CleanCategory cleanCategory) => cleanCategory.Name))})");
 			await ScanAsync();
-			StatusText.Text = "Pulizia completata: liberati " + Fmt.Bytes(freed) + ". I file in uso in questo momento sono stati saltati.";
+			StatusText.Text = "Pulizia completata: liberati " + Fmt.Bytes(freed) + " (" + deleted + " file eliminati)."
+				+ (notRemoved > 0 ? " Non rimossi: " + notRemoved + " file (in uso o protetti)." : "")
+				+ (ignored > 0 ? " Ignorati: " + ignored + " file (troppo recenti o non leggibili)." : "");
 		}
 	}
 }

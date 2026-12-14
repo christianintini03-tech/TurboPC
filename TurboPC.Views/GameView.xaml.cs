@@ -70,11 +70,14 @@ public partial class GameView : UserControl, IPage
 	private void UpdateState(string? detail)
 	{
 		bool on = GameMode.IsActive;
-		StateTitle.Text = on ? "Attiva dalle " + GameMode.State!.Since.ToString("HH:mm") : "Spenta";
-		StateText.Text = detail ?? (on
+		bool pending = GameMode.RestorePending;
+		StateTitle.Text = pending ? "Ripristino incompleto" : on ? "Attiva dalle " + GameMode.State!.Since.ToString("HH:mm") : "Spenta";
+		StateText.Text = detail ?? (pending
+			? "Non è ancora tornato com'era: " + GameMode.PendingText + ". Di solito servono i permessi di amministratore: premi «Riprova ripristino»."
+			: on
 			? "Quando hai finito di giocare premi «Disattiva»: torna il piano energetico di prima e riprendono gli aggiornamenti."
 			: "Quando la attivi, TurboPC fa le cose accese qui sotto. Si disattiva da sola quando spegni o riavvii il PC.");
-		ActionButton.Content = _busy ? (on ? "Disattivo…" : "Attivo…") : (on ? "Disattiva" : "Attiva modalità gioco");
+		ActionButton.Content = _busy ? (on ? (pending ? "Riprovo…" : "Disattivo…") : "Attivo…") : (pending ? "Riprova ripristino" : on ? "Disattiva" : "Attiva modalità gioco");
 		ActionButton.IsEnabled = !_busy;
 		StateIcon.SetResourceReference(Border.BackgroundProperty, on ? "AccentSoftBrush" : "BadgeBgBrush");
 		StateGlyph.SetResourceReference(TextBlock.ForegroundProperty, on ? "AccentBrush" : "SubBrush");
