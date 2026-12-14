@@ -107,13 +107,13 @@ internal static class Native
 	private static extern int SetWindowCompositionAttribute(nint hwnd, ref WindowCompositionAttributeData data);
 
 	/// <summary>
-	/// Sfondo dietro la finestra: sfocato (senza il velo dell'acrilico) oppure nitido, cioè vetro
-	/// completamente trasparente. Con on = false lo toglie. Restituisce false se Windows non lo accetta.
+	/// Sfocatura dietro la finestra (Windows 10 e 11 prima del 22H2), oppure la toglie.
+	/// Restituisce false se Windows non la accetta.
 	/// </summary>
-	public static bool SetBlurBehind(nint hwnd, bool on, bool blur = true)
+	public static bool SetBlurBehind(nint hwnd, bool on)
 	{
-		// 3 = sfocatura; 2 = sfumatura trasparente (colore 0 = nessun velo); 0 = nessun effetto.
-		AccentPolicy accent = on ? (blur ? new AccentPolicy { AccentState = 3 } : new AccentPolicy { AccentState = 2, AccentFlags = 2, GradientColor = 0 }) : new AccentPolicy { AccentState = 0 };
+		// 3 = sfocatura, 0 = nessun effetto.
+		AccentPolicy accent = new AccentPolicy { AccentState = on ? 3 : 0 };
 		int size = Marshal.SizeOf<AccentPolicy>();
 		nint ptr = Marshal.AllocHGlobal(size);
 		try

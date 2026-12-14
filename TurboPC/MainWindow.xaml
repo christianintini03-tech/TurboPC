@@ -405,13 +405,6 @@
             <Slider Name="TransparencySlider" Grid.Column="1" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Style="{StaticResource LevelSlider}" VerticalAlignment="Center" ValueChanged="TransparencySlider_ValueChanged" />
             <TextBlock Name="TransparencyValue" Grid.Column="2" Width="38" TextAlignment="Right" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
           </Grid>
-          <DockPanel Margin="4,8,4,2">
-            <ToggleButton Name="BlurSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="Blur_Click" />
-            <StackPanel Margin="0,0,12,0">
-              <TextBlock Text="Sfoca lo sfondo" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-              <TextBlock Text="Spento: si vede nitido cosa c'è dietro" Foreground="{DynamicResource SubBrush}" FontSize="11.5" TextWrapping="Wrap" />
-            </StackPanel>
-          </DockPanel>
           <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,8,0,10" />
           <Button Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Click="OpenHistory_Click">
             <StackPanel Orientation="Horizontal">

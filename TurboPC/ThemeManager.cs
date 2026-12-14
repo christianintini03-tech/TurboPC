@@ -51,16 +51,6 @@ public static class ThemeManager
 		Apply(force: false);
 	}
 
-	/// <summary>Con la trasparenza: sfondo dietro la finestra sfocato (true) o nitido (false).</summary>
-	public static bool IsBlur { get; private set; } = true;
-
-	public static void SetTransparencyBlur(bool blur)
-	{
-		AppSettings.Current.TransparencyBlur = blur;
-		AppSettings.Current.Save();
-		Apply(force: false);
-	}
-
 	public static void SetTransparencyLevel(int level)
 	{
 		AppSettings.Current.TransparencyLevel = Math.Clamp(level, 10, 100);
@@ -127,12 +117,10 @@ public static class ThemeManager
 		bool glass = Preference == Glass;
 		bool transparent = AppSettings.Current.Transparency && TransparencySupported;
 		int level = Math.Clamp(AppSettings.Current.TransparencyLevel, 10, 100);
-		bool blur = AppSettings.Current.TransparencyBlur;
-		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && level == TransparencyLevel && blur == IsBlur && _current != null)
+		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && level == TransparencyLevel && _current != null)
 		{
 			return;
 		}
-		IsBlur = blur;
 		IsLight = light;
 		IsGlass = glass;
 		IsTransparent = transparent;
