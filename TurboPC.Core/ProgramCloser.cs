@@ -111,9 +111,11 @@ public sealed class ProgramCloser
 				{
 					return CloseResult.AsksToSave;
 				}
-				if (program.Kind != GameCloseKind.Suggested)
+				// Finestra ancora visibile: un'app non viene mai chiusa a forza. Se invece la finestra si è chiusa
+				// ma il processo resta (app che va vicino all'orologio), lo si chiude come un processo di supporto.
+				if (program.Kind != GameCloseKind.Suggested && still.Any(_ops.HasWindows))
 				{
-					return CloseResult.DidNotClose; // un'app con finestra non viene mai chiusa a forza
+					return CloseResult.DidNotClose;
 				}
 				foreach (int pid in still)
 				{

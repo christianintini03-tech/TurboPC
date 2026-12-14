@@ -16,6 +16,7 @@ internal sealed class FakeProcess
 	public bool PromptOnClose;       // alla richiesta di chiusura mostra «Salvare le modifiche?»
 	public bool ClosesOnRequest;     // si chiude da sola alla richiesta di chiusura
 	public bool ExitsWhenParentCloses; // processo di supporto che termina quando si chiude la finestra
+	public bool HidesToTrayOnClose;   // alla richiesta di chiusura nasconde la finestra ma resta acceso
 }
 
 internal sealed class FakeOps : IProcessOps
@@ -37,6 +38,10 @@ internal sealed class FakeOps : IProcessOps
 		if (p.PromptOnClose)
 		{
 			p.PromptNow = true;
+		}
+		else if (p.HidesToTrayOnClose)
+		{
+			p.HasWindow = false;
 		}
 		else if (p.ClosesOnRequest)
 		{
@@ -119,6 +124,18 @@ public class ProgramCloserTests
 		Assert.Equal(CloseResult.Closed, new ProgramCloser(ops).Close(Program(GameCloseKind.App, 1, 2)));
 		Assert.Equal(new[] { 1 }, ops.CloseRequests);
 		Assert.Equal(new[] { 2 }, ops.Killed);
+	}
+
+	[Fact]
+	public void App_che_va_vicino_all_orologio_viene_chiusa_e_puo_essere_riaperta()
+	{
+		var ops = new FakeOps();
+		ops.P[1] = new FakeProcess { HasWindow = true, HidesToTrayOnClose = true };
+
+		CloseResult r = new ProgramCloser(ops).Close(Program(GameCloseKind.App, 1));
+
+		Assert.Equal(CloseResult.Closed, r);
+		Assert.Equal(new[] { 1 }, ops.Killed);
 	}
 
 	[Fact]
@@ -208,6 +225,51 @@ public class GameCandidatesTests
 		Assert.True(GameCandidates.IsProtected("helper", @"C:\Programmi\x\helper.exe", "", "Elgato Wave Link"));
 		Assert.True(GameCandidates.IsProtected("ipn", @"C:\Programmi\x\ipn.exe", "Tailscale Inc.", ""));
 		Assert.False(GameCandidates.IsProtected("chrome", @"C:\Program Files\Google\Chrome\chrome.exe", "Google LLC", "Google Chrome"));
+	}
+
+	private static Dictionary<string, (long Mem, List<int> Pids)> Groups(string name, params int[] pids) =>
+		new Dictionary<string, (long Mem, List<int> Pids)> { [name] = (100L, pids.ToList()) };
+
+	private static ProcessFacts Chrome => new ProcessFacts("chrome", @"C:\Program Files\Google\Chrome\chrome.exe", "Google LLC", "Google Chrome");
+
+	[Fact]
+	public void Processo_che_si_chiude_durante_la_scansione_non_esclude_il_programma()
+	{
+		// Il processo 2 (una scheda di Chrome) si chiude mentre TurboPC legge l'elenco.
+		List<GameCandidate> list = GameCandidates.Build(Groups("chrome", 1, 2, 3),
+			(int pid) => pid == 2 ? null : Chrome,
+			(int pid) => pid != 2,
+			new HashSet<int> { 1 });
+
+		GameCandidate c = Assert.Single(list);
+		Assert.Equal(new[] { 1, 3 }, c.Pids);
+
+		// E quindi la scelta salvata non viene tolta.
+		var chosen = new List<string> { "chrome" };
+		GameCandidates.RemoveProtectedChoices(chosen, list, new HashSet<string>(new[] { "chrome" }, StringComparer.OrdinalIgnoreCase));
+		Assert.Equal(new[] { "chrome" }, chosen);
+	}
+
+	[Fact]
+	public void Processo_aperto_ma_illeggibile_esclude_il_programma()
+	{
+		List<GameCandidate> list = GameCandidates.Build(Groups("chrome", 1, 2),
+			(int pid) => pid == 2 ? null : Chrome,
+			(int _) => true,
+			new HashSet<int> { 1 });
+
+		Assert.Empty(list);
+	}
+
+	[Fact]
+	public void Programma_con_un_processo_protetto_viene_escluso()
+	{
+		List<GameCandidate> list = GameCandidates.Build(Groups("helper", 1, 2),
+			(int pid) => pid == 1 ? new ProcessFacts("helper", @"C:\Programmi\x\helper.exe", "", "") : new ProcessFacts("helper", @"C:\Programmi\x\helper.exe", "Tailscale Inc.", ""),
+			(int _) => true,
+			new HashSet<int> { 1 });
+
+		Assert.Empty(list);
 	}
 
 	[Fact]

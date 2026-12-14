@@ -242,6 +242,11 @@ public static class GameCandidates
 	/// <summary>Nome, percorso, produttore e descrizione di un processo aperto; null se non si legge o è già chiuso.</summary>
 	public static ProcessFacts? Facts(int pid)
 	{
+		return Facts(pid, null);
+	}
+
+	private static ProcessFacts? Facts(int pid, Dictionary<string, (string Company, string Description)>? cache)
+	{
 		try
 		{
 			using Process p = Process.GetProcessById(pid);
@@ -251,14 +256,25 @@ public static class GameCandidates
 			string description = "";
 			if (path != null)
 			{
-				try
+				if (cache != null && cache.TryGetValue(path, out var known))
 				{
-					FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
-					company = info.CompanyName?.Trim() ?? "";
-					description = info.FileDescription?.Trim() ?? "";
+					(company, description) = known;
 				}
-				catch
+				else
 				{
+					try
+					{
+						FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+						company = info.CompanyName?.Trim() ?? "";
+						description = info.FileDescription?.Trim() ?? "";
+					}
+					catch
+					{
+					}
+					if (cache != null)
+					{
+						cache[path] = (company, description);
+					}
 				}
 			}
 			return new ProcessFacts(name, path, company, description);
@@ -314,22 +330,62 @@ public static class GameCandidates
 				p.Dispose();
 			}
 		}
+		// I dati dell'exe (produttore, descrizione) si leggono una volta per percorso, non per ogni processo.
+		var versionCache = new Dictionary<string, (string Company, string Description)>(StringComparer.OrdinalIgnoreCase);
+		return Build(groups, (int pid) => Facts(pid, versionCache), IsRunning, windowed);
+	}
+
+	private static bool IsRunning(int pid)
+	{
+		try
+		{
+			using Process p = Process.GetProcessById(pid);
+			return !p.HasExited;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/// <summary>
+	/// Costruisce l'elenco dai gruppi di processi (stesso nome). Separato dalla lettura dei processi per poterlo provare nei test.
+	/// Un processo che si chiude durante la scansione viene semplicemente saltato; uno aperto ma illeggibile o protetto
+	/// esclude tutto il programma.
+	/// </summary>
+	public static List<GameCandidate> Build(Dictionary<string, (long Mem, List<int> Pids)> groups, Func<int, ProcessFacts?> facts, Func<int, bool> isRunning, HashSet<int> windowed)
+	{
 		var result = new List<GameCandidate>();
-		foreach (var (name, (mem, pids)) in groups)
+		foreach (var (name, (mem, allPids)) in groups)
 		{
 			if (IsProtectedName(name))
 			{
 				continue;
 			}
-			// Ogni processo del gruppo viene controllato: basta uno protetto (o illeggibile) per escludere tutto il programma.
-			List<ProcessFacts?> facts = pids.Select(Facts).ToList();
-			if (facts.Any(IsProtected))
+			var pids = new List<int>();
+			var read = new List<ProcessFacts>();
+			bool blocked = false;
+			foreach (int pid in allPids)
+			{
+				ProcessFacts? f = facts(pid);
+				if (f == null && !isRunning(pid))
+				{
+					continue; // chiuso nel frattempo: non conta
+				}
+				if (IsProtected(f))
+				{
+					blocked = true; // aperto ma protetto o illeggibile
+					break;
+				}
+				pids.Add(pid);
+				read.Add(f!);
+			}
+			if (blocked || pids.Count == 0)
 			{
 				continue;
 			}
-			ProcessFacts first = facts[0]!;
-			string? path = first.Path;
-			string description = facts.Select((ProcessFacts? f) => f!.Description).FirstOrDefault((string d) => d.Length > 0) ?? "";
+			string? path = read[0].Path;
+			string description = read.Select((ProcessFacts f) => f.Description).FirstOrDefault((string d) => d.Length > 0) ?? "";
 			GameCloseKind? kind = SuggestedNames.Contains(name) ? GameCloseKind.Suggested : (pids.Any(windowed.Contains) ? GameCloseKind.App : null);
 			if (kind == null)
 			{

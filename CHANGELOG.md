@@ -3,7 +3,7 @@
 ## 2.7.2 — da pubblicare
 - **Modalità gioco: ripristino affidabile.** Se il piano energetico o la pausa degli aggiornamenti non tornano com'erano, TurboPC lo dice («Ripristino incompleto») e con «Riprova ripristino» rifà solo quello che manca. I programmi chiusi si riaprono una volta sola. Se TurboPC non riesce a salvare cosa sta per cambiare, non cambia niente.
 - **Modalità gioco: chiusura prudente.** Ogni processo viene ricontrollato un attimo prima di chiuderlo; le app che chiedono di salvare restano aperte e non vengono mai chiuse a forza. Sunshine, Tailscale, Elgato Wave Link e Stream Deck sono sempre esclusi, anche se scelti prima.
-- **Pulizia: conti giusti.** Un file trovato da due voci o percorsi sovrapposti viene contato una volta sola. Dopo la pulizia vedi quanti file non si sono potuti eliminare (in uso o protetti) e quanti sono stati lasciati apposta (troppo recenti).
+- **Pulizia: conti giusti.** Un file trovato da più percorsi sovrapposti della stessa voce viene contato (ed eliminato) una volta sola. Dopo la pulizia vedi quanti file non si sono potuti eliminare (in uso o protetti) e quanti sono stati lasciati apposta (troppo recenti).
 - **Aggiornamenti più sicuri.** TurboPC installa da solo una nuova versione solo se è firmata digitalmente dall'editore atteso; finché le versioni non sono firmate, il pulsante «Aggiorna» apre la pagina per scaricarla. Le versioni con quattro numeri vengono confrontate correttamente.
 - Test automatici per modalità gioco, protezioni, pulizia e aggiornamenti.
 
