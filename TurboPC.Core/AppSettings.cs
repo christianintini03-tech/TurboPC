@@ -15,6 +15,9 @@ public class AppSettings
 	/// <summary>Tema: "auto" (segue Windows), "light" (A Chiaro) o "dark" (B Grafite).</summary>
 	public string Theme { get; set; } = "auto";
 
+	/// <summary>Finestra trasparente con lo sfondo sfocato di Windows, con qualsiasi stile.</summary>
+	public bool Transparency { get; set; }
+
 	public static AppSettings Current { get; private set; } = new AppSettings();
 
 	private static string FilePath => Path.Combine(History.DataDir, "impostazioni.json");

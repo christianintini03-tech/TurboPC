@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tema «Vetro» chiaro: superfici traslucide sopra lo sfondo sfocato di Windows (acrilico). Stesse chiavi delle altre palette. -->
+<!-- Tema «Vetro» chiaro: riquadri di vetro traslucidi sopra una sfumatura colorata. Stesse chiavi delle altre palette. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Sfumatura colorata sopra lo sfondo sfocato: dà al vetro dei riquadri qualcosa da lasciar trasparire. -->
+  <!-- Sfumatura colorata dietro i riquadri di vetro: con la trasparenza attiva diventa velata e lascia vedere lo sfondo sfocato. -->
   <LinearGradientBrush x:Key="WindowBgBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Offset="0" Color="#8CC9DCFF" />
-    <GradientStop Offset="0.5" Color="#80E4D9FB" />
-    <GradientStop Offset="1" Color="#80CDEFEA" />
+    <GradientStop Offset="0" Color="#DCE6FA" />
+    <GradientStop Offset="0.5" Color="#EAE3FA" />
+    <GradientStop Offset="1" Color="#DCF1EE" />
   </LinearGradientBrush>
   <SolidColorBrush x:Key="BgBrush" Color="#00000000" />
   <SolidColorBrush x:Key="SidebarBrush" Color="#59FFFFFF" />

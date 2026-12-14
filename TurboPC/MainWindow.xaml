@@ -330,10 +330,18 @@
               </Border>
               <StackPanel>
                 <TextBlock Text="Vetro" FontWeight="SemiBold" />
-                <TextBlock Text="Trasparente, segue Windows" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
+                <TextBlock Text="Vetro e blu, segue Windows" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
               </StackPanel>
             </DockPanel>
           </RadioButton>
+          <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,8,0,10" />
+          <DockPanel Margin="4,0,4,2">
+            <ToggleButton Name="TransparencySwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="Transparency_Click" />
+            <StackPanel Margin="0,0,12,0">
+              <TextBlock Text="Trasparenza" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+              <TextBlock Name="TransparencyDetail" Foreground="{DynamicResource SubBrush}" FontSize="11.5" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
           <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,8,0,10" />
           <Button Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Click="OpenHistory_Click">
             <StackPanel Orientation="Horizontal">

@@ -306,8 +306,8 @@ public partial class MainWindow
 	}
 
 	/// <summary>
-	/// Tema Vetro: la finestra diventa trasparente e Windows ci mette dietro lo sfondo sfocato (acrilico).
-	/// Serve Windows 11 22H2 o successivo; altrimenti si usa uno sfondo pieno, così il testo resta leggibile.
+	/// Trasparenza (con qualsiasi stile): la finestra diventa trasparente e Windows ci mette dietro lo sfondo
+	/// sfocato (acrilico). Se Windows non lo accetta si usa lo sfondo pieno dello stile, così il testo resta leggibile.
 	/// </summary>
 	private void ApplyBackdrop(IntPtr hwnd)
 	{
@@ -316,7 +316,7 @@ public partial class MainWindow
 		{
 			return;
 		}
-		bool glass = ThemeManager.IsGlass && Environment.OSVersion.Version.Build >= 22621;
+		bool glass = ThemeManager.IsTransparent;
 		int backdrop = glass ? 3 : 1; // 3 = acrilico, 1 = nessuno
 		int hr = Native.DwmSetWindowAttribute(hwnd, 38, ref backdrop, 4);
 		if (glass && hr == 0)
@@ -330,10 +330,10 @@ public partial class MainWindow
 		Native.MARGINS none = default;
 		Native.DwmExtendFrameIntoClientArea(hwnd, ref none);
 		src.CompositionTarget.BackgroundColor = ThemeManager.IsLight ? System.Windows.Media.Colors.White : System.Windows.Media.Colors.Black;
-		if (ThemeManager.IsGlass)
+		if (ThemeManager.IsTransparent && ThemeManager.OpaqueWindowBackground != null)
 		{
-			// Vetro senza effetto di Windows: sfondo pieno nei colori del tema.
-			Background = new System.Windows.Media.SolidColorBrush(ThemeManager.IsLight ? System.Windows.Media.Color.FromRgb(0xE9, 0xEE, 0xF5) : System.Windows.Media.Color.FromRgb(0x15, 0x17, 0x1C));
+			// Trasparenza chiesta ma Windows non applica l'acrilico: sfondo pieno dello stile.
+			Background = ThemeManager.OpaqueWindowBackground;
 		}
 		else
 		{
@@ -349,6 +349,9 @@ public partial class MainWindow
 		ThemeLight.IsChecked = pref == ThemeManager.Light;
 		ThemeDark.IsChecked = pref == ThemeManager.Dark;
 		ThemeGlass.IsChecked = pref == ThemeManager.Glass;
+		TransparencySwitch.IsChecked = ThemeManager.IsTransparent;
+		TransparencySwitch.IsEnabled = ThemeManager.TransparencySupported;
+		TransparencyDetail.Text = ThemeManager.TransparencySupported ? "Mostra, sfocato, ciò che c'è dietro la finestra" : "Richiede Windows 11 (22H2 o successivo)";
 		_syncingNav = false;
 		ThemeAutoDetail.Text = "Ora Windows è " + (ThemeManager.WindowsUsesLight() ? "chiaro → tema Chiaro" : "scuro → tema Grafite");
 		SettingsPopup.PlacementTarget = (UIElement)sender;
@@ -374,6 +377,14 @@ public partial class MainWindow
 		{
 			ThemeManager.SetPreference(pref);
 			SettingsPopup.IsOpen = false;
+		}
+	}
+
+	private void Transparency_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is System.Windows.Controls.Primitives.ToggleButton t)
+		{
+			ThemeManager.SetTransparency(t.IsChecked == true);
 		}
 	}
 
@@ -634,6 +645,11 @@ public partial class MainWindow
 		if (PaletteList.SelectedItem is PaletteEntry entry)
 		{
 			ClosePalette();
+			if (entry.Key == "theme:transparency")
+			{
+				ThemeManager.SetTransparency(!ThemeManager.IsTransparent);
+				return;
+			}
 			if (entry.Key.StartsWith("theme:", StringComparison.Ordinal))
 			{
 				ThemeManager.SetPreference(entry.Key.Substring(6));
@@ -679,7 +695,8 @@ public partial class MainWindow
 		list.Add(Entry("\uE790", "Tema Chiaro", "Bianco e blu", "Tema", "theme:light", "aspetto colori luce bianco"));
 		list.Add(Entry("\uE790", "Tema Grafite", "Nero e lime", "Tema", "theme:dark", "aspetto colori scuro nero dark"));
 		list.Add(Entry("\uE790", "Tema: segui Windows", "Chiaro o Grafite come la modalità di Windows", "Tema", "theme:auto", "aspetto colori automatico sistema"));
-		list.Add(Entry("\uE790", "Tema Vetro", "Trasparente e sfocato, stile vetro", "Tema", "theme:glass", "aspetto colori vetro trasparente glass liquid apple"));
+		list.Add(Entry("\uE790", "Tema Vetro", "Riquadri di vetro e blu, chiaro o scuro come Windows", "Tema", "theme:glass", "aspetto colori vetro trasparente glass liquid apple"));
+		list.Add(Entry("\uE790", "Trasparenza: attiva o disattiva", "Finestra trasparente con lo sfondo sfocato, con qualsiasi tema", "Tema", "theme:transparency", "trasparente vetro sfocato acrilico mica blur glass"));
 		void AddActions(string key, IEnumerable<ActionItem> items)
 		{
 			string where = pageTitles.GetValueOrDefault(key, key);

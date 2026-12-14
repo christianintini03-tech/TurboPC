@@ -11,6 +11,8 @@ namespace TurboPC;
 /// (app in modalità chiara → A, scura → B), «glass» = Vetro, traslucido sopra lo sfondo
 /// sfocato di Windows, chiaro o scuro come la modalità di Windows. Il cambio avviene dal vivo scambiando la
 /// palette nelle risorse dell'app: le operazioni in corso non vengono interrotte.
+/// La trasparenza è una scelta a parte, valida con ogni stile: rende traslucide le superfici
+/// della palette e la finestra mostra dietro lo sfondo sfocato di Windows (acrilico).
 /// </summary>
 public static class ThemeManager
 {
@@ -27,8 +29,24 @@ public static class ThemeManager
 	/// <summary>Vero se il tema attivo è quello chiaro (A).</summary>
 	public static bool IsLight { get; private set; }
 
-	/// <summary>Vero se il tema attivo è Vetro (sfondo traslucido della finestra).</summary>
+	/// <summary>Vero se lo stile attivo è Vetro.</summary>
 	public static bool IsGlass { get; private set; }
+
+	/// <summary>Vero se la trasparenza è attiva (con qualsiasi stile).</summary>
+	public static bool IsTransparent { get; private set; }
+
+	/// <summary>Sfondo pieno della finestra per lo stile attivo: si usa se Windows non offre l'effetto acrilico.</summary>
+	public static System.Windows.Media.Brush? OpaqueWindowBackground { get; private set; }
+
+	/// <summary>L'effetto acrilico dietro la finestra richiede Windows 11 22H2 o successivo.</summary>
+	public static bool TransparencySupported => Environment.OSVersion.Version.Build >= 22621;
+
+	public static void SetTransparency(bool on)
+	{
+		AppSettings.Current.Transparency = on;
+		AppSettings.Current.Save();
+		Apply(force: false);
+	}
 
 	/// <summary>Chiamato dopo ogni cambio di tema effettivo.</summary>
 	public static event Action? Changed;
@@ -87,17 +105,25 @@ public static class ThemeManager
 			_ => WindowsUsesLight()
 		};
 		bool glass = Preference == Glass;
-		if (!force && light == IsLight && glass == IsGlass && _current != null)
+		bool transparent = AppSettings.Current.Transparency && TransparencySupported;
+		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && _current != null)
 		{
 			return;
 		}
 		IsLight = light;
 		IsGlass = glass;
+		IsTransparent = transparent;
 		Palette.Apply(light, glass);
+		string file = glass ? (light ? "palette-glass-light.xaml" : "palette-glass-dark.xaml") : (light ? "palette-light.xaml" : "palette-dark.xaml");
 		var dict = new ResourceDictionary
 		{
-			Source = new Uri("pack://application:,,,/TurboPC;component/themes/" + (glass ? (light ? "palette-glass-light.xaml" : "palette-glass-dark.xaml") : (glass ? (light ? "palette-glass-light.xaml" : "palette-glass-dark.xaml") : (light ? "palette-light.xaml" : "palette-dark.xaml"))), UriKind.Absolute)
+			Source = new Uri("pack://application:,,,/TurboPC;component/themes/" + file, UriKind.Absolute)
 		};
+		OpaqueWindowBackground = dict["WindowBgBrush"] as System.Windows.Media.Brush;
+		if (transparent)
+		{
+			MakeTranslucent(dict, light);
+		}
 		var merged = Application.Current.Resources.MergedDictionaries;
 		if (_current != null)
 		{
@@ -107,6 +133,70 @@ public static class ThemeManager
 		merged.Insert(0, dict);
 		_current = dict;
 		Changed?.Invoke();
+	}
+
+	/// <summary>
+	/// Rende traslucide le superfici della palette: lo sfondo delle pagine sparisce, finestra, barre e
+	/// riquadri lasciano passare lo sfondo sfocato. I colori già semitrasparenti (Vetro) restano come sono,
+	/// testi e accenti restano pieni per la leggibilità.
+	/// </summary>
+	private static void MakeTranslucent(ResourceDictionary dict, bool light)
+	{
+		(string Key, double Light, double Dark)[] surfaces =
+		{
+			("WindowBgBrush", 0.72, 0.6),
+			("SidebarBrush", 0.68, 0.5),
+			("CardBrush", 0.72, 0.6),
+			("CardAltBrush", 0.6, 0.5),
+			("CardHoverBrush", 0.85, 0.75),
+			("HeroBrush", 0.72, 0.6),
+			("FieldBrush", 0.7, 0.6),
+			("BadgeBgBrush", 0.6, 0.5)
+		};
+		// Il riquadro principale della Home resta pieno quando è colorato (es. lime di Grafite): solo se è un riquadro normale diventa vetro.
+		bool heroIsCard = dict["HeroBrush"] is System.Windows.Media.SolidColorBrush hero && dict["CardBrush"] is System.Windows.Media.SolidColorBrush card && hero.Color == card.Color;
+		foreach ((string key, double l, double d) in surfaces)
+		{
+			if (key == "HeroBrush" && !heroIsCard)
+			{
+				continue;
+			}
+			if (dict[key] is System.Windows.Media.Brush b)
+			{
+				dict[key] = WithAlpha(b, light ? l : d);
+			}
+		}
+		dict["BgBrush"] = System.Windows.Media.Brushes.Transparent;
+	}
+
+	private static System.Windows.Media.Brush WithAlpha(System.Windows.Media.Brush brush, double factor)
+	{
+		System.Windows.Media.Color Fade(System.Windows.Media.Color c)
+		{
+			// Solo i colori pieni: quelli già trasparenti sono stati scelti apposta.
+			return (c.A == 255) ? System.Windows.Media.Color.FromArgb((byte)Math.Round(255 * factor), c.R, c.G, c.B) : c;
+		}
+		switch (brush)
+		{
+			case System.Windows.Media.SolidColorBrush s:
+				{
+					var r = new System.Windows.Media.SolidColorBrush(Fade(s.Color));
+					r.Freeze();
+					return r;
+				}
+			case System.Windows.Media.GradientBrush g:
+				{
+					var r = g.CloneCurrentValue();
+					foreach (System.Windows.Media.GradientStop stop in r.GradientStops)
+					{
+						stop.Color = Fade(stop.Color);
+					}
+					r.Freeze();
+					return r;
+				}
+			default:
+				return brush;
+		}
 	}
 
 	/// <summary>Nome leggibile della preferenza, per l'interfaccia.</summary>
