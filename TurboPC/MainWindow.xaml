@@ -54,28 +54,29 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- Sezione nella barra in alto (tema Chiaro) -->
-    <Style x:Key="HubTab" TargetType="{x:Type RadioButton}">
-      <Setter Property="Foreground" Value="{DynamicResource SubBrush}" />
-      <Setter Property="FontSize" Value="13.5" />
+    <!-- Voce del menu laterale (stile macOS): icona + nome, angoli arrotondati -->
+    <Style x:Key="SideItem" TargetType="{x:Type RadioButton}">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontSize" Value="13" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-      <Setter Property="Margin" Value="0,0,4,0" />
-      <Setter Property="GroupName" Value="HubTop" />
+      <Setter Property="GroupName" Value="SideNav" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="{x:Type RadioButton}">
-            <Border Name="bd" CornerRadius="17" Padding="15,7" Background="Transparent">
-              <ContentPresenter VerticalAlignment="Center" />
+            <Border Name="bd" Height="34" CornerRadius="8" Margin="10,1" Padding="11,0" Background="Transparent">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Name="ic" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="15" Width="20" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" />
+                <ContentPresenter Margin="11,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
+                <Setter TargetName="bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                <Setter TargetName="ic" Property="Foreground" Value="{DynamicResource AccentBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
               </Trigger>
             </ControlTemplate.Triggers>
@@ -83,59 +84,44 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- Sezione nella barra di icone a sinistra (tema Grafite) -->
-    <Style x:Key="RailButton" TargetType="{x:Type RadioButton}">
-      <Setter Property="Foreground" Value="{DynamicResource SubBrush}" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-      <Setter Property="Margin" Value="0,0,0,6" />
-      <Setter Property="GroupName" Value="HubRail" />
+    <!-- Scorrimento del menu laterale: barra sottile sopra il contenuto, visibile solo passandoci sopra (come macOS) -->
+    <Style x:Key="OverlayScroll" TargetType="{x:Type ScrollViewer}">
+      <Setter Property="Focusable" Value="False" />
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="{x:Type RadioButton}">
-            <Border Name="bd" Width="44" Height="44" CornerRadius="12" Background="Transparent">
-              <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+          <ControlTemplate TargetType="{x:Type ScrollViewer}">
+            <Grid Background="Transparent">
+              <ScrollContentPresenter CanContentScroll="{TemplateBinding CanContentScroll}" />
+              <ScrollBar Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Width="6" MinWidth="6" Margin="0,0,3,0" Opacity="0" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Value="{TemplateBinding VerticalOffset}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-              </Trigger>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                <Setter TargetName="PART_VerticalScrollBar" Property="Opacity" Value="1" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- Scheda di una pagina dentro la sezione (sottolineata) -->
-    <Style x:Key="SubTab" TargetType="{x:Type RadioButton}">
+    <!-- Azione in fondo al menu laterale (Cerca, Aspetto) -->
+    <Style x:Key="SideAction" TargetType="{x:Type Button}">
       <Setter Property="Foreground" Value="{DynamicResource SubBrush}" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-      <Setter Property="Margin" Value="0,0,24,0" />
-      <Setter Property="GroupName" Value="SubTabs" />
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="{x:Type RadioButton}">
-            <Grid Background="Transparent">
-              <StackPanel Orientation="Horizontal" Margin="0,11,0,12">
-                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <ContentPresenter VerticalAlignment="Center" />
+          <ControlTemplate TargetType="{x:Type Button}">
+            <Border Name="bd" Height="34" CornerRadius="8" Margin="10,1" Padding="11,0" Background="Transparent">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="15" Width="20" VerticalAlignment="Center" />
+                <ContentPresenter Margin="11,0,0,0" VerticalAlignment="Center" />
               </StackPanel>
-              <Border Name="line" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}" Visibility="Hidden" />
-            </Grid>
+            </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-              </Trigger>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="line" Property="Visibility" Value="Visible" />
-                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                <Setter Property="FontWeight" Value="SemiBold" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -249,43 +235,32 @@
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <!-- Tema Grafite: barra di icone a sinistra -->
-    <Border Name="Rail" Grid.RowSpan="4" Width="72" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
-      <DockPanel Margin="0,16,0,12">
-        <Border DockPanel.Dock="Top" Width="38" Height="38" CornerRadius="11" Background="{DynamicResource AccentBrush}" Margin="0,0,0,26" ToolTip="TurboPC">
-          <Path Data="M0.60,0.02 L0.16,0.58 L0.46,0.58 L0.36,0.98 L0.84,0.40 L0.53,0.40 L0.66,0.02 Z" Fill="{DynamicResource OnAccentBrush}" Stretch="Uniform" Margin="10" />
-        </Border>
-        <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
-          <Button Style="{StaticResource IconButton}" Content="&#xE721;" FontSize="17" Width="44" Height="44" ToolTip="Cerca (Ctrl+K)" Click="Search_Click" />
-          <Button Style="{StaticResource IconButton}" Content="&#xE713;" FontSize="17" Width="44" Height="44" ToolTip="Tema e impostazioni" Click="Gear_Click" />
-        </StackPanel>
-        <StackPanel Name="RailHubs" HorizontalAlignment="Center" />
-      </DockPanel>
-    </Border>
-
-    <!-- Tema Chiaro: barra in alto con le sezioni -->
-    <Border Name="TopBar" Grid.Column="1" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,10,14,10">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,28,0">
-          <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccentBrush}">
+    <!-- Menu laterale stile macOS: si espande (icone e nomi) o si riduce (solo icone) -->
+    <Border Name="Sidebar" Grid.RowSpan="4" Width="236" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" ClipToBounds="True">
+      <DockPanel Margin="0,14,0,10">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="18,0,0,18" Height="30">
+          <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentBrush}" ToolTip="TurboPC">
             <Path Data="M0.60,0.02 L0.16,0.58 L0.46,0.58 L0.36,0.98 L0.84,0.40 L0.53,0.40 L0.66,0.02 Z" Fill="{DynamicResource OnAccentBrush}" Stretch="Uniform" Margin="7" />
           </Border>
-          <TextBlock Text="TurboPC" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0" />
+          <TextBlock Name="SideTitle" Text="TurboPC" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="11,0,0,0" />
         </StackPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button Template="{StaticResource SearchButtonTemplate}" Cursor="Hand" ToolTip="Cerca pagine, azioni e ottimizzazioni (Ctrl+K)" Click="Search_Click" Margin="0,0,6,0" />
-          <Button Style="{StaticResource IconButton}" Content="&#xE713;" FontSize="16" ToolTip="Tema e impostazioni" Click="Gear_Click" />
+        <StackPanel Name="SideActions" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <Button Style="{StaticResource SideAction}" Tag="&#xE721;" Uid="Cerca" Content="Cerca" ToolTip="Cerca pagine, azioni e ottimizzazioni (Ctrl+K)" Click="Search_Click" />
+          <Button Style="{StaticResource SideAction}" Tag="&#xE713;" Uid="Aspetto" Content="Aspetto" ToolTip="Tema e trasparenza" Click="Gear_Click" />
         </StackPanel>
-        <StackPanel Name="TopHubs" Orientation="Horizontal" VerticalAlignment="Center" />
+        <ScrollViewer Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Name="SideItems" />
+        </ScrollViewer>
       </DockPanel>
     </Border>
 
-    <!-- Schede delle pagine della sezione attiva -->
-    <Border Name="SubBar" Grid.Column="1" Grid.Row="1" Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="32,0,20,0">
+    <!-- Barra in alto: apri/chiudi menu, nome della pagina, ricerca -->
+    <Border Name="Header" Grid.Column="1" Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,0,20,0" Height="52">
       <DockPanel>
-        <Button Name="SubSearch" DockPanel.Dock="Right" Template="{StaticResource SearchButtonTemplate}" Cursor="Hand" VerticalAlignment="Center" ToolTip="Cerca pagine, azioni e ottimizzazioni (Ctrl+K)" Click="Search_Click" />
-        <TextBlock Name="HubTitle" DockPanel.Dock="Left" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,28,0" />
-        <StackPanel Name="SubTabs" Orientation="Horizontal" />
+        <Button Name="SidebarToggle" DockPanel.Dock="Left" Style="{StaticResource IconButton}" FontSize="15" Width="36" Height="36" VerticalAlignment="Center" Click="SidebarToggle_Click" />
+        <Button DockPanel.Dock="Right" Template="{StaticResource SearchButtonTemplate}" Cursor="Hand" VerticalAlignment="Center" ToolTip="Cerca pagine, azioni e ottimizzazioni (Ctrl+K)" Click="Search_Click" />
+        <Button Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="Collapsed" Click="UpdateButton_Click" />
+        <TextBlock Name="PageTitle" Opacity="0" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0" />
       </DockPanel>
     </Border>
 

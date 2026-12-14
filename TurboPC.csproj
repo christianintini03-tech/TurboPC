@@ -11,6 +11,9 @@
     <LangVersion>14.0</LangVersion><Nullable>annotations</Nullable>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+    <!-- Meno risorse: niente thread di raccolta della memoria in background (l'app è leggera), meno lavoro del compilatore durante l'uso -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>

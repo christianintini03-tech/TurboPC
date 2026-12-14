@@ -59,14 +59,30 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 		{
 			ApplyLayout();
 			ThemeManager.Changed += ApplyLayout;
-			UpdateLive();
-			_timer.Start();
+			LiveUpdates.Changed += ApplyLiveRate;
+			ApplyLiveRate();
 		};
 		Unloaded += (object _, RoutedEventArgs _) =>
 		{
 			ThemeManager.Changed -= ApplyLayout;
+			LiveUpdates.Changed -= ApplyLiveRate;
 			_timer.Stop();
 		};
+	}
+
+	/// <summary>Aggiorna ogni 2 secondi in primo piano, ogni 5 dietro altre finestre, si ferma con la finestra ridotta a icona.</summary>
+	private void ApplyLiveRate()
+	{
+		_timer.Interval = LiveUpdates.Interval;
+		if (LiveUpdates.Paused)
+		{
+			_timer.Stop();
+		}
+		else if (!_timer.IsEnabled)
+		{
+			UpdateLive();
+			_timer.Start();
+		}
 	}
 
 	private bool _hasGpu = true;

@@ -106,9 +106,6 @@ public partial class MainWindow
 		new PageInfo("history", "Cronologia e impostazioni", "", "strumenti")
 	};
 
-	/// <summary>Ultima pagina aperta in ogni sezione: cliccando la sezione si torna lì.</summary>
-	private readonly Dictionary<string, string> _lastInHub = new Dictionary<string, string>();
-
 	private string _currentKey = "";
 
 	private bool _syncingNav;
@@ -123,7 +120,7 @@ public partial class MainWindow
 		}
 		StVersion.Text = "TurboPC " + version;
 		StDiskLabel.Text = "Disco " + SystemInfo.SystemDrive;
-		BuildHubButtons();
+		BuildSideItems();
 		ApplyThemeLayout();
 		ThemeManager.Changed += OnThemeChanged;
 		Closed += (object? _, EventArgs _) => ThemeManager.Changed -= OnThemeChanged;
@@ -133,7 +130,11 @@ public partial class MainWindow
 		{
 			UpdateStatus();
 			_statusTimer.Start();
+			StartUpdateChecks();
 		};
+		Host.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((object _, ScrollChangedEventArgs _) => UpdateHeaderTitle()));
+		SizeChanged += (object _, SizeChangedEventArgs _) => UpdateNarrow();
+		InitLiveUpdates();
 	}
 
 	// ---------- Animazione tra le pagine ----------
@@ -148,37 +149,132 @@ public partial class MainWindow
 		}
 	}
 
-	// ---------- Navigazione a sezioni ----------
+	// ---------- Menu laterale ----------
 
-	private void BuildHubButtons()
+	private const double SidebarWide = 236.0;
+
+	private const double SidebarNarrow = 64.0;
+
+	/// <summary>Riempie il menu laterale: tutte le pagine con icona e nome, raggruppate per sezione con uno spazio tra i gruppi.</summary>
+	private void BuildSideItems()
 	{
-		foreach (HubInfo hub in Hubs)
+		SideItems.Children.Clear();
+		string? lastHub = null;
+		foreach (PageInfo p in Pages)
 		{
-			var top = new RadioButton { Content = hub.Title, Tag = hub.Key, Style = (Style)FindResource("HubTab") };
-			top.Checked += Hub_Checked;
-			TopHubs.Children.Add(top);
-			var rail = new RadioButton { Tag = hub.Icon, CommandParameter = hub.Key, ToolTip = hub.Title, Style = (Style)FindResource("RailButton") };
-			rail.Checked += Hub_Checked;
-			RailHubs.Children.Add(rail);
+			if (lastHub != null && p.Hub != lastHub)
+			{
+				var line = new Border { Height = 1, Margin = new Thickness(21, 8, 21, 8) };
+				line.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+				SideItems.Children.Add(line);
+			}
+			lastHub = p.Hub;
+			var rb = new RadioButton { Content = p.Title, Uid = p.Title, Tag = p.Icon, CommandParameter = p.Key, Style = (Style)FindResource("SideItem") };
+			rb.Checked += SideItem_Checked;
+			SideItems.Children.Add(rb);
 		}
+		ApplySidebarState(AppSettings.Current.SidebarCollapsed, animate: false);
 	}
 
-	private void Hub_Checked(object sender, RoutedEventArgs e)
-	{
-		if (_syncingNav || sender is not RadioButton rb)
-		{
-			return;
-		}
-		string hub = (rb.CommandParameter as string) ?? (rb.Tag as string) ?? "home";
-		string key = _lastInHub.GetValueOrDefault(hub) ?? Pages.First((PageInfo p) => p.Hub == hub).Key;
-		Navigate(key);
-	}
-
-	private void SubTab_Checked(object sender, RoutedEventArgs e)
+	private void SideItem_Checked(object sender, RoutedEventArgs e)
 	{
 		if (!_syncingNav && sender is RadioButton { CommandParameter: string key })
 		{
 			Navigate(key);
+		}
+	}
+
+	/// <summary>Sotto questa larghezza della finestra il menu si riduce da solo a icone.</summary>
+	private const double NarrowWindow = 1180.0;
+
+	private bool _narrow;
+
+	/// <summary>Scelta fatta a mano mentre la finestra è stretta (non viene salvata).</summary>
+	private bool? _narrowChoice;
+
+	private bool _sidebarCollapsed;
+
+	private void SidebarToggle_Click(object sender, RoutedEventArgs e) => ToggleSidebar();
+
+	/// <summary>Espande o riduce il menu (pulsante in alto, Ctrl+B o ricerca rapida).</summary>
+	private void ToggleSidebar()
+	{
+		bool collapse = !_sidebarCollapsed;
+		if (_narrow)
+		{
+			_narrowChoice = collapse;
+		}
+		else
+		{
+			AppSettings.Current.SidebarCollapsed = collapse;
+			AppSettings.Current.Save();
+		}
+		ApplySidebarState(collapse, animate: true);
+	}
+
+	/// <summary>Finestra stretta: menu a icone per lasciare spazio alla pagina; tornando larga si ripristina la scelta salvata.</summary>
+	private void UpdateNarrow()
+	{
+		bool narrow = ActualWidth > 0 && ActualWidth < NarrowWindow;
+		if (narrow == _narrow)
+		{
+			return;
+		}
+		_narrow = narrow;
+		_narrowChoice = null;
+		bool collapse = narrow || AppSettings.Current.SidebarCollapsed;
+		if (collapse != _sidebarCollapsed)
+		{
+			ApplySidebarState(collapse, animate: IsLoaded);
+		}
+	}
+
+	/// <summary>Menu espanso (icone e nomi) o ridotto (solo icone, il nome compare passandoci sopra).</summary>
+	private void ApplySidebarState(bool collapsed, bool animate)
+	{
+		_sidebarCollapsed = collapsed;
+		SidebarToggle.Content = collapsed ? "\uE8A0" : "\uE89F";
+		SidebarToggle.ToolTip = collapsed ? "Espandi il menu" : "Riduci il menu a icone";
+		double target = collapsed ? SidebarNarrow : SidebarWide;
+		// Riducendo, i nomi spariscono subito; espandendo, ricompaiono a fine animazione (così non vanno a capo).
+		if (collapsed)
+		{
+			SetSideLabels(visible: false);
+		}
+		if (!animate)
+		{
+			Sidebar.BeginAnimation(WidthProperty, null);
+			Sidebar.Width = target;
+			SetSideLabels(!collapsed);
+			return;
+		}
+		var anim = new DoubleAnimation(Sidebar.ActualWidth, target, TimeSpan.FromMilliseconds(200))
+		{
+			EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+		};
+		anim.Completed += (object? _, EventArgs _) =>
+		{
+			Sidebar.BeginAnimation(WidthProperty, null);
+			Sidebar.Width = target;
+			if (!collapsed)
+			{
+				SetSideLabels(visible: true);
+			}
+		};
+		Sidebar.BeginAnimation(WidthProperty, anim);
+	}
+
+	private void SetSideLabels(bool visible)
+	{
+		SideTitle.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+		foreach (ContentControl item in SideItems.Children.OfType<ContentControl>().Concat(SideActions.Children.OfType<ContentControl>()))
+		{
+			string title = item.Uid;
+			item.Content = visible ? title : null;
+			if (item is RadioButton)
+			{
+				item.ToolTip = visible ? null : title;
+			}
 		}
 	}
 
@@ -187,25 +283,11 @@ public partial class MainWindow
 	{
 		SettingsPopup.IsOpen = false;
 		PageInfo page = Pages.FirstOrDefault((PageInfo p) => p.Key == key) ?? Pages[0];
-		_lastInHub[page.Hub] = page.Key;
-		bool hubChanged = _currentKey.Length == 0 || PageHub(_currentKey) != page.Hub;
 		_currentKey = page.Key;
 		_syncingNav = true;
 		try
 		{
-			foreach (RadioButton rb in TopHubs.Children.OfType<RadioButton>())
-			{
-				rb.IsChecked = (rb.Tag as string) == page.Hub;
-			}
-			foreach (RadioButton rb in RailHubs.Children.OfType<RadioButton>())
-			{
-				rb.IsChecked = (rb.CommandParameter as string) == page.Hub;
-			}
-			if (hubChanged || SubTabs.Children.Count == 0)
-			{
-				BuildSubTabs(page.Hub);
-			}
-			foreach (RadioButton rb in SubTabs.Children.OfType<RadioButton>())
+			foreach (RadioButton rb in SideItems.Children.OfType<RadioButton>())
 			{
 				rb.IsChecked = (rb.CommandParameter as string) == page.Key;
 			}
@@ -214,51 +296,73 @@ public partial class MainWindow
 		{
 			_syncingNav = false;
 		}
-		ApplySubBarVisibility();
+		PageTitle.Text = page.Title;
 		Show(page.Key);
-	}
-
-	private static string PageHub(string key)
-	{
-		return Pages.FirstOrDefault((PageInfo p) => p.Key == key)?.Hub ?? "home";
-	}
-
-	private void BuildSubTabs(string hub)
-	{
-		SubTabs.Children.Clear();
-		HubTitle.Text = Hubs.First((HubInfo h) => h.Key == hub).Title;
-		foreach (PageInfo p in Pages.Where((PageInfo p) => p.Hub == hub))
+		// Il nome nella barra in alto compare solo quando il titolo grande della pagina esce dalla vista.
+		_pageH1 = null;
+		SetHeaderTitle(false);
+		Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
 		{
-			var rb = new RadioButton { Content = p.Title, Tag = p.Icon, CommandParameter = p.Key, Style = (Style)FindResource("SubTab") };
-			rb.Checked += SubTab_Checked;
-			SubTabs.Children.Add(rb);
-		}
+			_pageH1 = FindH1(Host);
+			UpdateHeaderTitle();
+		});
 	}
 
-	private void ApplySubBarVisibility()
+	// ---------- Titolo nella barra in alto ----------
+
+	private TextBlock? _pageH1;
+
+	private bool _headerTitleShown;
+
+	private TextBlock? FindH1(DependencyObject root)
 	{
-		// La Home non ha schede; nel tema Grafite la barra mostra comunque il titolo e la ricerca.
-		bool home = PageHub(_currentKey) == "home";
-		SubBar.Visibility = home && UseTopBar ? Visibility.Collapsed : Visibility.Visible;
-		SubTabs.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+		Style? h1 = TryFindResource("H1") as Style;
+		var queue = new Queue<DependencyObject>();
+		queue.Enqueue(root);
+		while (queue.Count > 0)
+		{
+			DependencyObject d = queue.Dequeue();
+			if (d is TextBlock tb && h1 != null && tb.Style == h1)
+			{
+				return tb;
+			}
+			int n = VisualTreeHelper.GetChildrenCount(d);
+			for (int i = 0; i < n; i++)
+			{
+				queue.Enqueue(VisualTreeHelper.GetChild(d, i));
+			}
+		}
+		return null;
+	}
+
+	private void UpdateHeaderTitle()
+	{
+		bool show;
+		if (_pageH1 == null || !_pageH1.IsVisible)
+		{
+			show = _pageH1 == null;
+		}
+		else
+		{
+			show = _pageH1.TranslatePoint(new Point(0.0, _pageH1.ActualHeight), Host).Y < 2.0;
+		}
+		SetHeaderTitle(show);
+	}
+
+	private void SetHeaderTitle(bool show)
+	{
+		if (show == _headerTitleShown)
+		{
+			return;
+		}
+		_headerTitleShown = show;
+		PageTitle.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1.0 : 0.0, TimeSpan.FromMilliseconds(150)));
 	}
 
 	// ---------- Tema ----------
 
-	/// <summary>
-	/// Disposizione del menu. Entrambi i temi usano la barra di icone a sinistra con le schede in alto;
-	/// la barra con le sezioni in alto resta disponibile cambiando <see cref="UseTopBar"/>.
-	/// </summary>
-	private static bool UseTopBar => false;
-
 	private void ApplyThemeLayout()
 	{
-		bool topBar = UseTopBar;
-		TopBar.Visibility = topBar ? Visibility.Visible : Visibility.Collapsed;
-		Rail.Visibility = topBar ? Visibility.Collapsed : Visibility.Visible;
-		HubTitle.Visibility = topBar ? Visibility.Collapsed : Visibility.Visible;
-		SubSearch.Visibility = topBar ? Visibility.Collapsed : Visibility.Visible;
-		ApplySubBarVisibility();
 		ApplyTitleBar();
 	}
 
@@ -355,19 +459,11 @@ public partial class MainWindow
 		_syncingNav = false;
 		ThemeAutoDetail.Text = "Ora Windows è " + (ThemeManager.WindowsUsesLight() ? "chiaro → tema Chiaro" : "scuro → tema Grafite");
 		SettingsPopup.PlacementTarget = (UIElement)sender;
-		if (UseTopBar)
-		{
-			SettingsPopup.Placement = PlacementMode.Bottom;
-			SettingsPopup.HorizontalOffset = -264;
-			SettingsPopup.VerticalOffset = 8;
-		}
-		else
-		{
-			// Sopra l'ingranaggio, a destra della barra di icone, con il bordo inferiore allineato.
-			SettingsPopup.Placement = PlacementMode.Top;
-			SettingsPopup.HorizontalOffset = 60;
-			SettingsPopup.VerticalOffset = 44;
-		}
+		// A destra del pulsante, con il bordo inferiore allineato al pulsante.
+		FrameworkElement target = (FrameworkElement)sender;
+		SettingsPopup.Placement = PlacementMode.Top;
+		SettingsPopup.HorizontalOffset = target.ActualWidth + 8;
+		SettingsPopup.VerticalOffset = target.ActualHeight;
 		SettingsPopup.IsOpen = true;
 	}
 
@@ -589,6 +685,11 @@ public partial class MainWindow
 			OpenPalette();
 			e.Handled = true;
 		}
+		else if (ctrl && e.Key == Key.B)
+		{
+			ToggleSidebar();
+			e.Handled = true;
+		}
 		else if (e.Key == Key.Escape && SettingsPopup.IsOpen)
 		{
 			SettingsPopup.IsOpen = false;
@@ -675,6 +776,16 @@ public partial class MainWindow
 				ThemeManager.SetTransparency(!ThemeManager.IsTransparent);
 				return;
 			}
+			if (entry.Key == "ui:sidebar")
+			{
+				ToggleSidebar();
+				return;
+			}
+			if (entry.Key == "ui:update")
+			{
+				_ = CheckForUpdateAsync(manual: true);
+				return;
+			}
 			if (entry.Key.StartsWith("theme:", StringComparison.Ordinal))
 			{
 				ThemeManager.SetPreference(entry.Key.Substring(6));
@@ -722,6 +833,8 @@ public partial class MainWindow
 		list.Add(Entry("\uE790", "Tema: segui Windows", "Chiaro o Grafite come la modalità di Windows", "Tema", "theme:auto", "aspetto colori automatico sistema"));
 		list.Add(Entry("\uE790", "Tema Vetro", "Riquadri di vetro e blu, chiaro o scuro come Windows", "Tema", "theme:glass", "aspetto colori vetro trasparente glass liquid apple"));
 		list.Add(Entry("\uE790", "Trasparenza: attiva o disattiva", "Finestra trasparente, con qualsiasi tema", "Tema", "theme:transparency", "trasparente vetro sfocato acrilico mica blur glass"));
+		list.Add(Entry("\uE89F", "Menu laterale: espandi o riduci", "Anche con Ctrl+B", "Menu", "ui:sidebar", "menu barra laterale sidebar comprimi riduci espandi icone nomi"));
+		list.Add(Entry("\uE895", "Cerca aggiornamenti di TurboPC", "Controlla su GitHub se c'\u00E8 una versione nuova", "TurboPC", "ui:update", "aggiorna aggiornamento versione nuova update github turbopc"));
 		void AddActions(string key, IEnumerable<ActionItem> items)
 		{
 			string where = pageTitles.GetValueOrDefault(key, key);
