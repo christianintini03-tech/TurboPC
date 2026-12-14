@@ -1,5 +1,23 @@
 # Novità di TurboPC
 
+## 2.7.0 — 14/12/2026
+- **TurboPC vicino all'orologio**: chiudendo la finestra resta attivo come icona.
+  - Clic per aprirlo; clic destro per Boost, Modalità gioco ed Esci.
+  - Se lo riapri dal desktop torna in primo piano quello già aperto, invece di partirne un secondo.
+  - Si può spegnere in «Cronologia e impostazioni».
+- **Avvia con Windows** (facoltativo, spento all'inizio): parte da solo all'accesso, solo come icona, senza aprire la finestra.
+- **Avvisi di Windows**, una sola volta per problema; cliccando l'avviso si apre la pagina giusta:
+  - processore, scheda video o SSD troppo caldi;
+  - disco di sistema quasi pieno;
+  - salute di un SSD in peggioramento;
+  - aggiornamenti di Windows, driver o una nuova versione di TurboPC.
+- **Modalità gioco** (nuova pagina, anche da Ctrl+K e dall'icona):
+  - piano energetico al massimo, aggiornamenti di Windows in pausa (al massimo 24 ore) e RAM liberata;
+  - chiude i programmi che scegli tu, dopo averli elencati e aver chiesto conferma;
+  - alla fine rimette tutto com'era e riapre i programmi; si disattiva da sola se spegni o riavvii il PC.
+- **Boost intelligente** funziona anche con TurboPC vicino all'orologio.
+- **Sempre leggera**: vicino all'orologio usa circa lo 0,1% di un core e una quarantina di MB; i controlli più pesanti girano al massimo una volta al giorno.
+
 ## 2.6.0 — 14/12/2026
 - **Menu laterale in stile macOS**: tutte le pagine sono a sinistra con icona e nome, divise in gruppi da una linea sottile. Le schede in alto sono state tolte.
   - Si riduce alle sole icone con il pulsante in alto, con **Ctrl+B** o da Ctrl+K.
