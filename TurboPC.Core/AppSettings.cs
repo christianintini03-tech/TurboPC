@@ -15,10 +15,10 @@ public class AppSettings
 	/// <summary>Tema: "auto" (segue Windows), "light" (A Chiaro) o "dark" (B Grafite).</summary>
 	public string Theme { get; set; } = "auto";
 
-	/// <summary>Finestra trasparente con lo sfondo sfocato di Windows, con qualsiasi stile.</summary>
+	/// <summary>Finestra trasparente (si vede cosa c'è dietro), con qualsiasi stile.</summary>
 	public bool Transparency { get; set; }
 
-	/// <summary>Intensità della trasparenza, da 10 a 100.</summary>
+	/// <summary>Intensità della trasparenza, da 0 (piena) a 100 (massima).</summary>
 	public int TransparencyLevel { get; set; } = 85;
 
 	public static AppSettings Current { get; private set; } = new AppSettings();

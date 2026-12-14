@@ -8,11 +8,11 @@ namespace TurboPC;
 
 /// <summary>
 /// Gestisce il tema: «light» = A Chiaro, «dark» = B Grafite, «auto» = segue Windows
-/// (app in modalità chiara → A, scura → B), «glass» = Vetro, traslucido sopra lo sfondo
-/// sfocato di Windows, chiaro o scuro come la modalità di Windows. Il cambio avviene dal vivo scambiando la
+/// (app in modalità chiara → A, scura → B), «glass» = Vetro, riquadri di vetro su una sfumatura
+/// colorata, chiaro o scuro come la modalità di Windows. Il cambio avviene dal vivo scambiando la
 /// palette nelle risorse dell'app: le operazioni in corso non vengono interrotte.
 /// La trasparenza è una scelta a parte, valida con ogni stile: rende traslucide le superfici
-/// della palette e la finestra mostra dietro lo sfondo sfocato di Windows (acrilico).
+/// della palette e la finestra lascia vedere cosa c'è dietro, quanto lo decide l'intensità (0-100).
 /// </summary>
 public static class ThemeManager
 {
@@ -35,13 +35,13 @@ public static class ThemeManager
 	/// <summary>Vero se la trasparenza è attiva (con qualsiasi stile).</summary>
 	public static bool IsTransparent { get; private set; }
 
-	/// <summary>Sfondo pieno della finestra per lo stile attivo: si usa se Windows non offre l'effetto acrilico.</summary>
+	/// <summary>Sfondo pieno della finestra per lo stile attivo: si usa se Windows non rende trasparente la finestra.</summary>
 	public static System.Windows.Media.Brush? OpaqueWindowBackground { get; private set; }
 
-	/// <summary>La sfocatura dietro la finestra richiede Windows 10 (1809) o successivo.</summary>
+	/// <summary>La finestra trasparente richiede Windows 10 (1809) o successivo.</summary>
 	public static bool TransparencySupported => Environment.OSVersion.Version.Build >= 17763;
 
-	/// <summary>Intensità della trasparenza attiva, da 10 (quasi pieno) a 100 (massima).</summary>
+	/// <summary>Intensità della trasparenza attiva, da 0 (finestra piena) a 100 (sfondo della finestra del tutto trasparente).</summary>
 	public static int TransparencyLevel { get; private set; }
 
 	public static void SetTransparency(bool on)
@@ -53,7 +53,7 @@ public static class ThemeManager
 
 	public static void SetTransparencyLevel(int level)
 	{
-		AppSettings.Current.TransparencyLevel = Math.Clamp(level, 10, 100);
+		AppSettings.Current.TransparencyLevel = Math.Clamp(level, 0, 100);
 		AppSettings.Current.Save();
 		Apply(force: false);
 	}
@@ -116,7 +116,7 @@ public static class ThemeManager
 		};
 		bool glass = Preference == Glass;
 		bool transparent = AppSettings.Current.Transparency && TransparencySupported;
-		int level = Math.Clamp(AppSettings.Current.TransparencyLevel, 10, 100);
+		int level = Math.Clamp(AppSettings.Current.TransparencyLevel, 0, 100);
 		if (!force && light == IsLight && glass == IsGlass && transparent == IsTransparent && level == TransparencyLevel && _current != null)
 		{
 			return;
@@ -149,7 +149,7 @@ public static class ThemeManager
 
 	/// <summary>
 	/// Rende traslucide le superfici della palette: lo sfondo delle pagine sparisce, finestra, barre e
-	/// riquadri lasciano passare lo sfondo sfocato. I colori già semitrasparenti (Vetro) restano come sono,
+	/// riquadri lasciano vedere cosa c'è dietro. I colori già semitrasparenti (Vetro) restano come sono,
 	/// testi e accenti restano pieni per la leggibilità.
 	/// </summary>
 	private static void MakeTranslucent(ResourceDictionary dict, bool light, int level)

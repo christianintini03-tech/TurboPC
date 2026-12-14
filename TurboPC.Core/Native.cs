@@ -67,60 +67,38 @@ internal static class Native
 	public static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
 
 	[StructLayout(LayoutKind.Sequential)]
-	public struct MARGINS
+	private struct DwmBlurBehind
 	{
-		public int Left;
+		public int Flags;
 
-		public int Right;
+		public int Enable;
 
-		public int Top;
+		public nint Region;
 
-		public int Bottom;
+		public int Transition;
 	}
 
 	[DllImport("dwmapi.dll")]
-	public static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS margins);
+	private static extern int DwmEnableBlurBehindWindow(nint hwnd, ref DwmBlurBehind bb);
 
-	[StructLayout(LayoutKind.Sequential)]
-	private struct AccentPolicy
-	{
-		public int AccentState;
+	[DllImport("gdi32.dll")]
+	private static extern nint CreateRectRgn(int left, int top, int right, int bottom);
 
-		public int AccentFlags;
-
-		public uint GradientColor;
-
-		public int AnimationId;
-	}
-
-	[StructLayout(LayoutKind.Sequential)]
-	private struct WindowCompositionAttributeData
-	{
-		public int Attribute;
-
-		public nint Data;
-
-		public int SizeOfData;
-	}
-
-	[DllImport("user32.dll")]
-	private static extern int SetWindowCompositionAttribute(nint hwnd, ref WindowCompositionAttributeData data);
+	[DllImport("gdi32.dll")]
+	private static extern bool DeleteObject(nint obj);
 
 	/// <summary>
-	/// Sfocatura dietro la finestra (Windows 10 e 11 prima del 22H2), oppure la toglie.
-	/// Restituisce false se Windows non la accetta.
+	/// Rende la finestra trasparente pixel per pixel (dove il contenuto è trasparente si vede cosa c'è dietro),
+	/// lasciando la barra del titolo di Windows. Restituisce false se Windows non lo accetta.
 	/// </summary>
-	public static bool SetBlurBehind(nint hwnd, bool on)
+	public static bool SetSeeThrough(nint hwnd, bool on)
 	{
-		// 3 = sfocatura, 0 = nessun effetto.
-		AccentPolicy accent = new AccentPolicy { AccentState = on ? 3 : 0 };
-		int size = Marshal.SizeOf<AccentPolicy>();
-		nint ptr = Marshal.AllocHGlobal(size);
+		// Regione vuota: Windows non sfoca nulla ma usa la trasparenza del contenuto della finestra.
+		nint region = on ? CreateRectRgn(0, 0, -1, -1) : 0;
 		try
 		{
-			Marshal.StructureToPtr(accent, ptr, fDeleteOld: false);
-			WindowCompositionAttributeData data = new WindowCompositionAttributeData { Attribute = 19, Data = ptr, SizeOfData = size };
-			return SetWindowCompositionAttribute(hwnd, ref data) != 0;
+			DwmBlurBehind bb = new DwmBlurBehind { Flags = on ? 3 : 1, Enable = on ? 1 : 0, Region = region };
+			return DwmEnableBlurBehindWindow(hwnd, ref bb) == 0;
 		}
 		catch
 		{
@@ -128,7 +106,10 @@ internal static class Native
 		}
 		finally
 		{
-			Marshal.FreeHGlobal(ptr);
+			if (region != 0)
+			{
+				DeleteObject(region);
+			}
 		}
 	}
 }

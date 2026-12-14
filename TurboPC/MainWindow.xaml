@@ -402,7 +402,7 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Intensità" Foreground="{DynamicResource SubBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <Slider Name="TransparencySlider" Grid.Column="1" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Style="{StaticResource LevelSlider}" VerticalAlignment="Center" ValueChanged="TransparencySlider_ValueChanged" />
+            <Slider Name="TransparencySlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Style="{StaticResource LevelSlider}" VerticalAlignment="Center" ValueChanged="TransparencySlider_ValueChanged" />
             <TextBlock Name="TransparencyValue" Grid.Column="2" Width="38" TextAlignment="Right" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
           </Grid>
           <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,8,0,10" />
