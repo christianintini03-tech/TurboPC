@@ -1,5 +1,11 @@
 # Novità di TurboPC
 
+## 2.8.0 — da pubblicare
+- **Cosa rallenta il PC** (nuova pagina, in sola lettura): misura per 15, 30 o 60 secondi quali programmi usano più CPU e più letture e scritture, con orario e durata. Distingue i programmi di avvio da quelli misurati davvero. Se mancano dati o permessi lo dice, invece di dare la colpa a un'app.
+- **Confronto FPS** (nuova pagina): importa due acquisizioni di PresentMon (o CSV equivalenti), prima e dopo una modifica, e confronta FPS medi, 1% low e tempi dei fotogrammi. Salva gioco, risoluzione, preset, build di Windows, driver e durata; segnala prove troppo brevi o non confrontabili. TurboPC non installa niente: PresentMon lo scarichi tu.
+- **Profili per gioco** (nuova pagina): scelte diverse per ogni gioco, con anteprima delle modifiche e dei programmi che verrebbero chiusi. Mostra scheda video usata dal gioco, monitor, frequenza effettiva e VRR quando si possono rilevare, altrimenti «non verificato». Un profilo nuovo ha tutto spento (anche Boost RAM e pausa aggiornamenti) e le scelte salvate non vengono sovrascritte. Consigli solo da problemi misurati, altrimenti «Nessun intervento consigliato». Defender, firewall e Integrità della memoria non vengono mai toccati.
+- Il benchmark dell'hardware resta com'era.
+
 ## 2.7.2 — da pubblicare
 - **Modalità gioco: ripristino affidabile.** Se il piano energetico o la pausa degli aggiornamenti non tornano com'erano, TurboPC lo dice («Ripristino incompleto») e con «Riprova ripristino» rifà solo quello che manca. I programmi chiusi si riaprono una volta sola. Se TurboPC non riesce a salvare cosa sta per cambiare, non cambia niente.
 - **Modalità gioco: chiusura prudente.** Ogni processo viene ricontrollato un attimo prima di chiuderlo; le app che chiedono di salvare restano aperte e non vengono mai chiuse a forza. Sunshine, Tailscale, Elgato Wave Link e Stream Deck sono sempre esclusi, anche se scelti prima.

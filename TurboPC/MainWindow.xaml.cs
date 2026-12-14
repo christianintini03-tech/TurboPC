@@ -77,6 +77,12 @@ public partial class MainWindow : Window, IComponentConnector
 			return new BenchmarkView();
 		case "stress":
 			return new StressView();
+		case "slow":
+			return new SlowdownView();
+		case "fps":
+			return new FpsCompareView();
+		case "gameprofiles":
+			return new GameProfilesView();
 		case "game":
 			return new GameView();
 		case "repair":

@@ -85,6 +85,29 @@ Prima di ogni modifica TurboPC salva cosa sta per cambiare; se non riesce a salv
 
 I programmi vengono chiusi con prudenza: un attimo prima TurboPC ricontrolla ogni singolo processo, chiede la chiusura normale e non forza mai un'app che mostra una richiesta come «Salvare le modifiche?». Sunshine, Tailscale, Elgato Wave Link e Stream Deck non vengono mai chiusi, anche se scelti con versioni precedenti.
 
+### Profili per gioco
+Un profilo per ogni gioco (per esempio `RainbowSix`) con le sue scelte: piano energetico, pausa degli aggiornamenti, Boost RAM, programmi da chiudere e se riaprirli. Un profilo nuovo ha tutto spento; le scelte già salvate non vengono mai sovrascritte. I profili stanno in un file a parte e non cambiano le impostazioni generali della modalità gioco.
+- **Cosa rileva** (in sola lettura): la scheda video che il gioco sta usando, la preferenza grafica di Windows per il gioco, il monitor, la risoluzione, la frequenza impostata e quella massima, la frequenza misurata da Windows e l'opzione VRR di Windows. Il VRR del monitor (G-SYNC / FreeSync) e tutto quello che non si può verificare (per esempio la scheda video con il gioco chiuso) è indicato come «non verificato».
+- **Consigli** solo da dati misurati: un programma chiudibile che ha usato molta CPU nell'ultima misura di «Cosa rallenta il PC», il monitor sotto la sua frequenza massima, il gioco sulla scheda integrata, il piano «Risparmio di energia». Se non c'è un problema misurato: «Nessun intervento consigliato».
+- **Anteprima**: prima di applicare un profilo vedi l'elenco delle modifiche, i programmi che verrebbero chiusi e quelli che non lo saranno (protetti o non aperti), poi confermi. Il profilo si applica con la modalità gioco, con le stesse protezioni e lo stesso ripristino.
+- Un profilo non tocca mai Microsoft Defender, il firewall o l'Integrità della memoria: non esiste un'opzione per farlo.
+
+### Confronto FPS
+Misura se una modifica migliora davvero un gioco. Importi due acquisizioni dei fotogrammi, «prima» e «dopo», fatte con [PresentMon](https://github.com/GameTechDev/PresentMon) (o un CSV di OCAT, FrameView o con una colonna dei tempi in millisecondi). TurboPC non scarica e non avvia PresentMon: lo scarichi tu.
+- Confronta FPS medi, 1% low e 0,1% low (FPS medio dell'1% e dello 0,1% dei fotogrammi più lenti), tempi dei fotogrammi (mediana, 99° percentile, il più lento) e scatti.
+- Per ogni prova salva gioco, risoluzione, preset grafico, build di Windows, driver video e durata.
+- Avvisa se un'acquisizione è troppo breve (meno di 30 secondi o 1000 fotogrammi), se le durate sono molto diverse, se driver o Windows sono cambiati. Se gioco, risoluzione o preset sono diversi, le prove non sono confrontabili.
+- Le differenze sotto il 3% sono considerate normale variabilità tra due prove.
+
+Esempio, a gioco aperto, da un Terminale nella cartella di PresentMon:
+
+```powershell
+.\PresentMon.exe --process_name RainbowSix.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed
+```
+
+### Cosa rallenta il PC
+Misura in sola lettura, per 15, 30 o 60 secondi, quali programmi usano più CPU e più letture e scritture, con l'orario e la durata della misura. Distingue i programmi configurati per l'avvio automatico da quelli misurati davvero (un programma di avvio non aperto non ha consumi inventati). Se la misura è troppo breve, se il PC era poco carico o se gran parte della CPU viene da processi che TurboPC non può leggere, lo dice invece di dare la colpa a un'app. Anche quando indica il programma che ha consumato di più, ricorda che è un consumo misurato, non la prova della causa.
+
 ### Diagnosi problemi
 Legge il registro eventi di Windows e spiega in parole semplici:
 - cosa è successo;
@@ -204,7 +227,7 @@ L'exe compilato finisce in `dist\TurboPC.exe` (cartella esclusa da git).
 dotnet test tests\TurboPC.Tests -c Release
 ```
 
-I test simulano registro, powercfg, chiusura delle app e sostituzione dell'exe: non cambiano niente sul PC e usano solo cartelle temporanee.
+I test simulano registro, powercfg, chiusura delle app e sostituzione dell'exe: non cambiano niente sul PC e usano solo cartelle temporanee. La diagnosi usa fotografie dei processi finte; il confronto FPS usa CSV con dati noti, incompleti e malformati.
 
 ## Cartelle
 

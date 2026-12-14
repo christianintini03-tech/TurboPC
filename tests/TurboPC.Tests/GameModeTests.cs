@@ -98,7 +98,13 @@ internal sealed class FakeGameSystem : IGameModeSystem
 		Registry.Remove(name);
 	}
 
-	public List<GameCandidate> RunningToClose() => Running.ToList();
+	public List<string>? LastCloseNames;
+
+	public List<GameCandidate> RunningToClose(IReadOnlyCollection<string>? names = null)
+	{
+		LastCloseNames = names?.ToList();
+		return names == null ? Running.ToList() : Running.Where((GameCandidate c) => names.Contains(c.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+	}
 
 	public CloseResult Close(GameCandidate program)
 	{
@@ -322,6 +328,36 @@ public class GameModeTests : IDisposable
 
 		Assert.Contains("piano energetico", text);
 		Assert.Null(_sys.SavedState!.PreviousPowerScheme);
+		Assert.Equal(0, _sys.SetSchemeCalls);
+	}
+
+	[Fact]
+	public void Profilo_usa_le_sue_scelte_e_i_suoi_programmi_e_non_le_impostazioni_generali()
+	{
+		_sys.Running.Add(new GameCandidate { Name = "Discord", DisplayName = "Discord", Kind = GameCloseKind.App, Pids = new List<int> { 30 }, Path = @"C:\Programmi\Discord.exe" });
+		// Profilo: solo piano energetico, niente pausa aggiornamenti, chiude solo Discord e non lo riapre.
+		var profile = new GameModeOptions(Power: true, PauseUpdates: false, BoostRam: false, Reopen: false);
+
+		GameMode.Activate(profile, new[] { "Discord" });
+
+		Assert.Equal(new[] { "Discord" }, _sys.LastCloseNames);
+		Assert.Equal(new[] { "Discord" }, _sys.Closed);
+		Assert.Equal("2020-01-08T00:00:00Z", _sys.Registry["PauseUpdatesExpiryTime"]); // pausa non toccata
+		Assert.Equal(0, _sys.RegistryWrites);
+		Assert.NotEqual(Original, _sys.ActiveScheme);
+
+		GameMode.Deactivate();
+		Assert.Equal(Original, _sys.ActiveScheme);
+		Assert.Empty(_sys.Started); // «riapri» spento nel profilo: anche se nelle impostazioni generali è acceso
+	}
+
+	[Fact]
+	public void Profilo_con_riapri_acceso_riapre_anche_se_le_impostazioni_generali_lo_hanno_spento()
+	{
+		_sys.Options = new GameModeOptions(true, true, false, Reopen: false);
+		GameMode.Activate(new GameModeOptions(false, false, false, Reopen: true), new[] { "OneDrive" });
+		GameMode.Deactivate();
+		Assert.Equal(new[] { @"C:\Programmi\OneDrive.exe" }, _sys.Started);
 		Assert.Equal(0, _sys.SetSchemeCalls);
 	}
 }

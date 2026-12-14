@@ -272,7 +272,7 @@ public partial class App : Application
 		}
 		if (!GameMode.IsActive)
 		{
-			List<GameCandidate> toClose = await Task.Run(GameMode.RunningToClose);
+			List<GameCandidate> toClose = await Task.Run(() => GameMode.RunningToClose());
 			if (toClose.Count > 0)
 			{
 				string names = string.Join("\n", toClose.Select((GameCandidate p) => "• " + p.DisplayName));

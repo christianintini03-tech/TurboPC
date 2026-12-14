@@ -71,7 +71,8 @@ public interface IGameModeSystem
 
 	void DeletePauseValue(string name);
 
-	List<GameCandidate> RunningToClose();
+	/// <summary>Programmi da chiudere aperti adesso, già filtrati. names = null: quelli scelti nelle impostazioni.</summary>
+	List<GameCandidate> RunningToClose(IReadOnlyCollection<string>? names = null);
 
 	CloseResult Close(GameCandidate program);
 
@@ -179,24 +180,26 @@ public static class GameMode
 
 	/// <summary>Programmi della lista dell'utente aperti in questo momento. Passano dal filtro di sicurezza:
 	/// un programma protetto (Windows, driver, periferiche, ventole, antivirus…) non viene mai chiuso, anche se era stato scelto.</summary>
-	public static List<GameCandidate> RunningToClose()
+	public static List<GameCandidate> RunningToClose(IReadOnlyCollection<string>? names = null)
 	{
-		return Sys.RunningToClose();
+		return Sys.RunningToClose(names);
 	}
 
 	/// <summary>Attiva la modalità gioco. Restituisce il riepilogo di cosa è stato fatto.</summary>
-	public static Task<string> ActivateAsync()
+	/// <param name="options">Scelte da usare (null = impostazioni della modalità gioco); un profilo per gioco passa le sue.</param>
+	/// <param name="closeNames">Programmi da chiudere (null = quelli scelti nelle impostazioni). Passano sempre dal filtro di sicurezza.</param>
+	public static Task<string> ActivateAsync(GameModeOptions? options = null, IReadOnlyCollection<string>? closeNames = null)
 	{
-		return Task.Run(Activate);
+		return Task.Run(() => Activate(options, closeNames));
 	}
 
-	public static string Activate()
+	public static string Activate(GameModeOptions? options = null, IReadOnlyCollection<string>? closeNames = null)
 	{
 		if (State != null)
 		{
 			return RestorePending ? "prima va completato il ripristino precedente (" + PendingText + ")" : "la modalità gioco è già attiva";
 		}
-		GameModeOptions o = Sys.Options;
+		GameModeOptions o = options ?? Sys.Options;
 		var done = new List<string>();
 		var failed = new List<string>();
 		State = new GameModeState { Since = DateTime.Now, BootTime = Sys.BootTime };
@@ -215,7 +218,7 @@ public static class GameMode
 		{
 			ApplyPause(done, failed);
 		}
-		CloseChosen(o, done, failed);
+		CloseChosen(o, closeNames, done, failed);
 
 		if (o.BoostRam)
 		{
@@ -333,13 +336,13 @@ public static class GameMode
 		}
 	}
 
-	private static void CloseChosen(GameModeOptions o, List<string> done, List<string> failed)
+	private static void CloseChosen(GameModeOptions o, IReadOnlyCollection<string>? closeNames, List<string> done, List<string> failed)
 	{
 		GameModeState st = State!;
 		List<GameCandidate> list;
 		try
 		{
-			list = Sys.RunningToClose();
+			list = Sys.RunningToClose(closeNames);
 		}
 		catch
 		{
@@ -458,7 +461,8 @@ public static class GameMode
 		List<string> toReopen = st.Closed.ToList();
 		st.Closed.Clear();
 		Save();
-		if (reopen && Sys.Options.Reopen && toReopen.Count > 0)
+		// L'elenco contiene programmi solo se all'attivazione «riapri» era acceso (impostazioni o profilo).
+		if (reopen && toReopen.Count > 0)
 		{
 			int n = 0;
 			foreach (string path in toReopen)
@@ -633,9 +637,9 @@ public sealed class WindowsGameModeSystem : IGameModeSystem
 		RegUtil.Delete(RegistryHive.LocalMachine, UxSettings, name);
 	}
 
-	public List<GameCandidate> RunningToClose()
+	public List<GameCandidate> RunningToClose(IReadOnlyCollection<string>? names = null)
 	{
-		HashSet<string> wanted = new HashSet<string>(AppSettings.Current.GameCloseList, StringComparer.OrdinalIgnoreCase);
+		HashSet<string> wanted = new HashSet<string>(names ?? AppSettings.Current.GameCloseList, StringComparer.OrdinalIgnoreCase);
 		if (wanted.Count == 0)
 		{
 			return new List<GameCandidate>();
