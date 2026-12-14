@@ -290,7 +290,7 @@ public static class GameMode
 			State = null;
 			Save();
 			string text = Summary(done, failed);
-			History.Add("Modalità gioco", (reopen ? "Disattivata: " : "Disattivata dopo il riavvio del PC: ") + text);
+			History.Add("Modalità gioco", (reopen ? "Disattivata: " : "Disattivata allo spegnimento o al riavvio del PC: ") + text);
 			Changed?.Invoke();
 			return text;
 		});

@@ -79,7 +79,7 @@ Con un clic prepara il PC per giocare; quando hai finito rimette tutto com'era. 
 - RAM liberata;
 - chiusura dei programmi che scegli tu (nessuno è scelto in partenza; prima di chiuderli TurboPC li elenca e chiede conferma), riaperti alla fine.
 
-Si attiva dalla pagina, dall'icona vicino all'orologio o da Ctrl+K; mentre è attiva compare un'etichetta nella barra di stato. Se il PC si riavvia mentre è attiva, al riavvio TurboPC rimette tutto com'era.
+Si attiva dalla pagina, dall'icona vicino all'orologio o da Ctrl+K; mentre è attiva compare un'etichetta nella barra di stato. Se spegni o riavvii il PC mentre è attiva, TurboPC rimette tutto com'era.
 
 ### Diagnosi problemi
 Legge il registro eventi di Windows e spiega in parole semplici:

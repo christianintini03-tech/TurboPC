@@ -51,6 +51,11 @@ public sealed class BackgroundMonitor
 
 	private bool _updatesBusy;
 
+	/// <summary>Dopo un controllo fallito (niente rete, Windows Update occupato) si riprova solo dopo un'ora, non a ogni giro.</summary>
+	private DateTime _ssdRetryAfter = DateTime.MinValue;
+
+	private DateTime _updatesRetryAfter = DateTime.MinValue;
+
 	private int? _sysDisk;
 
 	private bool _sysDiskKnown;
@@ -106,11 +111,11 @@ public sealed class BackgroundMonitor
 				CheckDiskSpace();
 			}
 			bool settled = _test || DateTime.Now - _started > TimeSpan.FromMinutes(15.0);
-			if (s.AlertSsdHealth && settled && !_ssdBusy && (_test ? s.LastSsdCheck < _started : DateTime.Now - s.LastSsdCheck > TimeSpan.FromDays(1.0)))
+			if (s.AlertSsdHealth && settled && !_ssdBusy && DateTime.Now >= _ssdRetryAfter && (_test ? s.LastSsdCheck < _started : DateTime.Now - s.LastSsdCheck > TimeSpan.FromDays(1.0)))
 			{
 				_ = CheckSsdHealthAsync();
 			}
-			if (s.AlertUpdates && settled && !_updatesBusy && (_test ? s.LastUpdateCheck < _started : DateTime.Now - s.LastUpdateCheck > TimeSpan.FromDays(1.0)))
+			if (s.AlertUpdates && settled && !_updatesBusy && DateTime.Now >= _updatesRetryAfter && (_test ? s.LastUpdateCheck < _started : DateTime.Now - s.LastUpdateCheck > TimeSpan.FromDays(1.0)))
 			{
 				_ = CheckUpdatesAsync();
 			}
@@ -149,7 +154,17 @@ public sealed class BackgroundMonitor
 			{
 			}
 		}
-		_tray.Notify(title, text, warning);
+		bool shown = _tray.Notify(title, text, warning);
+		if (_test)
+		{
+			try
+			{
+				File.AppendAllText(Path.Combine(Path.GetTempPath(), "TurboPC-avvisi-prova.log"), "   inviato a Windows: " + shown + Environment.NewLine);
+			}
+			catch
+			{
+			}
+		}
 	}
 
 	[DllImport("psapi.dll")]
@@ -286,6 +301,7 @@ public sealed class BackgroundMonitor
 	private async Task CheckSsdHealthAsync()
 	{
 		_ssdBusy = true;
+		_ssdRetryAfter = DateTime.Now.AddHours(1.0);
 		AppSettings s = AppSettings.Current;
 		try
 		{
@@ -321,6 +337,7 @@ public sealed class BackgroundMonitor
 	private async Task CheckUpdatesAsync()
 	{
 		_updatesBusy = true;
+		_updatesRetryAfter = DateTime.Now.AddHours(1.0);
 		AppSettings s = AppSettings.Current;
 		try
 		{

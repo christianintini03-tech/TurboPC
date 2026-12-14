@@ -66,7 +66,22 @@ public partial class App : Application
 
 		Monitor = new BackgroundMonitor(Tray, () => _main?.IsVisible == true);
 		Monitor.Start();
-		SessionEnding += (object _, SessionEndingCancelEventArgs _) => Exiting = true;
+		SessionEnding += (object _, SessionEndingCancelEventArgs _) =>
+		{
+			Exiting = true;
+			// Spegnimento o disconnessione: con l'avvio rapido di Windows la riaccensione non sembra un riavvio,
+			// quindi la modalità gioco va disattivata adesso (senza riaprire i programmi).
+			if (GameMode.IsActive)
+			{
+				try
+				{
+					GameMode.DeactivateAsync(reopen: false).Wait(10000);
+				}
+				catch
+				{
+				}
+			}
+		};
 
 		_ = StartBackgroundAsync();
 		if (!trayOnly)

@@ -208,7 +208,7 @@ public sealed class TrayIcon : IDisposable
 	}
 
 	/// <summary>Avviso di Windows (sulle versioni recenti compare come notifica nel centro notifiche).</summary>
-	public void Notify(string title, string text, bool warning = false)
+	public bool Notify(string title, string text, bool warning = false)
 	{
 		if (!_added)
 		{
@@ -219,7 +219,7 @@ public sealed class TrayIcon : IDisposable
 		d.szInfo = text.Length > 255 ? text.Substring(0, 254) + "…" : text;
 		d.dwInfoFlags = warning ? NIIF_WARNING : (NIIF_USER | NIIF_LARGE_ICON);
 		d.hBalloonIcon = _icon;
-		Shell_NotifyIcon(NIM_MODIFY, ref d);
+		return Shell_NotifyIcon(NIM_MODIFY, ref d);
 	}
 
 	private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
