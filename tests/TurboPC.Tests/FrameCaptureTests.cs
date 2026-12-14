@@ -371,4 +371,34 @@ public class FrameCaptureTests : IDisposable
 		store.Add(c);
 		Assert.Single(store.Load());
 	}
+
+	[Fact]
+	public void Scatti_da_zero_a_qualcosa_non_e_piu_zero_per_cento()
+	{
+		FrameCapture before = Cap(10.0, 6000);                    // nessuno scatto
+		FrameCapture after = Cap(10.0, 6000, slow: 5, slowMs: 60); // 5 scatti
+		MetricDelta s = CaptureComparison.Compare(before, after).Metrics.Single((MetricDelta m) => m.Name.StartsWith("Scatti"));
+		Assert.Equal(0, s.Before);
+		Assert.Equal(5, s.After);
+		Assert.Equal(100, s.ChangePercent);
+		Assert.False(s.Improved);
+	}
+
+	[Fact]
+	public void Legge_PresentMon_2_3_con_le_colonne_del_README_ufficiale()
+	{
+		// Colonne predefinite della 2.3 (README della console): il tempo del fotogramma è in MsBetweenPresents.
+		const string header = "Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,CPUStartTime,MsCPUBusy,MsCPUWait,MsGPULatency,MsGPUTime,MsGPUBusy,MsGPUWait,DisplayLatency,DisplayedTime,MsAnimationError,AnimationTime,MsClickToPhotonLatency,MsAllInputToPhotonLatency,InstrumentedLatency,MsBetweenPresents,MsInPresentAPI,MsBetweenDisplayChange,MsUntilDisplayed,MsRenderPresentLatency,MsBetweenSimulationStart,MsPCLatency,MsBetweenAppStart";
+		var sb = new StringBuilder(header + "\n");
+		for (int i = 0; i < 5000; i++)
+		{
+			sb.AppendLine("RainbowSix.exe,4321,0x00000123,DXGI,0,0,1,Hardware: Independent Flip," + (i * 0.008).ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)
+				+ ",5.1,2.9,1.0,6.2,6.0,2.0,12.3,8.0,NA,NA,NA,NA,NA,8.0000,0.10,8.0,9.5,10.2,NA,NA,NA");
+		}
+		FrameCapture c = Parse(sb.ToString());
+		Assert.Equal("PresentMon 2", c.Format);
+		Assert.Equal(5000, c.Stats.Frames);
+		Assert.Equal(125.0, c.Stats.AverageFps, 3);
+		Assert.Equal(0, c.SkippedRows);
+	}
 }

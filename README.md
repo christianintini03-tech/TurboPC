@@ -102,7 +102,7 @@ Misura se una modifica migliora davvero un gioco. Importi due acquisizioni dei f
 Esempio, a gioco aperto, da un Terminale nella cartella di PresentMon:
 
 ```powershell
-.\PresentMon.exe --process_name RainbowSix.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed
+.\PresentMon-2.3.1-x64.exe --process_name RainbowSix.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed
 ```
 
 ### Cosa rallenta il PC

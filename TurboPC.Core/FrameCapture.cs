@@ -139,7 +139,9 @@ public static class FrameCaptureReader
 		string frameCol = FrameColumns.First((string c) => header.Contains(c, StringComparer.Ordinal));
 		int frameIdx = Array.IndexOf(header, frameCol);
 		int appIdx = Array.FindIndex(header, (string c) => c.Equals("Application", StringComparison.OrdinalIgnoreCase) || c.Equals("ProcessName", StringComparison.OrdinalIgnoreCase));
-		string format = header.Contains("FrameTime") && header.Contains("CPUStartTime") ? "PresentMon 2"
+		// PresentMon 2 si riconosce dalle colonne della CPU (CPUStartTime o le sue varianti, MsCPUBusy); dalla 2.3 il tempo è in MsBetweenPresents.
+		bool pm2 = header.Any((string c) => c.StartsWith("CPUStart", StringComparison.Ordinal) || c == "MsCPUBusy" || c == "CPUBusy");
+		string format = pm2 ? "PresentMon 2"
 			: header.Contains("MsBetweenPresents") ? "PresentMon 1 / OCAT / FrameView"
 			: "CSV con tempi dei fotogrammi (colonna «" + frameCol + "»)";
 
@@ -383,7 +385,8 @@ public sealed class CaptureComparison
 			warnings.Add("Le due acquisizioni hanno durate molto diverse (" + before.Stats.DurationSeconds.ToString("0", CultureInfo.InvariantCulture) + " s e " + after.Stats.DurationSeconds.ToString("0", CultureInfo.InvariantCulture) + " s): usa la stessa durata e la stessa scena.");
 		}
 
-		static double Change(double x, double y) => x == 0 ? 0 : (y - x) / x * 100.0;
+		// Da zero a qualcosa (per esempio scatti 0 → 5) vale +100%, non +0%.
+		static double Change(double x, double y) => x == 0 ? (y == 0 ? 0 : 100.0 * Math.Sign(y)) : (y - x) / x * 100.0;
 		FrameStats s1 = before.Stats;
 		FrameStats s2 = after.Stats;
 		var metrics = new List<MetricDelta>

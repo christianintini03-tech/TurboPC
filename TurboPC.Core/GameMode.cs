@@ -645,8 +645,13 @@ public sealed class WindowsGameModeSystem : IGameModeSystem
 			return new List<GameCandidate>();
 		}
 		List<GameCandidate> all = GameCandidates.Load();
-		GameCandidates.RemoveProtectedChoices(all);
-		return all.Where((GameCandidate p) => wanted.Contains(p.Name)).ToList();
+		if (names == null)
+		{
+			// Solo per le scelte generali: toglie quelle protette fatte con versioni vecchie.
+			// Con un profilo le impostazioni generali non si toccano; l'elenco «all» è già solo di programmi chiudibili.
+			GameCandidates.RemoveProtectedChoices(all);
+		}
+		return all.Where((GameCandidate p) => wanted.Contains(p.Name) && !GameCandidates.IsProtectedName(p.Name)).ToList();
 	}
 
 	public CloseResult Close(GameCandidate program)

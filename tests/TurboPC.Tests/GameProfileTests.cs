@@ -222,4 +222,15 @@ public class GameProfileTests : IDisposable
 		Assert.Null(env.MonitorVrr);
 		Assert.Contains(env.Notes, (string n) => n.Contains("non è aperto"));
 	}
+
+	[Theory]
+	[InlineData(59, 60, false)]
+	[InlineData(143, 144, false)]
+	[InlineData(60, 144, true)]
+	[InlineData(144, 165, true)]
+	public void Frequenza_arrotondata_non_e_un_problema(int hz, int max, bool advice)
+	{
+		var env = new GameEnvironment { MonitorName = "LG", RefreshHz = hz, MaxRefreshHz = max };
+		Assert.Equal(advice, ProfileAdvisor.Advise(env, null, Array.Empty<GameCandidate>(), null, Now).Count == 1);
+	}
 }

@@ -92,6 +92,19 @@ public partial class GameProfilesView : UserControl, IPage
 
 	private async Task Detect()
 	{
+		try
+		{
+			await DetectCore();
+		}
+		catch (Exception ex)
+		{
+			DetectButton.IsEnabled = true;
+			DetectStatus.Text = "Rilevazione non riuscita: " + ex.Message;
+		}
+	}
+
+	private async Task DetectCore()
+	{
 		if (_profile == null)
 		{
 			return;
@@ -125,7 +138,7 @@ public partial class GameProfilesView : UserControl, IPage
 		_running = running;
 		DetectButton.IsEnabled = true;
 		DetectStatus.Text = "Rilevato alle " + DateTime.Now.ToString("HH:mm:ss") + (env.GameRunning ? " con il gioco aperto." : ": il gioco non è aperto.");
-		string refresh = env.RefreshHz is int hz ? hz + " Hz" + (env.MaxRefreshHz is int max && max > hz ? " (il monitor arriva a " + max + " Hz)" : "") : GameEnvironment.NotVerified;
+		string refresh = env.RefreshHz is int hz ? hz + " Hz" + (env.MaxRefreshHz is int max && max >= hz + ProfileAdvisor.MinRefreshGapHz ? " (il monitor arriva a " + max + " Hz)" : "") : GameEnvironment.NotVerified;
 		if (env.MeasuredRefreshHz is double m)
 		{
 			refresh += ", misurata da Windows: " + m.ToString("0.##", CultureInfo.GetCultureInfo("it-IT")) + " Hz";

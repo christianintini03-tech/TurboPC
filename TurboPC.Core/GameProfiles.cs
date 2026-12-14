@@ -217,6 +217,9 @@ public static class ProfileAdvisor
 	/// <summary>Quota di CPU oltre la quale un programma in background è segnalato.</summary>
 	public const double BackgroundCpuPercent = 5.0;
 
+	/// <summary>Differenza minima tra frequenza massima e impostata per un consiglio (59 e 60 Hz, 143 e 144 Hz sono la stessa modalità arrotondata).</summary>
+	public const int MinRefreshGapHz = 5;
+
 	public static List<Recommendation> Advise(GameEnvironment? env, PerfReport? report, IReadOnlyList<GameCandidate> closeable, string? activePowerScheme, DateTime now)
 	{
 		var list = new List<Recommendation>();
@@ -237,7 +240,7 @@ public static class ProfileAdvisor
 
 		if (env != null)
 		{
-			if (env.RefreshHz is int hz && env.MaxRefreshHz is int max && max > hz)
+			if (env.RefreshHz is int hz && env.MaxRefreshHz is int max && max >= hz + MinRefreshGapHz)
 			{
 				list.Add(new Recommendation("Imposta il monitor a " + max + " Hz in Impostazioni > Schermo > Schermo avanzato.",
 					"Il monitor «" + env.MonitorName + "» è impostato a " + hz + " Hz ma supporta " + max + " Hz alla risoluzione attuale."));

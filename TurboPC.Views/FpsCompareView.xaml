@@ -11,8 +11,8 @@
           <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap">
             <Run Text="TurboPC non installa e non avvia PresentMon: scaricalo tu dalla pagina ufficiale di Intel su GitHub (PresentMon è gratuito, non serve installarlo). Poi, a gioco aperto, da un Terminale:" />
           </TextBlock>
-          <TextBox Margin="0,8,0,0" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" Text="PresentMon.exe --process_name NomeGioco.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed" />
-          <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" TextWrapping="Wrap" Text="Usa la stessa scena (meglio il benchmark integrato del gioco), la stessa durata (almeno 60 secondi) e le stesse impostazioni grafiche. Fai la modifica, poi ripeti con --output_file dopo.csv." />
+          <TextBox Margin="0,8,0,0" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" Text=".\PresentMon-2.3.1-x64.exe --process_name NomeGioco.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed" />
+          <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" TextWrapping="Wrap" Text="Usa il nome del file che hai scaricato e il nome del gioco come appare in Gestione attività. Se PresentMon segnala un errore di permessi, apri il Terminale come amministratore. Usa la stessa scena (meglio il benchmark integrato del gioco), la stessa durata (almeno 60 secondi) e le stesse impostazioni grafiche. Fai la modifica, poi ripeti con --output_file dopo.csv." />
           <Button HorizontalAlignment="Left" Margin="0,10,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Apri la pagina di PresentMon" Click="OpenPresentMon_Click" />
         </StackPanel>
       </Border>
