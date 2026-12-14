@@ -1,5 +1,11 @@
 # Novità di TurboPC
 
+## 2.5.0 — 14/12/2026
+- **Tema Vetro**: riquadri di vetro con bordo luminoso, angoli morbidi, pulsanti a capsula blu e una sfumatura blu-viola-verde acqua sullo sfondo. È chiaro o scuro insieme a Windows.
+- **Trasparenza**: un interruttore a parte nel pannello dell'ingranaggio (in basso a sinistra), valido con tutti i temi (Chiaro, Grafite, Vetro, Segui Windows). La finestra lascia vedere cosa c'è dietro; testi e colori restano pieni per restare leggibili.
+- **Intensità** della trasparenza regolabile con un cursore (dal 10 al 100%) e interruttore «Sfoca lo sfondo»: acceso lo sfondo dietro si vede sfocato, spento si vede nitido.
+- La trasparenza si attiva o disattiva anche da Ctrl+K scrivendo «Trasparenza».
+
 ## 2.4.0 — 10/12/2026
 - **Aggiorna tutto** (in Driver e aggiornamenti): un solo pulsante cerca insieme gli aggiornamenti di Windows (sicurezza, .NET, Defender, driver), l'ultimo driver NVIDIA Game Ready dal sito ufficiale e le app installate con un aggiornamento disponibile (winget). Si installano da TurboPC senza aprire altri programmi: tutte insieme con «Aggiorna selezionati» oppure una alla volta con il pulsante «Aggiorna» su ogni voce.
 - Il driver NVIDIA viene scaricato, controllato (firma digitale di NVIDIA) e installato senza finestre.
