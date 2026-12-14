@@ -108,15 +108,18 @@ public static class GameMode
 		}
 	}
 
-	/// <summary>Programmi della lista dell'utente aperti in questo momento.</summary>
-	public static List<ProcInfo> RunningToClose()
+	/// <summary>Programmi della lista dell'utente aperti in questo momento. Passano dal filtro di sicurezza:
+	/// un programma protetto (Windows, driver, periferiche, ventole, antivirus…) non viene mai chiuso, anche se era stato scelto.</summary>
+	public static List<GameCandidate> RunningToClose()
 	{
 		HashSet<string> wanted = new HashSet<string>(AppSettings.Current.GameCloseList, StringComparer.OrdinalIgnoreCase);
 		if (wanted.Count == 0)
 		{
-			return new List<ProcInfo>();
+			return new List<GameCandidate>();
 		}
-		return ProcessManager.Load().Where((ProcInfo p) => wanted.Contains(p.Name)).ToList();
+		List<GameCandidate> all = GameCandidates.Load();
+		GameCandidates.RemoveProtectedChoices(all);
+		return all.Where((GameCandidate p) => wanted.Contains(p.Name)).ToList();
 	}
 
 	/// <summary>Attiva la modalità gioco. Restituisce il riepilogo di cosa è stato fatto.</summary>
@@ -177,7 +180,7 @@ public static class GameMode
 			}
 
 			int closed = 0;
-			foreach (ProcInfo p in RunningToClose())
+			foreach (GameCandidate p in RunningToClose())
 			{
 				foreach (int pid in p.Pids)
 				{

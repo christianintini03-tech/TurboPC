@@ -89,7 +89,7 @@
             <Button Grid.Column="1" Content="Aggiorna elenco" Style="{StaticResource Ghost}" Padding="12,5" Click="Refresh_Click" />
           </Grid>
           <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,8" TextWrapping="Wrap">
-            <Run Text="Scegli tu quali: all'attivazione vengono chiusi, " /><Run Text="e il lavoro non salvato in questi programmi va perso" FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" /><Run Text=". Prima di chiuderli TurboPC te li elenca e chiede conferma. Nessuno è scelto in partenza." />
+            <Run Text="Qui compaiono solo programmi che si possono chiudere senza danni: in alto quelli consigliati (sincronizzazione, chat, app che girano in background), poi le app aperte. " /><Run Text="Non compaiono mai" FontWeight="SemiBold" /><Run Text=" i programmi di Windows, driver, mouse, tastiera, cuffie e luci, scheda video, ventole e overclock, antivirus, VPN e launcher dei giochi. Nelle app aperte " /><Run Text="il lavoro non salvato va perso" FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" /><Run Text=". Nessuno è scelto in partenza e prima di chiuderli TurboPC chiede conferma." />
           </TextBlock>
           <TextBlock Name="EmptyList" Style="{StaticResource Sub}" Visibility="Collapsed" Text="Nessun programma aperto da mostrare." />
           <ItemsControl Name="ProgramList">

@@ -77,7 +77,7 @@ Con un clic prepara il PC per giocare; quando hai finito rimette tutto com'era. 
 - piano energetico al massimo («Prestazioni eccellenti» o «elevate»), poi torna quello di prima;
 - aggiornamenti di Windows in pausa (al massimo 24 ore), poi riprendono;
 - RAM liberata;
-- chiusura dei programmi che scegli tu (nessuno è scelto in partenza; prima di chiuderli TurboPC li elenca e chiede conferma), riaperti alla fine.
+- chiusura dei programmi che scegli tu, riaperti alla fine. L'elenco mostra solo programmi che si chiudono senza danni (prima quelli consigliati, come sincronizzazione e chat, poi le app aperte): non compaiono mai programmi di Windows, driver, periferiche, scheda video, ventole e overclock, antivirus, VPN e launcher dei giochi. Nessuno è scelto in partenza e prima di chiuderli TurboPC chiede conferma.
 
 Si attiva dalla pagina, dall'icona vicino all'orologio o da Ctrl+K; mentre è attiva compare un'etichetta nella barra di stato. Se spegni o riavvii il PC mentre è attiva, TurboPC rimette tutto com'era.
 

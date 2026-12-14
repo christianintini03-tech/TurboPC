@@ -260,10 +260,10 @@ public partial class App : Application
 		}
 		if (!GameMode.IsActive)
 		{
-			List<ProcInfo> toClose = await Task.Run(GameMode.RunningToClose);
+			List<GameCandidate> toClose = await Task.Run(GameMode.RunningToClose);
 			if (toClose.Count > 0)
 			{
-				string names = string.Join("\n", toClose.Select((ProcInfo p) => "• " + p.DisplayName));
+				string names = string.Join("\n", toClose.Select((GameCandidate p) => "• " + p.DisplayName));
 				string q = "La modalità gioco chiuderà questi programmi:\n\n" + names + "\n\nIl lavoro non salvato in questi programmi va perso. Continuare?";
 				MessageBoxResult r = owner != null
 					? MessageBox.Show(owner, q, "Modalità gioco", MessageBoxButton.YesNo, MessageBoxImage.Question)

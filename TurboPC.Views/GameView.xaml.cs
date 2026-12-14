@@ -126,18 +126,23 @@ public partial class GameView : UserControl, IPage
 
 	private async Task LoadProgramsAsync()
 	{
-		List<ProcInfo> running = await Task.Run(ProcessManager.Load);
+		List<GameCandidate> running = await Task.Run(() =>
+		{
+			List<GameCandidate> c = GameCandidates.Load();
+			GameCandidates.RemoveProtectedChoices(c);
+			return c;
+		});
 		HashSet<string> chosen = new HashSet<string>(AppSettings.Current.GameCloseList, StringComparer.OrdinalIgnoreCase);
-		List<GameProgram> list = running.Select((ProcInfo p) => new GameProgram
+		List<GameProgram> list = running.Select((GameCandidate p) => new GameProgram
 		{
 			Name = p.Name,
 			Title = p.DisplayName,
-			Detail = p.Name + ".exe  •  " + p.CountText,
+			Detail = (p.Kind == GameCloseKind.Suggested ? "Consigliato: gira in background e si chiude senza problemi" : "Programma aperto: salva prima il lavoro") + "  •  " + p.Name + ".exe",
 			MemoryText = p.MemoryText,
 			IsSelected = chosen.Contains(p.Name)
 		}).ToList();
 		// Programmi scelti ma chiusi in questo momento: restano in elenco per poterli togliere.
-		foreach (string name in chosen.Where((string n) => !running.Any((ProcInfo p) => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase))))
+		foreach (string name in chosen.Where((string n) => !running.Any((GameCandidate p) => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase))))
 		{
 			list.Add(new GameProgram { Name = name, Title = name, Detail = name + ".exe  •  non aperto ora", MemoryText = "", IsSelected = true });
 		}
@@ -145,7 +150,7 @@ public partial class GameView : UserControl, IPage
 		{
 			p.PropertyChanged += (object? _, PropertyChangedEventArgs _) => SaveChoice(p);
 		}
-		ProgramList.ItemsSource = list.OrderByDescending((GameProgram p) => p.IsSelected).ToList();
+		ProgramList.ItemsSource = list;
 		EmptyList.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 	}
 
