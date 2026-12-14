@@ -1,5 +1,21 @@
 # Novità di TurboPC
 
+## 2.6.0 — 14/12/2026
+- **Menu laterale in stile macOS**: tutte le pagine sono a sinistra con icona e nome, divise in gruppi da una linea sottile. Le schede in alto sono state tolte.
+  - Si riduce alle sole icone con il pulsante in alto, con **Ctrl+B** o da Ctrl+K.
+  - Si riduce da solo quando la finestra è stretta.
+- **Titolo della pagina** nella barra in alto: compare solo quando scorri e il titolo grande esce dalla vista.
+- Barra di scorrimento del menu sottile, visibile solo passandoci sopra.
+- **TurboPC si aggiorna da solo**:
+  - controlla su GitHub all'avvio e ogni 6 ore;
+  - se c'è una versione nuova compare il pulsante «Aggiorna a X», che scarica la versione nuova, sostituisce l'exe e riavvia TurboPC;
+  - si può controllare anche da Ctrl+K («Cerca aggiornamenti di TurboPC»).
+- **Trasparenza da 0 a 100**: la finestra lascia vedere nitidamente cosa c'è dietro, sia in primo piano sia dietro altre finestre. L'intensità la decidi tu con il cursore.
+- **Più leggera**:
+  - in primo piano usa circa un terzo della CPU di prima;
+  - dietro altre finestre aggiorna i dati ogni 5 secondi invece di 2;
+  - ridotta a icona si ferma e restituisce memoria a Windows.
+
 ## 2.5.1 — 14/12/2026
 - **Trasparenza corretta**: con TurboPC in primo piano lo sfondo diventava nero. Ora usa l'effetto acrilico di Windows 11, che lascia vedere lo sfondo sfocato anche mentre usi la finestra. Quando TurboPC è dietro un'altra finestra, Windows mostra un grigio uniforme al posto della sfocatura (come negli altri programmi di Windows 11).
 - Tolto l'interruttore «Sfoca lo sfondo»: su Windows 11 lo sfondo nitido diventava nero anche lui. Il cursore «Intensità» resta.

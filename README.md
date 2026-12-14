@@ -1,9 +1,170 @@
 # TurboPC
 
-App per Windows 10/11 che pulisce, ottimizza e controlla il PC, spiegando in italiano cosa fa ogni modifica.
+App per Windows 10 e 11 che pulisce, ottimizza e controlla il PC. Per ogni modifica spiega in italiano cosa fa, cosa ci guadagni e cosa tenere presente. Tutto quello che cambia nelle impostazioni di Windows si può annullare.
 
-- **Scaricare una versione:** pagina *Releases* del repository. Ogni versione ha il suo `TurboPC.exe` (non serve installare nulla; chiede i permessi di amministratore all'avvio).
+- **Scarica:** pagina [Releases](../../releases/latest), file `TurboPC.exe`. Non serve installare nulla: è un solo file, da mettere dove vuoi (anche sul desktop). All'avvio chiede i permessi di amministratore, che servono per pulizia, servizi e riparazioni.
+- **Si aggiorna da solo:** quando esce una versione nuova compare in alto il pulsante «Aggiorna a X».
 - **Novità di ogni versione:** [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Le pagine
+
+Il menu laterale elenca tutte le pagine, divise in cinque gruppi da una linea sottile.
+
+### Home
+- **Stato del PC** con un punteggio da 0 a 100 e il pulsante **Boost**, che libera la RAM non usata dai programmi ed elimina i file temporanei. Non tocca documenti, impostazioni o programmi.
+- **Riquadri in tempo reale** per RAM, CPU, scheda video, disco di sistema e file inutili:
+  - RAM: tipo, velocità, moduli e produttore;
+  - CPU: core, thread e cache;
+  - scheda video: temperatura, consumo, ventola e memoria video;
+  - mini-grafici dell'uso di CPU e RAM nell'ultimo minuto e mezzo.
+- **Dischi:** ogni SSD e disco con spazio libero, temperatura e stato di salute. Avvisa se un SSD supera i 70 °C.
+- **Controllo integrità:** un elenco di cose da sistemare, ognuna con il pulsante che porta alla soluzione (per esempio file da pulire, avvio lento, ottimizzazioni consigliate, driver video vecchi).
+
+### Pulizia
+Analizza il PC e mostra quanto spazio si recupera, voce per voce. Scegli tu cosa eliminare:
+- file temporanei dell'utente e di Windows;
+- cache di Windows Update e di Ottimizzazione recapito;
+- cache dei browser;
+- segnalazioni errori di Windows, file di dump della memoria e log di sistema;
+- Cestino;
+- cache delle miniature e cache shader della scheda video.
+
+Documenti, foto, programmi e password non vengono mai toccati.
+
+### Archiviazione
+- Spazio usato e libero di ogni disco.
+- **Trova file grandi e duplicati** in una cartella a scelta, con una dimensione minima regolabile. I duplicati si riconoscono dal contenuto, non dal nome. Ciò che elimini finisce nel Cestino, quindi è recuperabile.
+
+### Analisi cartella
+Esamina una cartella e mostra:
+- i file più grandi;
+- i duplicati;
+- suggerimenti per riorganizzarla, che si possono annullare.
+
+### App installate
+- Elenco dei programmi con dimensione. «Disinstalla» avvia il programma di rimozione ufficiale dell'app.
+- **Salva elenco programmi**, utile prima di formattare. Crea una cartella, meglio su una chiavetta USB, con:
+  - l'elenco di tutti i programmi;
+  - uno script che dopo la formattazione ne reinstalla da solo la maggior parte (con winget);
+  - una copia di TurboPC.
+- **Reinstalla da un elenco salvato.**
+
+### Ottimizzazioni
+28 interruttori, divisi in Prestazioni, Gaming, Privacy, Interfaccia, Servizi e Rete. Ognuno ha un'etichetta di rischio:
+- **Sicuro:** nessun effetto collaterale;
+- **Moderato:** rinunci a una funzione;
+- **Avanzato:** utile solo in casi specifici.
+
+Spegnendo un interruttore tornano i valori originali di Windows. Alcuni esempi:
+- piani energetici «Prestazioni eccellenti» ed «elevate»;
+- avvio delle app senza ritardo, menu più reattivi, animazioni e trasparenze disattivate;
+- Modalità gioco, niente registrazione in background (Game DVR), pianificazione GPU con accelerazione hardware;
+- nessun limite di rete multimediale, accelerazione del mouse disattivata;
+- meno telemetria, niente ID pubblicità, niente app promosse né risultati web nella ricerca di Start;
+- estensioni dei file visibili, menu contestuale classico di Windows 11, Widget disattivati;
+- servizi poco usati, servizi Xbox, SysMain e indicizzazione disattivati, ibernazione spenta.
+
+### Avvio automatico
+Le app che partono insieme a Windows, ognuna con un interruttore. Spegnerla non la disinstalla: semplicemente non parte più da sola. Di solito è l'intervento che rende più veloce un PC lento.
+
+### Processi
+I programmi aperti in questo momento, ordinati per memoria usata. Il pulsante «Termina» chiude un programma bloccato o dimenticato aperto. I processi di sistema sono nascosti e non si possono chiudere da qui.
+
+### Diagnosi problemi
+Legge il registro eventi di Windows e spiega in parole semplici:
+- cosa è successo;
+- la causa probabile;
+- come risolvere.
+
+Si possono eliminare i problemi già risolti e svuotare il registro, dopo averne fatto una copia di sicurezza.
+
+### Driver e aggiornamenti
+- **Aggiorna tutto:** un solo pulsante cerca insieme:
+  - aggiornamenti di Windows (sicurezza, .NET, Defender, driver);
+  - l'ultimo driver NVIDIA Game Ready, scaricato dal sito ufficiale e controllato con la firma digitale di NVIDIA;
+  - le app con un aggiornamento disponibile (winget).
+- Si installa tutto insieme oppure una voce alla volta, senza aprire altri programmi. Anteprime e aggiornamenti facoltativi restano non spuntati.
+- Aggiornamento automatico delle app del Microsoft Store.
+- Link agli strumenti dei produttori ed elenco dei driver installati.
+
+### Benchmark e salute
+- **Test di:**
+  - CPU, su un core e su tutti;
+  - RAM: lettura, scrittura, copia e latenza;
+  - scheda video: potenza di calcolo e memoria video;
+  - dischi: velocità sequenziale e casuale 4K.
+- Ogni misura viene ripetuta e ha un indice di affidabilità. Prima di iniziare TurboPC controlla che il PC sia pronto: programmi in background, batteria e piano energetico.
+- **Punteggio complessivo:** 1000 = PC di riferimento, con Ryzen 9 9900X, RTX 5070 Ti e SSD PCIe 4.0.
+- **Andamento nel tempo:** ogni test viene salvato su un grafico.
+- **Confronta con altri PC:** esporti i risultati in un file e li apri con TurboPC su altri PC. I PC compaiono affiancati, con il migliore di ogni test in verde.
+- **Salute degli SSD:** letta dal controller, mostra:
+  - vita residua e TB scritti;
+  - ore di accensione e temperatura;
+  - spegnimenti non sicuri ed errori.
+
+### Stress test
+- Processore e scheda video al massimo per 5, 10 o 15 minuti, con grafici di temperature e prestazioni in tempo reale.
+- Si ferma da solo se le temperature diventano pericolose.
+- Se il PC si spegne o si riavvia durante il test, alla riaccensione TurboPC mostra cosa ha registrato e la causa più probabile: alimentatore o calore.
+
+### Protezione e riparazione
+- Scansione antivirus rapida e aggiornamento delle definizioni.
+- Windows Update e punto di ripristino.
+- Riparazioni di sistema:
+  - verifica dei file di sistema (SFC);
+  - riparazione dell'immagine di Windows (DISM);
+  - pulizia dei componenti;
+  - controllo e ottimizzazione del disco.
+- Riavvio di Esplora file e della barra delle applicazioni.
+- **Stampa:** riavvio dello spooler e svuotamento della coda bloccata, per le stampe che non partono.
+
+### Rete
+- Test della connessione e svuotamento della cache DNS.
+- DNS Cloudflare (1.1.1.1) o Google (8.8.8.8), oppure ritorno ai DNS automatici.
+- Rinnovo dell'indirizzo IP e reimpostazione di Winsock e TCP/IP.
+
+### Strumenti
+- Aggiornamento di tutti i programmi con winget.
+- Report sulla batteria.
+
+### Cronologia e impostazioni
+- Tutto quello che TurboPC ha fatto sul PC, in ordine di tempo.
+- **Boost intelligente:** finché TurboPC è aperto, libera da solo la memoria quando la RAM supera l'85%, al massimo una volta ogni 10 minuti.
+- Apertura della cartella dei dati.
+
+---
+
+## Interfaccia
+
+- **Menu laterale:** si espande con i nomi delle pagine o si riduce alle sole icone.
+  - Si cambia con il pulsante in alto o con **Ctrl+B**.
+  - Con la finestra stretta si riduce da solo.
+- **Ricerca rapida (Ctrl+K):** scrivi il nome di una pagina, di un'azione, di un'ottimizzazione o di un tema e premi Invio.
+- **Temi:** si scelgono dall'ingranaggio («Aspetto») in basso a sinistra e cambiano subito, senza riavviare:
+  - Chiaro: fondo bianco, accento blu;
+  - Grafite: fondo nero, accento lime;
+  - Vetro: blu e vetro, chiaro o scuro insieme a Windows;
+  - Segui Windows.
+- **Trasparenza:** la finestra lascia vedere cosa c'è dietro, con tutti i temi. L'intensità va da 0 a 100.
+- **Barra di stato** in basso con:
+  - uso di CPU, RAM e GPU;
+  - spazio libero sul disco di sistema;
+  - temperature di CPU, scheda video e SSD.
+  La temperatura della CPU richiede MSI Afterburner aperto.
+- **Leggera:**
+  - in primo piano usa meno dell'1% di un core;
+  - dietro le altre finestre aggiorna i dati più di rado;
+  - ridotta a icona si ferma e restituisce memoria a Windows.
+
+## Requisiti
+
+- Windows 10 (1809) o Windows 11, a 64 bit.
+- Permessi di amministratore.
+- Facoltativo: MSI Afterburner, per la temperatura del processore.
+
+---
 
 ## Compilare
 
@@ -19,7 +180,7 @@ L'exe compilato finisce in `dist\TurboPC.exe` (cartella esclusa da git).
 
 - `TurboPC\`, `TurboPC.Core\`, `TurboPC.Views\`, `themes\`: codice dell'app.
 - `dist\`: exe compilato (non salvato su git).
-- `TurboMac\`: istruzioni per la versione macOS (`ISTRUZIONI-TURBOMAC.md`); il pacchetto `.zip` non è salvato su git.
+- `TurboMac\`: istruzioni per la versione macOS (`ISTRUZIONI-TURBOMAC.md`).
 
 ## Pubblicare una nuova versione
 
@@ -30,4 +191,4 @@ L'exe compilato finisce in `dist\TurboPC.exe` (cartella esclusa da git).
 .\rilascia.ps1 -Versione X.Y.Z
 ```
 
-Lo script aggiorna il numero di versione, compila, salva su GitHub (commit + tag `vX.Y.Z`) e crea la release con l'exe allegato.
+Lo script aggiorna il numero di versione, compila, salva su GitHub (commit + tag `vX.Y.Z`) e crea la release con l'exe allegato. Le copie di TurboPC già installate vedono la nuova versione e si aggiornano da sole.
