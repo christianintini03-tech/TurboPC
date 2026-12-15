@@ -143,9 +143,17 @@ public sealed class PresentMonRecorder
 					continue;
 				}
 				found.AddRange(dir.EnumerateFiles("PresentMon*.exe"));
-				foreach (DirectoryInfo sub in dir.EnumerateDirectories("PresentMon*"))
+				// Anche nelle sottocartelle dirette (per esempio Documenti\test): solo un livello, niente ricerche nel disco intero.
+				foreach (DirectoryInfo sub in dir.EnumerateDirectories())
 				{
-					found.AddRange(sub.EnumerateFiles("PresentMon*.exe"));
+					try
+					{
+						found.AddRange(sub.EnumerateFiles("PresentMon*.exe"));
+					}
+					catch
+					{
+						// Cartella protetta o collegamento (per esempio «Musica» dentro Documenti): si salta.
+					}
 				}
 			}
 			catch

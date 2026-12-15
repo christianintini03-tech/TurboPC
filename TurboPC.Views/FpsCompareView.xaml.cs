@@ -44,7 +44,7 @@ public partial class FpsCompareView : UserControl, IPage
 	public FpsCompareView()
 	{
 		InitializeComponent();
-		PmExeRun.Text = PresentMonCommand.Exe;
+
 		BeforePanel.Changed += OnCaptureChanged;
 		AfterPanel.Changed += OnCaptureChanged;
 		UpdateCommands();
@@ -109,6 +109,7 @@ public partial class FpsCompareView : UserControl, IPage
 			PmStatus.SetResourceReference(TextBlock.ForegroundProperty, "SubBrush");
 		}
 		PmPageButton.Visibility = pm != null && pm.Usable ? Visibility.Collapsed : Visibility.Visible;
+		UpdateCommands();
 		UpdateRecordButtons();
 	}
 
@@ -349,8 +350,11 @@ public partial class FpsCompareView : UserControl, IPage
 
 	private void UpdateCommands()
 	{
-		CmdBeforeBox.Text = PresentMonCommand.Build(GameExeBox.Text, "prima.csv");
-		CmdAfterBox.Text = PresentMonCommand.Build(GameExeBox.Text, "dopo.csv");
+		// Con il nome del file trovato (cambia a ogni versione di PresentMon).
+		string? exe = _pm?.Path;
+		PmExeRun.Text = exe != null ? System.IO.Path.GetFileName(exe) : "PresentMon-versione-x64.exe, per esempio " + PresentMonCommand.Exe;
+		CmdBeforeBox.Text = PresentMonCommand.Build(GameExeBox.Text, "prima.csv", exePath: exe);
+		CmdAfterBox.Text = PresentMonCommand.Build(GameExeBox.Text, "dopo.csv", exePath: exe);
 	}
 
 	private void CopyCmd_Click(object sender, RoutedEventArgs e)

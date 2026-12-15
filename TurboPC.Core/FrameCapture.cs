@@ -489,10 +489,16 @@ public static class PresentMonCommand
 		return "--process_name " + Quote(exe) + " --output_file " + Quote(outputFile) + " --delay " + DelaySeconds + " --timed " + seconds + " --terminate_after_timed";
 	}
 
-	/// <summary>Comando completo da incollare nel Terminale aperto nella cartella di PresentMon.</summary>
-	public static string Build(string? game, string outputFile, int seconds = 60)
+	/// <summary>
+	/// Comando completo da incollare nel Terminale. Con il percorso intero di PresentMon funziona da qualsiasi cartella;
+	/// senza, va lanciato nella cartella di PresentMon. Il nome del file cambia a ogni versione (2.3.1, 2.6.1…).
+	/// </summary>
+	public static string Build(string? game, string outputFile, int seconds = 60, string? exePath = null)
 	{
-		return ".\\" + Exe + " " + Arguments(game, outputFile, seconds);
+		string start = string.IsNullOrWhiteSpace(exePath) ? ".\\" + Exe
+			: System.IO.Path.IsPathRooted(exePath) ? "& \"" + exePath + "\""
+			: exePath.Contains(' ') ? "& \".\\" + exePath + "\"" : ".\\" + exePath;
+		return start + " " + Arguments(game, outputFile, seconds);
 	}
 
 	/// <summary>Nome della sessione di registrazione di TurboPC: così ferma solo la propria, mai quella di altri programmi.</summary>

@@ -448,5 +448,8 @@ public class FrameCaptureTests : IDisposable
 		Assert.Equal(".\\" + PresentMonCommand.Exe + " --process_name RainbowSix.exe --output_file prima.csv --delay 10 --timed 60 --terminate_after_timed", PresentMonCommand.Build("RainbowSix", "prima.csv"));
 		Assert.Contains("--process_name \"My Game.exe\"", PresentMonCommand.Build("My Game", "dopo.csv"));
 		Assert.Contains("--timed 90", PresentMonCommand.Build("x", "a.csv", 90));
+		// Il nome cambia con la versione: si usa il file trovato, con il percorso intero (funziona da qualsiasi cartella).
+		Assert.StartsWith("& \"C:\\Users\\Nome\\Documents\\test\\PresentMon-2.6.1-x64.exe\" --process_name cod.exe", PresentMonCommand.Build("cod", "prima.csv", 60, @"C:\Users\Nome\Documents\test\PresentMon-2.6.1-x64.exe"));
+		Assert.StartsWith(".\\PresentMon-2.6.1-x64.exe --process_name", PresentMonCommand.Build("cod", "prima.csv", 60, "PresentMon-2.6.1-x64.exe"));
 	}
 }

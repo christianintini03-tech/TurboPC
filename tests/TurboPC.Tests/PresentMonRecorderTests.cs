@@ -162,6 +162,12 @@ public class PresentMonRecorderTests : IDisposable
 		File.SetLastWriteTimeUtc(recent, new DateTime(2026, 6, 1));
 		Assert.Equal(recent, PresentMonRecorder.Find(new[] { downloads, Path.Combine(_dir, "non esiste"), "" }));
 		Assert.Null(PresentMonRecorder.Find(new[] { Path.Combine(_dir, "non esiste") }));
+		// Anche in una sottocartella qualsiasi (per esempio Documenti\test), con un nome di versione diverso.
+		string docs = Path.Combine(_dir, "Documenti");
+		Directory.CreateDirectory(Path.Combine(docs, "test"));
+		string v261 = Path.Combine(docs, "test", "PresentMon-2.6.1-x64.exe");
+		File.WriteAllText(v261, "");
+		Assert.Equal(v261, PresentMonRecorder.Find(new[] { docs }));
 	}
 
 	[Fact]
