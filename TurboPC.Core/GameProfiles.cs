@@ -59,14 +59,30 @@ public sealed class GameProfileStore
 	/// <summary>Restituisce il profilo esistente così com'è (preferenze già salvate intatte) o ne crea uno nuovo, tutto spento.</summary>
 	public GameProfile GetOrCreate(string exe, string? displayName = null)
 	{
-		string key = Normalize(exe);
-		List<GameProfile> all = Load();
-		GameProfile? found = all.FirstOrDefault((GameProfile p) => p.Exe.Equals(key, StringComparison.OrdinalIgnoreCase));
+		GameProfile? found = Find(exe);
 		if (found != null)
 		{
 			return found;
 		}
-		var created = new GameProfile
+		GameProfile created = New(exe, displayName);
+		List<GameProfile> all = Load();
+		all.Add(created);
+		Write(all);
+		return created;
+	}
+
+	/// <summary>Il profilo salvato di un gioco, o null. Non scrive niente.</summary>
+	public GameProfile? Find(string exe)
+	{
+		string key = Normalize(exe);
+		return Load().FirstOrDefault((GameProfile p) => p.Exe.Equals(key, StringComparison.OrdinalIgnoreCase));
+	}
+
+	/// <summary>Un profilo nuovo, tutto spento, non ancora salvato (si salva alla prima scelta dell'utente).</summary>
+	public static GameProfile New(string exe, string? displayName = null)
+	{
+		string key = Normalize(exe);
+		return new GameProfile
 		{
 			Exe = key,
 			DisplayName = string.IsNullOrWhiteSpace(displayName) ? key : displayName.Trim(),
@@ -76,9 +92,6 @@ public sealed class GameProfileStore
 			Reopen = true,
 			Created = DateTime.Now
 		};
-		all.Add(created);
-		Write(all);
-		return created;
 	}
 
 	/// <summary>Salva un profilo sostituendo solo quello con lo stesso gioco; gli altri restano com'erano.</summary>
@@ -255,6 +268,81 @@ public static class ProfileAdvisor
 		if (activePowerScheme != null && activePowerScheme.Equals(PowerSaver, StringComparison.OrdinalIgnoreCase))
 		{
 			list.Add(new Recommendation("Accendi «Piano energetico al massimo» nel profilo.", "Il piano energetico attivo è «Risparmio di energia»."));
+		}
+		return list;
+	}
+}
+
+/// <summary>Una voce dell'elenco «Scegli il gioco».</summary>
+public sealed record GameChoice(string Exe, string Label, bool Saved, bool Running)
+{
+	// La casella della ComboBox del tema mostra ToString(): deve essere il nome leggibile.
+	public override string ToString() => Label;
+}
+
+/// <summary>Elenco dei giochi da scegliere: profili salvati e programmi aperti con una finestra (sola lettura).</summary>
+public static class GameChoices
+{
+	/// <summary>Finestre di Windows e programmi che non sono giochi: non compaiono nell'elenco.</summary>
+	private static readonly HashSet<string> NotGames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+	{
+		"explorer", "ApplicationFrameHost", "TextInputHost", "SystemSettings", "ShellExperienceHost", "StartMenuExperienceHost",
+		"SearchHost", "SearchApp", "LockApp", "Taskmgr", "TurboPC", "WindowsTerminal", "cmd", "powershell", "pwsh", "conhost",
+		"mmc", "notepad", "CalculatorApp", "PhotosApp", "Microsoft.Photos", "msedge", "chrome", "firefox", "opera", "brave"
+	};
+
+	public static List<GameChoice> Build(IEnumerable<GameProfile> saved, IEnumerable<(string Name, string Title)> windows)
+	{
+		var open = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		foreach ((string name, string title) in windows)
+		{
+			if (string.IsNullOrWhiteSpace(name) || NotGames.Contains(name) || GameCandidates.IsProtectedName(name) || open.ContainsKey(name))
+			{
+				continue;
+			}
+			open[name] = title;
+		}
+		var list = new List<GameChoice>();
+		foreach (GameProfile p in saved)
+		{
+			bool running = open.TryGetValue(p.Exe, out string? title);
+			string name = string.IsNullOrWhiteSpace(title) ? p.DisplayName : title!;
+			list.Add(new GameChoice(p.Exe, name + " (" + p.Exe + ")  —  profilo salvato" + (running ? ", aperto adesso" : ""), true, running));
+		}
+		foreach (KeyValuePair<string, string> kv in open.OrderBy((KeyValuePair<string, string> x) => x.Value, StringComparer.CurrentCultureIgnoreCase))
+		{
+			if (list.Any((GameChoice c) => c.Exe.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)))
+			{
+				continue;
+			}
+			string title = string.IsNullOrWhiteSpace(kv.Value) ? kv.Key : kv.Value;
+			list.Add(new GameChoice(kv.Key, title + " (" + kv.Key + ")  —  aperto adesso", false, true));
+		}
+		// Prima i profili con il gioco aperto, poi gli altri aperti, poi i profili salvati.
+		return list.OrderByDescending((GameChoice c) => c.Saved && c.Running).ThenByDescending((GameChoice c) => c.Running).ToList();
+	}
+
+	/// <summary>Programmi aperti con una finestra visibile (nome del processo e titolo della finestra).</summary>
+	public static List<(string Name, string Title)> OpenWindows()
+	{
+		var list = new List<(string, string)>();
+		int session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+		foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcesses())
+		{
+			try
+			{
+				if (p.SessionId == session && p.MainWindowHandle != 0 && p.MainWindowTitle.Length > 0)
+				{
+					list.Add((p.ProcessName, p.MainWindowTitle));
+				}
+			}
+			catch
+			{
+			}
+			finally
+			{
+				p.Dispose();
+			}
 		}
 		return list;
 	}

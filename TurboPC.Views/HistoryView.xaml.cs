@@ -99,6 +99,8 @@ public partial class HistoryView : UserControl, IPage, IComponentConnector
 		UpdHintText.Visibility = release != null && !direct ? Visibility.Visible : Visibility.Collapsed;
 		UpdHintText.Text = "Si apre la pagina di GitHub: scarica TurboPC.exe, chiudi questo TurboPC (anche dall'icona vicino all'orologio) e sostituisci il vecchio file con quello nuovo. Le impostazioni restano.";
 		UpdCheckButton.IsEnabled = !_checking && App.Monitor != null;
+		// Con una versione nuova il pulsante principale è «Scarica»; «Cerca» diventa secondario.
+		UpdCheckButton.Style = (Style)FindResource(release != null ? "Ghost" : "Primary");
 	}
 
 	private void CheckUpdates_Click(object sender, RoutedEventArgs e)

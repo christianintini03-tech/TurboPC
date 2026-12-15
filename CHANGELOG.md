@@ -1,5 +1,10 @@
 # Novità di TurboPC
 
+## 2.8.1 — da pubblicare
+- **Cerca aggiornamenti a mano**: in «Cronologia e impostazioni» c'è il riquadro «Aggiornamenti di TurboPC» con la versione installata e il pulsante «Cerca aggiornamenti». Si apre anche dal menu dell'icona vicino all'orologio. L'esito è chiaro: versione nuova, già aggiornato, oppure controllo non riuscito e perché (niente rete, GitHub lento, troppe richieste). Un problema di rete non nasconde più una versione nuova già trovata.
+- **Confronto FPS più chiaro**: i quattro passi spiegati in alto; i comandi di PresentMon pronti da copiare scrivendo solo il nome del gioco; gioco, risoluzione e preset si scrivono una volta sola per tutte e due le registrazioni (la risoluzione è già compilata). Il risultato dice in una riga se è meglio, peggio, uguale o non confrontabile, con FPS medi e 1% low in evidenza.
+- **Profili per gioco più chiari**: quattro passi numerati; il gioco si sceglie da un elenco dei programmi aperti e dei profili salvati (prima il nome si poteva solo scrivere, e la casella non accettava testo). Ogni opzione spiega cosa fa; le scelte si salvano da sole e un profilo nuovo non si salva finché non scegli qualcosa.
+
 ## 2.8.0 — 14/12/2026
 - **Cosa rallenta il PC** (nuova pagina, in sola lettura): misura per 15, 30 o 60 secondi quali programmi usano più CPU e più letture e scritture, con orario e durata. Distingue i programmi di avvio da quelli misurati davvero. Se mancano dati o permessi lo dice, invece di dare la colpa a un'app.
 - **Confronto FPS** (nuova pagina): importa due acquisizioni di PresentMon (o CSV equivalenti), prima e dopo una modifica, e confronta FPS medi, 1% low e tempi dei fotogrammi. Salva gioco, risoluzione, preset, build di Windows, driver e durata; segnala prove troppo brevi o non confrontabili. TurboPC non installa niente: PresentMon lo scarichi tu.

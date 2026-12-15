@@ -35,12 +35,21 @@ public sealed class CloseChoice : INotifyPropertyChanged
 	public event PropertyChangedEventHandler? PropertyChanged;
 }
 
-/// <summary>Pagina «Profili per gioco»: rilevazione in sola lettura, consigli da dati misurati, anteprima prima di applicare.</summary>
+/// <summary>
+/// Pagina «Profili per gioco», a passi: scegli il gioco, cosa trova TurboPC (sola lettura), scelte, anteprima e applica.
+/// Un profilo nuovo non viene salvato finché l'utente non cambia una scelta; le scelte si salvano da sole.
+/// </summary>
 public partial class GameProfilesView : UserControl, IPage
 {
+	private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
+
 	private readonly GameProfileStore _store = new GameProfileStore();
 
 	private GameProfile? _profile;
+
+	private bool _saved;
+
+	private bool _loading;
 
 	private List<GameCandidate> _closeable = new List<GameCandidate>();
 
@@ -48,42 +57,93 @@ public partial class GameProfilesView : UserControl, IPage
 
 	private List<CloseChoice> _choices = new List<CloseChoice>();
 
-	private GameEnvironment? _env;
-
 	public GameProfilesView()
 	{
 		InitializeComponent();
 		NeverText.Text = "Non vengono mai toccati: " + string.Join(", ", ProfilePlan.NeverTouched) + ".";
 	}
 
-	public void OnShown()
+	public async void OnShown()
 	{
-		string current = GameBox.Text;
-		GameBox.ItemsSource = _store.Load().Select((GameProfile p) => p.Exe).ToList();
-		GameBox.Text = current;
+		await RefreshList();
+		if (_profile != null)
+		{
+			UpdatePlan();
+		}
 	}
 
-	private async void Open_Click(object sender, RoutedEventArgs e)
+	// ---------- 1. Scegli il gioco ----------
+
+	private async Task RefreshList()
 	{
-		string exe = GameProfileStore.Normalize(GameBox.Text ?? "");
-		if (exe.Length == 0)
+		try
 		{
-			return;
+			List<GameProfile> saved = _store.Load();
+			List<(string Name, string Title)> windows = await Task.Run(GameChoices.OpenWindows);
+			List<GameChoice> list = GameChoices.Build(saved, windows);
+			_loading = true;
+			GameList.ItemsSource = list;
+			GameList.SelectedItem = _profile == null ? null : list.FirstOrDefault((GameChoice c) => c.Exe.Equals(_profile.Exe, StringComparison.OrdinalIgnoreCase));
+			_loading = false;
+			ListHint.Text = list.Count == 0
+				? "Nessun gioco aperto e nessun profilo salvato: apri il gioco e premi «Aggiorna elenco», oppure scrivi il nome qui sotto."
+				: "Nell'elenco: i profili salvati e i programmi aperti adesso con una finestra.";
 		}
-		// Un profilo già salvato si apre com'è; uno nuovo nasce con tutto spento.
-		bool existed = _store.Load().Any((GameProfile p) => p.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase));
-		_profile = _store.GetOrCreate(exe);
+		catch (Exception ex)
+		{
+			_loading = false;
+			ListHint.Text = "Elenco non disponibile: " + ex.Message;
+		}
+	}
+
+	private async void RefreshList_Click(object sender, RoutedEventArgs e)
+	{
+		await RefreshList();
+	}
+
+	private async void GameList_Changed(object sender, SelectionChangedEventArgs e)
+	{
+		if (!_loading && GameList.SelectedItem is GameChoice c)
+		{
+			await OpenProfile(c.Exe, c.Label.Split(" (")[0]);
+		}
+	}
+
+	private async void Manual_Click(object sender, RoutedEventArgs e)
+	{
+		string exe = GameProfileStore.Normalize(ManualBox.Text ?? "");
+		if (exe.Length > 0)
+		{
+			await OpenProfile(exe, null);
+		}
+	}
+
+	private async Task OpenProfile(string exe, string? displayName)
+	{
+		GameProfile? found = _store.Find(exe);
+		_saved = found != null;
+		// Un profilo già salvato si apre com'è; uno nuovo nasce tutto spento e si salva solo quando scegli qualcosa.
+		_profile = found ?? GameProfileStore.New(exe, displayName);
+		_choices = new List<CloseChoice>();
+		_closeable = new List<GameCandidate>();
+		CloseList.ItemsSource = null;
 		ProfilePanel.Visibility = Visibility.Visible;
-		ProfileTitle.Text = "Profilo di " + _profile.DisplayName;
-		ProfileState.Text = existed ? "Profilo salvato: le tue scelte sono quelle che vedi." : "Profilo nuovo: tutto spento finché non scegli tu.";
-		PowerCheck.IsChecked = _profile.Power;
-		UpdatesCheck.IsChecked = _profile.PauseUpdates;
-		RamCheck.IsChecked = _profile.BoostRam;
-		ReopenCheck.IsChecked = _profile.Reopen;
-		OnShown();
-		GameBox.Text = exe;
+		ChoicesTitle.Text = "Cosa fare quando giochi a " + _profile.DisplayName;
+		ProfileState.Text = _saved
+			? "Profilo salvato: queste sono le scelte che avevi fatto."
+			: "Profilo nuovo: è tutto spento. Accendi solo quello che ti serve; le scelte si salvano da sole.";
+		_loading = true;
+		PowerSwitch.IsChecked = _profile.Power;
+		UpdatesSwitch.IsChecked = _profile.PauseUpdates;
+		RamSwitch.IsChecked = _profile.BoostRam;
+		ReopenSwitch.IsChecked = _profile.Reopen;
+		_loading = false;
+		ShowSaved();
+		ApplyResult.Text = "";
 		await Detect();
 	}
+
+	// ---------- 2. Cosa trova TurboPC ----------
 
 	private async void Detect_Click(object sender, RoutedEventArgs e)
 	{
@@ -99,7 +159,7 @@ public partial class GameProfilesView : UserControl, IPage
 		catch (Exception ex)
 		{
 			DetectButton.IsEnabled = true;
-			DetectStatus.Text = "Rilevazione non riuscita: " + ex.Message;
+			DetectStatus.Text = "Controllo non riuscito: " + ex.Message;
 		}
 	}
 
@@ -110,7 +170,7 @@ public partial class GameProfilesView : UserControl, IPage
 			return;
 		}
 		DetectButton.IsEnabled = false;
-		DetectStatus.Text = "Rilevo (circa 1 secondo)…";
+		DetectStatus.Text = "Controllo in corso (circa 1 secondo)…";
 		string exe = _profile.Exe;
 		(GameEnvironment env, List<GameCandidate> closeable, HashSet<string> running, string? scheme) = await Task.Run(() =>
 		{
@@ -133,32 +193,39 @@ public partial class GameProfilesView : UserControl, IPage
 			}
 			return (env, c, running, scheme);
 		});
-		_env = env;
+		if (_profile == null || _profile.Exe != exe)
+		{
+			return; // nel frattempo è stato scelto un altro gioco
+		}
 		_closeable = closeable;
 		_running = running;
 		DetectButton.IsEnabled = true;
-		DetectStatus.Text = "Rilevato alle " + DateTime.Now.ToString("HH:mm:ss") + (env.GameRunning ? " con il gioco aperto." : ": il gioco non è aperto.");
-		string refresh = env.RefreshHz is int hz ? hz + " Hz" + (env.MaxRefreshHz is int max && max >= hz + ProfileAdvisor.MinRefreshGapHz ? " (il monitor arriva a " + max + " Hz)" : "") : GameEnvironment.NotVerified;
+		DetectStatus.Text = env.GameRunning
+			? "Controllato alle " + DateTime.Now.ToString("HH:mm:ss") + " con il gioco aperto."
+			: "Controllato alle " + DateTime.Now.ToString("HH:mm:ss") + ": il gioco non è aperto, quindi scheda video e schermo del gioco non si possono verificare. Aprilo e premi «Controlla di nuovo».";
+		string refresh = env.RefreshHz is int hz
+			? hz + " Hz" + (env.MaxRefreshHz is int max && max >= hz + ProfileAdvisor.MinRefreshGapHz ? " (lo schermo arriva a " + max + " Hz)" : "")
+			: GameEnvironment.NotVerified;
 		if (env.MeasuredRefreshHz is double m)
 		{
-			refresh += ", misurata da Windows: " + m.ToString("0.##", CultureInfo.GetCultureInfo("it-IT")) + " Hz";
+			refresh += "; misurata da Windows: " + m.ToString("0.##", It) + " Hz";
 		}
 		EnvList.ItemsSource = new List<EnvRow>
 		{
 			new EnvRow("Scheda video usata dal gioco", GameEnvironment.Show(env.GpuName)),
-			new EnvRow("Preferenza grafica di Windows", GameEnvironment.Show(env.WindowsGpuPreference)),
-			new EnvRow("Monitor", GameEnvironment.Show(env.MonitorName)),
-			new EnvRow("Risoluzione", GameEnvironment.Show(env.Resolution)),
-			new EnvRow("Frequenza effettiva", refresh),
-			new EnvRow("VRR del monitor (G-SYNC / FreeSync)", GameEnvironment.Show(env.MonitorVrr)),
-			new EnvRow("Opzione VRR di Windows", GameEnvironment.Show(env.WindowsVrrSetting))
+			new EnvRow("Scheda video scelta in Windows", GameEnvironment.Show(env.WindowsGpuPreference)),
+			new EnvRow("Schermo", GameEnvironment.Show(env.MonitorName) + (env.Resolution != null ? ", " + env.Resolution : "")),
+			new EnvRow("Frequenza dello schermo", refresh),
+			new EnvRow("G-SYNC / FreeSync", GameEnvironment.Show(env.MonitorVrr)),
+			new EnvRow("Frequenza variabile di Windows", GameEnvironment.Show(env.WindowsVrrSetting))
 		};
-		EnvNotes.ItemsSource = env.Notes;
+		EnvNotes.ItemsSource = env.Notes.Where((string n) => !n.StartsWith("Il gioco non è aperto", StringComparison.Ordinal)).ToList();
 
 		List<Recommendation> advice = ProfileAdvisor.Advise(env, PerfSampler.Last, closeable, scheme, DateTime.Now);
 		AdviceList.ItemsSource = advice;
-		AdviceEmpty.Text = advice.Count == 0 ? ProfileAdvisor.NothingToDo + "." : "";
+		AdviceEmpty.Text = advice.Count == 0 ? ProfileAdvisor.NothingToDo + ": TurboPC non ha misurato problemi da correggere." : "";
 		AdviceEmpty.Visibility = advice.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+		MeasureButton.Visibility = PerfSampler.Last == null || DateTime.Now - PerfSampler.Last.Start > ProfileAdvisor.FreshReport ? Visibility.Visible : Visibility.Collapsed;
 
 		var chosen = new HashSet<string>(_profile.CloseList, StringComparer.OrdinalIgnoreCase);
 		_choices = closeable.Select((GameCandidate c) => new CloseChoice { Candidate = c, Chosen = chosen.Contains(c.Name) }).ToList();
@@ -167,6 +234,8 @@ public partial class GameProfilesView : UserControl, IPage
 		UpdatePlan();
 	}
 
+	// ---------- 3. Scelte (salvate da sole) ----------
+
 	/// <summary>Legge le scelte della pagina nel profilo. I programmi scelti ma non aperti adesso restano nel profilo.</summary>
 	private void ReadChoices()
 	{
@@ -174,21 +243,71 @@ public partial class GameProfilesView : UserControl, IPage
 		{
 			return;
 		}
-		_profile.Power = PowerCheck.IsChecked == true;
-		_profile.PauseUpdates = UpdatesCheck.IsChecked == true;
-		_profile.BoostRam = RamCheck.IsChecked == true;
-		_profile.Reopen = ReopenCheck.IsChecked == true;
+		_profile.Power = PowerSwitch.IsChecked == true;
+		_profile.PauseUpdates = UpdatesSwitch.IsChecked == true;
+		_profile.BoostRam = RamSwitch.IsChecked == true;
+		_profile.Reopen = ReopenSwitch.IsChecked == true;
 		var shown = new HashSet<string>(_choices.Select((CloseChoice c) => c.Candidate.Name), StringComparer.OrdinalIgnoreCase);
 		_profile.CloseList = _profile.CloseList.Where((string n) => !shown.Contains(n))
 			.Concat(_choices.Where((CloseChoice c) => c.Chosen).Select((CloseChoice c) => c.Candidate.Name))
 			.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 	}
 
-	private void Option_Click(object sender, RoutedEventArgs e)
+	private void Option_Changed(object sender, RoutedEventArgs e)
 	{
+		ChoiceChanged();
+	}
+
+	private void CloseChoice_Click(object sender, RoutedEventArgs e)
+	{
+		ChoiceChanged();
+	}
+
+	private void ChoiceChanged()
+	{
+		if (_loading || _profile == null)
+		{
+			return;
+		}
 		ReadChoices();
+		try
+		{
+			_store.Save(_profile);
+			_saved = true;
+		}
+		catch (Exception ex)
+		{
+			SavedText.Text = "Non sono riuscito a salvare: " + ex.Message;
+			UpdatePlan();
+			return;
+		}
+		ShowSaved();
 		UpdatePlan();
 	}
+
+	private void ShowSaved()
+	{
+		SavedText.Text = _saved ? "Le scelte sono salvate (ultimo salvataggio alle " + DateTime.Now.ToString("HH:mm") + ")." : "Non ancora salvato: si salva alla prima scelta.";
+		DeleteButton.Visibility = _saved ? Visibility.Visible : Visibility.Collapsed;
+	}
+
+	private async void Delete_Click(object sender, RoutedEventArgs e)
+	{
+		if (_profile == null)
+		{
+			return;
+		}
+		if (MessageBox.Show(Window.GetWindow(this), "Eliminare il profilo di " + _profile.DisplayName + "?\n\nSul PC non cambia niente: si cancellano solo le scelte salvate.", "TurboPC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+		{
+			return;
+		}
+		_store.Delete(_profile.Exe);
+		_profile = null;
+		ProfilePanel.Visibility = Visibility.Collapsed;
+		await RefreshList();
+	}
+
+	// ---------- 4. Anteprima e applica ----------
 
 	private ProfilePlan? UpdatePlan()
 	{
@@ -197,39 +316,15 @@ public partial class GameProfilesView : UserControl, IPage
 			return null;
 		}
 		ProfilePlan plan = ProfilePlan.Build(_profile, _closeable, _running);
-		PlanList.ItemsSource = plan.IsEmpty ? new List<string> { "Niente: il profilo non cambia nulla." } : plan.Changes.Select((PlannedChange c) => "• " + c.Text).ToList();
-		PlanSkipped.ItemsSource = plan.NotClosed.Select((string s) => "Non chiuso — " + s).ToList();
-		ApplyButton.IsEnabled = !plan.IsEmpty && !GameMode.IsActive;
+		PlanList.ItemsSource = plan.IsEmpty
+			? new List<string> { "Niente: nel passo 3 è tutto spento, quindi il profilo non cambierebbe nulla." }
+			: plan.Changes.Select((PlannedChange c) => "•  " + c.Text).ToList();
+		PlanSkipped.ItemsSource = plan.NotClosed.Select((string s) => "Non verrà chiuso: " + s).ToList();
+		bool active = GameMode.IsActive;
+		ActiveText.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+		ApplyButton.IsEnabled = !plan.IsEmpty && !active;
+		ApplyButton.Content = "Applica il profilo di " + _profile.DisplayName;
 		return plan;
-	}
-
-	private void Save_Click(object sender, RoutedEventArgs e)
-	{
-		if (_profile == null)
-		{
-			return;
-		}
-		ReadChoices();
-		_store.Save(_profile);
-		ProfileState.Text = "Profilo salvato alle " + DateTime.Now.ToString("HH:mm") + ".";
-		OnShown();
-	}
-
-	private void Delete_Click(object sender, RoutedEventArgs e)
-	{
-		if (_profile == null)
-		{
-			return;
-		}
-		if (MessageBox.Show(Window.GetWindow(this), "Eliminare il profilo di " + _profile.DisplayName + "?", "TurboPC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-		{
-			return;
-		}
-		_store.Delete(_profile.Exe);
-		_profile = null;
-		ProfilePanel.Visibility = Visibility.Collapsed;
-		GameBox.Text = "";
-		OnShown();
 	}
 
 	private async void Apply_Click(object sender, RoutedEventArgs e)
@@ -244,19 +339,34 @@ public partial class GameProfilesView : UserControl, IPage
 		{
 			return;
 		}
-		string text = "Applicando il profilo di " + _profile.DisplayName + ":\n\n" + string.Join("\n", plan.Changes.Select((PlannedChange c) => "• " + c.Text))
+		string text = "Applicando il profilo di " + _profile.DisplayName + ":\n\n" + string.Join("\n", plan.Changes.Select((PlannedChange c) => "•  " + c.Text))
 			+ (plan.NotClosed.Count > 0 ? "\n\nNon verranno chiusi: " + string.Join("; ", plan.NotClosed) : "")
-			+ "\n\nI programmi con un documento da salvare non vengono chiusi a forza. Continuare?";
+			+ "\n\nI programmi che chiedono di salvare non vengono chiusi a forza. Quando hai finito di giocare, disattiva la modalità gioco per tornare com'eri.\n\nContinuare?";
 		if (MessageBox.Show(Window.GetWindow(this), text, "Applica profilo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
 		{
 			return;
 		}
 		_store.Save(_profile);
+		_saved = true;
+		ShowSaved();
 		ApplyButton.IsEnabled = false;
 		ApplyResult.Text = "Applico…";
 		List<string> names = plan.ToClose.Select((GameCandidate c) => c.Name).ToList();
 		string result = await GameMode.ActivateAsync(_profile.ToOptions(), names);
-		ApplyResult.Text = "Modalità gioco: " + result + ". Per tornare com'era usa la pagina «Modalità gioco» o l'icona vicino all'orologio.";
+		ApplyResult.Text = "Fatto. Modalità gioco: " + result + ". Quando hai finito di giocare, disattivala dalla pagina «Modalità gioco» o dall'icona vicino all'orologio: torna tutto com'era.";
 		UpdatePlan();
 	}
+
+	// ---------- Collegamenti ad altre pagine ----------
+
+	private void Go(string page)
+	{
+		(Window.GetWindow(this) as MainWindow)?.Navigate(page);
+	}
+
+	private void GoGame_Click(object sender, RoutedEventArgs e) => Go("game");
+
+	private void GoFps_Click(object sender, RoutedEventArgs e) => Go("fps");
+
+	private void GoSlow_Click(object sender, RoutedEventArgs e) => Go("slow");
 }

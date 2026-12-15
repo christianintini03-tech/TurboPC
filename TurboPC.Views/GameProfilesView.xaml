@@ -1,43 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
 <UserControl x:Class="TurboPC.Views.GameProfilesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="StepNum" TargetType="{x:Type Border}">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <Style x:Key="StepNumText" TargetType="{x:Type TextBlock}">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+    <Style x:Key="OptionRow" TargetType="{x:Type Grid}">
+      <Setter Property="Margin" Value="0,12,0,0" />
+    </Style>
+  </UserControl.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="32,28,32,24">
       <TextBlock Text="Profili per gioco" Style="{StaticResource H1}" />
-      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Un profilo dice cosa fare quando giochi a un certo gioco. Prima di applicarlo vedi l'elenco esatto delle modifiche e dei programmi che verrebbero chiusi. Un profilo non tocca mai Microsoft Defender, il firewall o l'Integrità della memoria." />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Prepara il PC in modo diverso per ogni gioco: scegli il gioco, guarda cosa trova TurboPC, decidi cosa fare e controlla l'anteprima. Sul PC non cambia niente finché non premi «Applica». Alla fine della partita si torna com'era dalla modalità gioco." />
 
-      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16">
+      <!-- 1. Gioco -->
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,18">
         <StackPanel>
-          <TextBlock Text="Gioco" Style="{StaticResource H2}" />
-          <Grid Margin="0,8,0,0">
+          <StackPanel Orientation="Horizontal">
+            <Border Style="{StaticResource StepNum}"><TextBlock Text="1" Style="{StaticResource StepNumText}" /></Border>
+            <TextBlock Text="Scegli il gioco" Style="{StaticResource H2}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="38,4,0,0" TextWrapping="Wrap" Text="Meglio aprire il gioco prima: così TurboPC vede su quale scheda video e su quale schermo gira." />
+          <Grid Margin="38,10,0,0">
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" MaxWidth="460" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <ComboBox Name="GameBox" IsEditable="True" AutomationProperties.Name="Nome del processo del gioco" />
-            <Button Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource Primary}" Padding="14,6" Content="Apri profilo" Click="Open_Click" />
+            <ComboBox Name="GameList" AutomationProperties.Name="Gioco" DisplayMemberPath="Label" SelectionChanged="GameList_Changed" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Aggiorna elenco" Click="RefreshList_Click" />
           </Grid>
-          <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Text="Scrivi il nome del processo come appare in Gestione attività (per esempio RainbowSix) o scegli un profilo salvato." />
+          <TextBlock Name="ListHint" Style="{StaticResource Sub}" FontSize="12" Margin="38,6,0,0" TextWrapping="Wrap" />
+          <Expander Margin="38,8,0,0" Header="Non lo trovi nell'elenco? Scrivi il nome">
+            <StackPanel Margin="4,0,0,4">
+              <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Il nome del processo come appare in Gestione attività, scheda «Dettagli» (per esempio RainbowSix.exe)." />
+              <Grid Margin="0,6,0,0" MaxWidth="460" HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="300" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Name="ManualBox" AutomationProperties.Name="Nome del processo del gioco" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource Primary}" Padding="14,6" Content="Apri profilo" Click="Manual_Click" />
+              </Grid>
+            </StackPanel>
+          </Expander>
         </StackPanel>
       </Border>
 
       <StackPanel Name="ProfilePanel" Visibility="Collapsed">
-        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16">
+        <!-- 2. Cosa trova TurboPC -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,18">
           <StackPanel>
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
-              <TextBlock Text="Cosa rileva TurboPC" Style="{StaticResource H2}" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Name="DetectButton" Style="{StaticResource Ghost}" Padding="12,5" Content="Rileva di nuovo" Click="Detect_Click" />
+              <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource StepNum}"><TextBlock Text="2" Style="{StaticResource StepNumText}" /></Border>
+                <TextBlock Text="Cosa trova TurboPC" Style="{StaticResource H2}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button Grid.Column="1" Name="DetectButton" Style="{StaticResource Ghost}" Padding="12,5" Content="Controlla di nuovo" Click="Detect_Click" />
             </Grid>
-            <TextBlock Name="DetectStatus" Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" />
-            <ItemsControl Name="EnvList" Margin="0,6,0,0">
+            <TextBlock Name="DetectStatus" Style="{StaticResource Sub}" Margin="38,4,0,0" TextWrapping="Wrap" />
+            <ItemsControl Name="EnvList" Margin="38,8,0,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Grid Margin="0,3,0,3">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="230" />
+                      <ColumnDefinition Width="210" />
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Label}" Foreground="{DynamicResource SubBrush}" />
@@ -46,84 +87,152 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <ItemsControl Name="EnvNotes" Margin="0,6,0,0">
+            <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="38,6,0,0" TextWrapping="Wrap" Text="«non verificato» vuol dire che TurboPC non può leggerlo con certezza (per esempio perché il gioco è chiuso): non è un errore." />
+            <ItemsControl Name="EnvNotes" Margin="38,2,0,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding}" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <Border Margin="38,14,0,0" CornerRadius="10" Padding="14,10" Background="{DynamicResource BadgeBgBrush}">
+              <StackPanel>
+                <TextBlock Text="Consigli" FontWeight="SemiBold" />
+                <TextBlock Name="AdviceEmpty" Margin="0,4,0,0" TextWrapping="Wrap" />
+                <ItemsControl Name="AdviceList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,6,0,0">
+                        <TextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Evidence}" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource Sub}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap" Text="TurboPC consiglia qualcosa solo se l'ha misurato: impostazioni dello schermo, piano energetico e, se l'hai fatta nelle ultime 2 ore, la misura di «Cosa rallenta il PC»." />
+                <Button Name="MeasureButton" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Misura cosa rallenta il PC" Click="GoSlow_Click" />
+              </StackPanel>
+            </Border>
           </StackPanel>
         </Border>
 
-        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16">
+        <!-- 3. Scelte -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,18">
           <StackPanel>
-            <TextBlock Text="Consigli" Style="{StaticResource H2}" />
-            <TextBlock Name="AdviceEmpty" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
-            <ItemsControl Name="AdviceList" Margin="0,4,0,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel Margin="0,5,0,5">
-                    <TextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Evidence}" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" />
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Style="{StaticResource Sub}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap" Text="I consigli si basano solo su dati misurati: la misura di «Cosa rallenta il PC» delle ultime 2 ore, le impostazioni del monitor e il piano energetico. Se non è stato misurato un problema, non viene consigliato niente." />
-          </StackPanel>
-        </Border>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNum}"><TextBlock Text="3" Style="{StaticResource StepNumText}" /></Border>
+              <TextBlock Name="ChoicesTitle" Style="{StaticResource H2}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Name="ProfileState" Style="{StaticResource Sub}" FontSize="12.5" Margin="38,4,0,0" TextWrapping="Wrap" />
 
-        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16">
-          <StackPanel>
-            <TextBlock Name="ProfileTitle" Style="{StaticResource H2}" />
-            <TextBlock Name="ProfileState" Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,8" TextWrapping="Wrap" />
-            <CheckBox Name="PowerCheck" Margin="0,4,0,0" Content="Piano energetico al massimo" Click="Option_Click" />
-            <CheckBox Name="UpdatesCheck" Margin="0,6,0,0" Content="Metti in pausa gli aggiornamenti di Windows" Click="Option_Click" />
-            <CheckBox Name="RamCheck" Margin="0,6,0,0" Content="Boost RAM (libera la memoria non usata)" Click="Option_Click" />
-            <CheckBox Name="ReopenCheck" Margin="0,6,0,0" Content="Riapri i programmi chiusi alla fine" Click="Option_Click" />
-            <TextBlock Text="Programmi da chiudere" FontWeight="SemiBold" Margin="0,12,0,0" />
-            <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,4" TextWrapping="Wrap" Text="Solo i programmi aperti adesso che si possono chiudere in sicurezza. Quelli protetti (driver, periferiche, Sunshine, Tailscale, Wave Link, Stream Deck…) non compaiono e non vengono mai chiusi." />
-            <ItemsControl Name="CloseList">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <CheckBox Margin="0,4,0,0" IsChecked="{Binding Chosen, Mode=TwoWay}" Click="Option_Click">
-                    <TextBlock>
-                      <Run Text="{Binding DisplayName, Mode=OneWay}" />
-                      <Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubBrush}" />
-                    </TextBlock>
-                  </CheckBox>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Name="CloseEmpty" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" Text="Nessun programma chiudibile aperto adesso." />
-            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-              <Button Style="{StaticResource Ghost}" Padding="14,6" Content="Salva profilo" Click="Save_Click" />
-              <Button Style="{StaticResource Ghost}" Padding="14,6" Margin="8,0,0,0" Content="Elimina profilo" Click="Delete_Click" />
+            <StackPanel Margin="38,0,0,0">
+              <Grid Style="{StaticResource OptionRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Piano energetico al massimo" FontWeight="SemiBold" />
+                  <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Il processore non rallenta per risparmiare energia. Alla fine torna il piano di prima. Utile soprattutto sui portatili e con il piano «Bilanciato»." />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Name="PowerSwitch" AutomationProperties.Name="Piano energetico al massimo" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Changed" Unchecked="Option_Changed" />
+              </Grid>
+              <Grid Style="{StaticResource OptionRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Pausa degli aggiornamenti di Windows" FontWeight="SemiBold" />
+                  <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Windows non scarica aggiornamenti mentre giochi (al massimo 24 ore), così non rubano connessione e disco. Alla fine riprendono." />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Name="UpdatesSwitch" AutomationProperties.Name="Pausa degli aggiornamenti di Windows" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Changed" Unchecked="Option_Changed" />
+              </Grid>
+              <Grid Style="{StaticResource OptionRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Libera la RAM (Boost RAM)" FontWeight="SemiBold" />
+                  <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Libera la memoria non usata dai programmi aperti. Serve solo se la RAM è quasi piena; di solito non cambia gli FPS." />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Name="RamSwitch" AutomationProperties.Name="Libera la RAM" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Changed" Unchecked="Option_Changed" />
+              </Grid>
+
+              <TextBlock Text="Programmi da chiudere" FontWeight="SemiBold" Margin="0,18,0,0" />
+              <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,4" TextWrapping="Wrap" Text="Programmi aperti adesso che si possono chiudere senza danni. Quelli che servono al PC o alle periferiche (driver, audio, Sunshine, Tailscale, Wave Link, Stream Deck, launcher dei giochi…) non compaiono e non vengono mai chiusi. Se un programma chiede di salvare, resta aperto." />
+              <ItemsControl Name="CloseList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <CheckBox Margin="0,4,0,0" IsChecked="{Binding Chosen, Mode=TwoWay}" Click="CloseChoice_Click">
+                      <TextBlock>
+                        <Run Text="{Binding DisplayName, Mode=OneWay}" />
+                        <Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubBrush}" />
+                      </TextBlock>
+                    </CheckBox>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Name="CloseEmpty" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Text="Nessun programma da poter chiudere aperto adesso." />
+              <Grid Style="{StaticResource OptionRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Riapri i programmi chiusi alla fine" FontWeight="SemiBold" />
+                  <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Quando disattivi la modalità gioco, i programmi chiusi si riaprono da soli." />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Name="ReopenSwitch" AutomationProperties.Name="Riapri i programmi chiusi alla fine" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Changed" Unchecked="Option_Changed" />
+              </Grid>
+              <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Name="SavedText" Style="{StaticResource Sub}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Name="DeleteButton" Style="{StaticResource Ghost}" Padding="12,5" Content="Elimina questo profilo" Click="Delete_Click" />
+              </Grid>
             </StackPanel>
           </StackPanel>
         </Border>
 
-        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16">
+        <!-- 4. Anteprima e applica -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,18">
           <StackPanel>
-            <TextBlock Text="Anteprima: cosa succede se applichi il profilo" Style="{StaticResource H2}" />
-            <ItemsControl Name="PlanList" Margin="0,6,0,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,3,0,0" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <ItemsControl Name="PlanSkipped" Margin="0,4,0,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding}" TextWrapping="Wrap" Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,0" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Name="NeverText" Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
-            <Button Name="ApplyButton" HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource Primary}" Padding="18,9" Content="Applica profilo" Click="Apply_Click" />
-            <TextBlock Name="ApplyResult" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNum}"><TextBlock Text="4" Style="{StaticResource StepNumText}" /></Border>
+              <TextBlock Text="Controlla e applica" Style="{StaticResource H2}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Margin="38,0,0,0">
+              <TextBlock Text="Premendo «Applica» succede questo:" Margin="0,8,0,0" />
+              <ItemsControl Name="PlanList" Margin="0,4,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,3,0,0" FontWeight="SemiBold" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl Name="PlanSkipped" Margin="0,6,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,0" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Name="NeverText" Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
+              <TextBlock Name="ActiveText" Foreground="{DynamicResource WarnBrush}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" Text="La modalità gioco è già attiva: disattivala dalla pagina «Modalità gioco» (o dall'icona vicino all'orologio) prima di applicare un profilo." />
+              <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                <Button Name="ApplyButton" Style="{StaticResource Primary}" Padding="22,9" Content="Applica" Click="Apply_Click" />
+                <Button Margin="8,0,0,0" Style="{StaticResource Ghost}" Padding="14,7" Content="Vai alla modalità gioco" Click="GoGame_Click" />
+              </StackPanel>
+              <TextBlock Name="ApplyResult" Margin="0,10,0,0" TextWrapping="Wrap" />
+              <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap">
+                <Run Text="Vuoi sapere se il profilo aiuta davvero? Registra il gioco prima e dopo e confronta in " /><Hyperlink Click="GoFps_Click" Foreground="{DynamicResource AccentTextBrush}">Confronto FPS</Hyperlink><Run Text="." />
+              </TextBlock>
+            </StackPanel>
           </StackPanel>
         </Border>
       </StackPanel>

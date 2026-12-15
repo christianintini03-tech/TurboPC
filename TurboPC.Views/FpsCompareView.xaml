@@ -1,81 +1,255 @@
 <?xml version="1.0" encoding="utf-8"?>
 <UserControl x:Class="TurboPC.Views.FpsCompareView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:TurboPC.Views">
+  <UserControl.Resources>
+    <Style x:Key="StepNum" TargetType="{x:Type Border}">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="CornerRadius" Value="13" />
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <Style x:Key="StepNumText" TargetType="{x:Type TextBlock}">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
+      <Setter Property="Margin" Value="0,10,0,4" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Foreground" Value="{DynamicResource SubBrush}" />
+    </Style>
+  </UserControl.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="32,28,32,24">
-      <TextBlock Text="Confronto FPS prima e dopo" Style="{StaticResource H1}" />
-      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Misura se una modifica migliora davvero il gioco: importa due acquisizioni dei fotogrammi fatte con PresentMon (o un CSV equivalente), una prima e una dopo la modifica, nella stessa scena e con le stesse impostazioni." />
+      <TextBlock Text="Confronto FPS" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Scopri se una modifica fa andare davvero meglio un gioco. Registri il gioco prima e dopo la modifica, TurboPC confronta i numeri e ti dice se è cambiato qualcosa." />
 
-      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16">
+      <!-- Come funziona -->
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,16">
         <StackPanel>
-          <TextBlock Text="Come fare un'acquisizione" Style="{StaticResource H2}" />
-          <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap">
-            <Run Text="TurboPC non installa e non avvia PresentMon: scaricalo tu dalla pagina ufficiale di Intel su GitHub (PresentMon è gratuito, non serve installarlo). Poi, a gioco aperto, da un Terminale:" />
-          </TextBlock>
-          <TextBox Margin="0,8,0,0" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" Text=".\PresentMon-2.3.1-x64.exe --process_name NomeGioco.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed" />
-          <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" TextWrapping="Wrap" Text="Usa il nome del file che hai scaricato e il nome del gioco come appare in Gestione attività. Se PresentMon segnala un errore di permessi, apri il Terminale come amministratore. Usa la stessa scena (meglio il benchmark integrato del gioco), la stessa durata (almeno 60 secondi) e le stesse impostazioni grafiche. Fai la modifica, poi ripeti con --output_file dopo.csv." />
-          <Button HorizontalAlignment="Left" Margin="0,10,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Apri la pagina di PresentMon" Click="OpenPresentMon_Click" />
+          <TextBlock Text="Come funziona" Style="{StaticResource H2}" />
+          <UniformGrid Columns="4" Margin="0,12,0,0">
+            <DockPanel Margin="0,0,14,0">
+              <Border Style="{StaticResource StepNum}"><TextBlock Text="1" Style="{StaticResource StepNumText}" /></Border>
+              <StackPanel>
+                <TextBlock Text="Registra «prima»" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="60 secondi di gioco, sempre nella stessa scena, mentre PresentMon registra." />
+              </StackPanel>
+            </DockPanel>
+            <DockPanel Margin="0,0,14,0">
+              <Border Style="{StaticResource StepNum}"><TextBlock Text="2" Style="{StaticResource StepNumText}" /></Border>
+              <StackPanel>
+                <TextBlock Text="Fai una sola modifica" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Per esempio un driver nuovo o un profilo di TurboPC. Una sola, così sai cosa ha fatto la differenza." />
+              </StackPanel>
+            </DockPanel>
+            <DockPanel Margin="0,0,14,0">
+              <Border Style="{StaticResource StepNum}"><TextBlock Text="3" Style="{StaticResource StepNumText}" /></Border>
+              <StackPanel>
+                <TextBlock Text="Registra «dopo»" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Stessa scena, stessa durata, stesse impostazioni grafiche." />
+              </StackPanel>
+            </DockPanel>
+            <DockPanel>
+              <Border Style="{StaticResource StepNum}"><TextBlock Text="4" Style="{StaticResource StepNumText}" /></Border>
+              <StackPanel>
+                <TextBlock Text="Confronta qui" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Carica i due file qui sotto e premi «Confronta»." />
+              </StackPanel>
+            </DockPanel>
+          </UniformGrid>
+
+          <Expander Name="HowToExpander" Margin="0,14,0,0" Header="Come registrare con PresentMon (gratuito, non va installato)">
+            <StackPanel Margin="4,4,0,4">
+              <TextBlock TextWrapping="Wrap" Margin="0,4,0,0">
+                <Run Text="a. " FontWeight="SemiBold" /><Run Text="Scarica PresentMon dalla pagina ufficiale (file " /><Run Name="PmExeRun" FontWeight="SemiBold" /><Run Text="). TurboPC non lo scarica e non lo avvia per te." />
+              </TextBlock>
+              <Button HorizontalAlignment="Left" Margin="18,6,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Apri la pagina di PresentMon" Click="OpenPresentMon_Click" />
+
+              <TextBlock TextWrapping="Wrap" Margin="0,12,0,0">
+                <Run Text="b. " FontWeight="SemiBold" /><Run Text="Scrivi il nome del gioco come appare in Gestione attività, scheda «Dettagli» (per esempio RainbowSix.exe):" />
+              </TextBlock>
+              <TextBox Name="GameExeBox" Margin="18,6,0,0" MaxWidth="320" HorizontalAlignment="Left" Width="320" AutomationProperties.Name="Nome del processo del gioco" TextChanged="GameExe_Changed" />
+
+              <TextBlock TextWrapping="Wrap" Margin="0,12,0,0">
+                <Run Text="c. " FontWeight="SemiBold" /><Run Text="Apri il gioco nella scena da misurare. Nella cartella di PresentMon fai clic destro su uno spazio vuoto, «Apri nel Terminale», incolla il comando e premi Invio. Dopo 5 secondi registra per 60 secondi e si chiude da solo." />
+              </TextBlock>
+              <Grid Margin="18,8,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Prima:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource SubBrush}" />
+                <TextBox Grid.Column="1" Name="CmdBeforeBox" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
+                <Button Grid.Column="2" Margin="8,0,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Copia" Tag="before" Click="CopyCmd_Click" />
+                <TextBlock Grid.Row="1" Text="Dopo:" VerticalAlignment="Center" Margin="0,8,10,0" Foreground="{DynamicResource SubBrush}" />
+                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Name="CmdAfterBox" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
+                <Button Grid.Row="1" Grid.Column="2" Margin="8,8,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Copia" Tag="after" Click="CopyCmd_Click" />
+              </Grid>
+              <TextBlock Name="CopyStatus" Style="{StaticResource Sub}" FontSize="12" Margin="18,6,0,0" />
+              <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap" Text="I file prima.csv e dopo.csv vengono salvati nella cartella di PresentMon. Se compare un errore di permessi, apri il Terminale come amministratore. PresentMon legge i dati da Windows: non entra nel gioco." />
+            </StackPanel>
+          </Expander>
         </StackPanel>
       </Border>
 
-      <Grid Margin="0,0,0,12">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="12" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <local:CapturePanel x:Name="BeforePanel" Title="Prima" />
-        <local:CapturePanel x:Name="AfterPanel" Grid.Column="2" Title="Dopo" />
-      </Grid>
-
-      <Button Name="CompareButton" HorizontalAlignment="Left" Style="{StaticResource Primary}" Padding="18,9" Content="Confronta" IsEnabled="False" Click="Compare_Click" Margin="0,0,0,12" />
-
-      <Border Name="ResultCard" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,16" Visibility="Collapsed">
+      <!-- Le registrazioni -->
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,18">
         <StackPanel>
-          <TextBlock Text="Risultato" Style="{StaticResource H2}" />
-          <Border Name="VerdictBox" CornerRadius="10" Padding="14,10" Margin="0,8,0,0" Background="{DynamicResource BadgeBgBrush}">
-            <TextBlock Name="VerdictText" TextWrapping="Wrap" />
-          </Border>
-          <ItemsControl Name="ProblemList" Margin="0,8,0,0">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" FontSize="12.5" Margin="0,3,0,0" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Grid Margin="0,12,0,4">
+          <TextBlock Text="Le tue due registrazioni" Style="{StaticResource H2}" />
+          <Grid Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="100" />
-              <ColumnDefinition Width="100" />
-              <ColumnDefinition Width="100" />
+              <ColumnDefinition Width="12" />
+              <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Misura" Style="{StaticResource StatLabel}" />
-            <TextBlock Grid.Column="1" Text="Prima" TextAlignment="Right" Style="{StaticResource StatLabel}" />
-            <TextBlock Grid.Column="2" Text="Dopo" TextAlignment="Right" Style="{StaticResource StatLabel}" />
-            <TextBlock Grid.Column="3" Text="Variazione" TextAlignment="Right" Style="{StaticResource StatLabel}" />
+            <local:CapturePanel x:Name="BeforePanel" Title="Prima della modifica" Hint="Il file registrato com'era il PC prima (per esempio prima.csv)." />
+            <local:CapturePanel x:Name="AfterPanel" Grid.Column="2" Title="Dopo la modifica" Hint="Il file registrato dopo la modifica (per esempio dopo.csv)." />
           </Grid>
-          <ItemsControl Name="MetricList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,3,0,3">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="100" />
-                    <ColumnDefinition Width="100" />
-                    <ColumnDefinition Width="100" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Text="{Binding Before}" TextAlignment="Right" Foreground="{DynamicResource SubBrush}" />
-                  <TextBlock Grid.Column="2" Text="{Binding After}" TextAlignment="Right" />
-                  <TextBlock Grid.Column="3" Text="{Binding Change}" TextAlignment="Right" FontWeight="SemiBold" Foreground="{Binding ChangeBrush}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Style="{StaticResource Sub}" FontSize="11.5" Margin="0,10,0,0" TextWrapping="Wrap" Text="1% low = FPS medio dell'1% dei fotogrammi più lenti. Le variazioni sotto il 3% sono nella normale variabilità tra due prove. Il confronto è salvato nella cronologia qui sotto." />
+
+          <TextBlock Text="Dettagli della prova" FontWeight="SemiBold" Margin="0,18,0,0" />
+          <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Text="Valgono per entrambe le registrazioni: gioco, risoluzione e preset devono essere uguali, altrimenti il confronto non dice niente. Servono anche a ritrovare la prova nella cronologia." />
+          <UniformGrid Columns="2" Margin="0,2,0,0">
+            <StackPanel Margin="0,0,10,0">
+              <TextBlock Text="Gioco" Style="{StaticResource FieldLabel}" />
+              <TextBox Name="GameBox" AutomationProperties.Name="Gioco" />
+            </StackPanel>
+            <StackPanel Margin="10,0,0,0">
+              <TextBlock Text="Cosa hai cambiato tra prima e dopo" Style="{StaticResource FieldLabel}" />
+              <TextBox Name="NoteBox" AutomationProperties.Name="Cosa hai cambiato" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,0">
+              <TextBlock Text="Risoluzione" Style="{StaticResource FieldLabel}" />
+              <TextBox Name="ResolutionBox" AutomationProperties.Name="Risoluzione" ToolTip="Per esempio 1920x1080 o 2560x1440. Precompilata con quella dello schermo principale." />
+            </StackPanel>
+            <StackPanel Margin="10,0,0,0">
+              <TextBlock Text="Preset grafico" Style="{StaticResource FieldLabel}" />
+              <ComboBox Name="PresetBox" AutomationProperties.Name="Preset grafico">
+                <ComboBoxItem Content="Basso" />
+                <ComboBoxItem Content="Medio" />
+                <ComboBoxItem Content="Alto" />
+                <ComboBoxItem Content="Molto alto" />
+                <ComboBoxItem Content="Ultra" />
+                <ComboBoxItem Content="Personalizzato" />
+              </ComboBox>
+            </StackPanel>
+          </UniformGrid>
+          <Expander Margin="0,12,0,0">
+            <Expander.Header>
+              <TextBlock Name="SystemSummary" TextWrapping="Wrap" />
+            </Expander.Header>
+            <StackPanel Margin="4,0,0,4">
+              <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="TurboPC li legge adesso. Se una registrazione è di un altro giorno (per esempio prima di aggiornare il driver), correggi il valore di quella registrazione." />
+              <UniformGrid Columns="2">
+                <StackPanel Margin="0,0,10,0">
+                  <TextBlock Text="Windows, prima" Style="{StaticResource FieldLabel}" />
+                  <TextBox Name="BuildBeforeBox" AutomationProperties.Name="Build di Windows prima" />
+                  <TextBlock Text="Driver video, prima" Style="{StaticResource FieldLabel}" />
+                  <TextBox Name="DriverBeforeBox" AutomationProperties.Name="Driver video prima" />
+                </StackPanel>
+                <StackPanel Margin="10,0,0,0">
+                  <TextBlock Text="Windows, dopo" Style="{StaticResource FieldLabel}" />
+                  <TextBox Name="BuildAfterBox" AutomationProperties.Name="Build di Windows dopo" />
+                  <TextBlock Text="Driver video, dopo" Style="{StaticResource FieldLabel}" />
+                  <TextBox Name="DriverAfterBox" AutomationProperties.Name="Driver video dopo" />
+                </StackPanel>
+              </UniformGrid>
+            </StackPanel>
+          </Expander>
+
+          <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+            <Button Name="CompareButton" Style="{StaticResource Primary}" Padding="22,9" Content="Confronta" IsEnabled="False" Click="Compare_Click" />
+            <TextBlock Name="CompareHint" Style="{StaticResource Sub}" VerticalAlignment="Center" Margin="12,0,0,0" Text="Carica prima i due file." />
+          </StackPanel>
         </StackPanel>
       </Border>
 
+      <!-- Risultato -->
+      <Border Name="ResultCard" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,18" Visibility="Collapsed">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Name="OutcomeIcon" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Name="OutcomeTitle" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock Name="VerdictText" Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+          <UniformGrid Name="Tiles" Columns="2" Margin="0,14,0,0">
+            <Border Margin="0,0,6,0" CornerRadius="10" Padding="16,12" Background="{DynamicResource BadgeBgBrush}">
+              <StackPanel>
+                <TextBlock Text="FPS medi" Style="{StaticResource StatLabel}" />
+                <TextBlock Name="AvgValues" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" />
+                <TextBlock Name="AvgChange" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Text="Quanto è fluido il gioco in media." />
+              </StackPanel>
+            </Border>
+            <Border Margin="6,0,0,0" CornerRadius="10" Padding="16,12" Background="{DynamicResource BadgeBgBrush}">
+              <StackPanel>
+                <TextBlock Text="1% low" Style="{StaticResource StatLabel}" />
+                <TextBlock Name="LowValues" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" />
+                <TextBlock Name="LowChange" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Text="Quanto è fluido nei momenti peggiori: sono gli scatti che senti. Spesso conta più della media." />
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+
+          <StackPanel Name="ProblemPanel" Margin="0,14,0,0">
+            <TextBlock Text="Da controllare" FontWeight="SemiBold" />
+            <ItemsControl Name="ProblemList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" FontSize="12.5" Margin="0,4,0,0" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <Expander Margin="0,14,0,0" Header="Tutti i numeri">
+            <StackPanel Margin="4,0,0,0">
+              <Grid Margin="0,6,0,4">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="100" />
+                  <ColumnDefinition Width="100" />
+                  <ColumnDefinition Width="100" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Misura" Style="{StaticResource StatLabel}" />
+                <TextBlock Grid.Column="1" Text="Prima" TextAlignment="Right" Style="{StaticResource StatLabel}" />
+                <TextBlock Grid.Column="2" Text="Dopo" TextAlignment="Right" Style="{StaticResource StatLabel}" />
+                <TextBlock Grid.Column="3" Text="Variazione" TextAlignment="Right" Style="{StaticResource StatLabel}" />
+              </Grid>
+              <ItemsControl Name="MetricList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,3,0,3">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="100" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Text="{Binding Before}" TextAlignment="Right" Foreground="{DynamicResource SubBrush}" />
+                      <TextBlock Grid.Column="2" Text="{Binding After}" TextAlignment="Right" />
+                      <TextBlock Grid.Column="3" Text="{Binding Change}" TextAlignment="Right" FontWeight="SemiBold" Foreground="{Binding ChangeBrush}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Style="{StaticResource Sub}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap" Text="Tempi in millisecondi: più bassi è meglio. 0,1% low = media dello 0,1% dei fotogrammi più lenti. Scatti = fotogrammi lunghi più del doppio del normale. Le variazioni sotto il 3% sono la normale differenza tra due prove." />
+            </StackPanel>
+          </Expander>
+          <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap" Text="Per esserne sicuro ripeti ogni registrazione 2 o 3 volte: se il risultato si ripete, la differenza è reale. Il confronto è salvato qui sotto." />
+        </StackPanel>
+      </Border>
+
+      <!-- Cronologia -->
       <Border Style="{StaticResource Card}" Padding="20,14,20,16">
         <StackPanel>
           <TextBlock Text="Confronti salvati" Style="{StaticResource H2}" />

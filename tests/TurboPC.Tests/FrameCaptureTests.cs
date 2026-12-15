@@ -401,4 +401,38 @@ public class FrameCaptureTests : IDisposable
 		Assert.Equal(125.0, c.Stats.AverageFps, 3);
 		Assert.Equal(0, c.SkippedRows);
 	}
+
+	[Fact]
+	public void Esito_in_breve()
+	{
+		Assert.Equal(ComparisonOutcome.Better, CaptureComparison.Compare(Cap(10.0, 6000), Cap(9.0, 6600)).Outcome);
+		Assert.Equal(ComparisonOutcome.Worse, CaptureComparison.Compare(Cap(10.0, 6000), Cap(12.0, 5000)).Outcome);
+		Assert.Equal(ComparisonOutcome.Same, CaptureComparison.Compare(Cap(10.0, 6000), Cap(10.1, 5940)).Outcome);
+		// FPS medi su (frame normali più veloci) ma 1% low giù (scatti più lunghi): risultato misto.
+		CaptureComparison mixed = CaptureComparison.Compare(Cap(10.0, 6000, slow: 60, slowMs: 20), Cap(8.0, 7500, slow: 75, slowMs: 40));
+		Assert.Equal(ComparisonOutcome.Mixed, mixed.Outcome);
+		Assert.Equal("In parte meglio, in parte peggio", mixed.Headline);
+		CaptureComparison blocked = CaptureComparison.Compare(Cap(10.0, 6000), Cap(9.0, 6600, Info(res: "1920x1080")));
+		Assert.Equal(ComparisonOutcome.NotComparable, blocked.Outcome);
+		Assert.StartsWith("Le due registrazioni non sono confrontabili", blocked.Headline);
+	}
+
+	[Theory]
+	[InlineData("RainbowSix", "RainbowSix.exe")]
+	[InlineData("RainbowSix.exe", "RainbowSix.exe")]
+	[InlineData("\"C:\\Giochi\\R6\\RainbowSix.EXE\"", "RainbowSix.EXE")]
+	[InlineData("", "NomeGioco.exe")]
+	[InlineData("  ", "NomeGioco.exe")]
+	public void Nome_del_gioco_per_PresentMon(string input, string expected)
+	{
+		Assert.Equal(expected, PresentMonCommand.GameExe(input));
+	}
+
+	[Fact]
+	public void Comando_PresentMon_pronto_da_incollare()
+	{
+		Assert.Equal(".\\" + PresentMonCommand.Exe + " --process_name RainbowSix.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed", PresentMonCommand.Build("RainbowSix", "prima.csv"));
+		Assert.Contains("--process_name \"My Game.exe\"", PresentMonCommand.Build("My Game", "dopo.csv"));
+		Assert.Contains("--timed 90", PresentMonCommand.Build("x", "a.csv", 90));
+	}
 }

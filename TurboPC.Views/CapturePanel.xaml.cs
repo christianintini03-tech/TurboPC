@@ -7,7 +7,7 @@ using TurboPC.Core;
 
 namespace TurboPC.Views;
 
-/// <summary>Metà della pagina di confronto: un'acquisizione («prima» o «dopo») e i dati della prova.</summary>
+/// <summary>Una delle due registrazioni del confronto («prima» o «dopo»): scelta del file e numeri principali.</summary>
 public partial class CapturePanel : UserControl
 {
 	private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
@@ -27,51 +27,17 @@ public partial class CapturePanel : UserControl
 		set => PanelTitle.Text = value;
 	}
 
-	/// <summary>Riempie i campi di Windows e driver con i valori di adesso (solo se vuoti).</summary>
-	public void Prefill(string build, string driver)
+	public string Hint
 	{
-		if (BuildBox.Text.Length == 0)
-		{
-			BuildBox.Text = build;
-		}
-		if (DriverBox.Text.Length == 0)
-		{
-			DriverBox.Text = driver;
-		}
+		get => PanelHint.Text;
+		set => PanelHint.Text = value;
 	}
-
-	/// <summary>Copia gioco, risoluzione e preset dall'altra prova, se qui sono vuoti.</summary>
-	public void CopyFrom(CapturePanel other)
-	{
-		if (GameBox.Text.Length == 0)
-		{
-			GameBox.Text = other.GameBox.Text;
-		}
-		if (ResolutionBox.Text.Length == 0)
-		{
-			ResolutionBox.Text = other.ResolutionBox.Text;
-		}
-		if (PresetBox.Text.Length == 0)
-		{
-			PresetBox.Text = other.PresetBox.Text;
-		}
-	}
-
-	public CaptureInfo ReadInfo() => new CaptureInfo
-	{
-		Game = GameBox.Text.Trim(),
-		Resolution = ResolutionBox.Text.Trim(),
-		Preset = PresetBox.Text.Trim(),
-		WindowsBuild = BuildBox.Text.Trim(),
-		Driver = DriverBox.Text.Trim(),
-		Note = NoteBox.Text.Trim()
-	};
 
 	private void Choose_Click(object sender, RoutedEventArgs e)
 	{
 		var dlg = new Microsoft.Win32.OpenFileDialog
 		{
-			Title = "Scegli l'acquisizione «" + Title.ToLowerInvariant() + "» (CSV di PresentMon)",
+			Title = Title + ": scegli il file CSV registrato con PresentMon",
 			Filter = "File CSV (*.csv)|*.csv|Tutti i file (*.*)|*.*"
 		};
 		if (dlg.ShowDialog(Window.GetWindow(this)) != true)
@@ -81,21 +47,21 @@ public partial class CapturePanel : UserControl
 		try
 		{
 			Capture = FrameCaptureReader.Load(dlg.FileName);
-			FileText.Text = Capture.SourceFile + "  •  " + Capture.Format + (Capture.Application.Length > 0 ? "  •  " + Capture.Application : "");
 			FrameStats s = Capture.Stats;
-			StatsText.Text = s.AverageFps.ToString("0.0", It) + " FPS medi, 1% low " + s.OnePercentLowFps.ToString("0.0", It) + "  •  " + s.Frames.ToString("N0", It) + " fotogrammi in " + s.DurationSeconds.ToString("0.0", It) + " s";
+			FpsText.Text = s.AverageFps.ToString("0", It);
+			LowText.Text = "1% low (momenti peggiori): " + s.OnePercentLowFps.ToString("0", It) + " FPS";
+			FileText.Text = Capture.SourceFile + "  •  " + s.DurationSeconds.ToString("0", It) + " secondi, " + s.Frames.ToString("N0", It) + " fotogrammi"
+				+ (Capture.Application.Length > 0 ? "  •  " + Capture.Application : "");
 			WarningList.ItemsSource = Capture.Warnings;
-			if (GameBox.Text.Length == 0 && Capture.Application.Length > 0)
-			{
-				GameBox.Text = System.IO.Path.GetFileNameWithoutExtension(Capture.Application);
-			}
+			EmptyState.Visibility = Visibility.Collapsed;
+			LoadedState.Visibility = Visibility.Visible;
 		}
 		catch (Exception ex)
 		{
 			Capture = null;
-			FileText.Text = System.IO.Path.GetFileName(dlg.FileName);
-			StatsText.Text = "";
-			WarningList.ItemsSource = new List<string> { "File non utilizzabile: " + ex.Message };
+			EmptyState.Visibility = Visibility.Visible;
+			LoadedState.Visibility = Visibility.Collapsed;
+			WarningList.ItemsSource = new List<string> { System.IO.Path.GetFileName(dlg.FileName) + " non si può usare: " + ex.Message };
 		}
 		Changed?.Invoke();
 	}

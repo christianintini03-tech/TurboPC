@@ -233,4 +233,40 @@ public class GameProfileTests : IDisposable
 		var env = new GameEnvironment { MonitorName = "LG", RefreshHz = hz, MaxRefreshHz = max };
 		Assert.Equal(advice, ProfileAdvisor.Advise(env, null, Array.Empty<GameCandidate>(), null, Now).Count == 1);
 	}
+
+	[Fact]
+	public void Aprire_un_profilo_nuovo_non_scrive_niente()
+	{
+		var store = new GameProfileStore(_file);
+		Assert.Null(store.Find("RainbowSix"));
+		GameProfile p = GameProfileStore.New("RainbowSix.exe", "Rainbow Six Siege");
+		Assert.Equal("RainbowSix", p.Exe);
+		Assert.Equal("Rainbow Six Siege", p.DisplayName);
+		Assert.False(p.BoostRam || p.PauseUpdates || p.Power);
+		Assert.False(File.Exists(_file)); // si salva solo alla prima scelta
+		store.Save(p);
+		Assert.NotNull(store.Find("RAINBOWSIX.exe"));
+	}
+
+	[Fact]
+	public void Elenco_dei_giochi_profili_e_finestre_aperte()
+	{
+		var saved = new[] { new GameProfile { Exe = "RainbowSix", DisplayName = "RainbowSix" }, new GameProfile { Exe = "cs2", DisplayName = "cs2" } };
+		var windows = new[]
+		{
+			("RainbowSix", "Rainbow Six Siege"),
+			("explorer", "Esplora file"),
+			("steam", "Steam"),          // launcher: protetto, non è il gioco
+			("sunshine", "Sunshine"),    // protetto
+			("Valorant", "VALORANT"),
+			("Valorant", "VALORANT"),    // stesso programma due volte
+			("TurboPC", "TurboPC")
+		};
+		List<GameChoice> list = GameChoices.Build(saved, windows);
+		Assert.Equal(new[] { "RainbowSix", "Valorant", "cs2" }, list.Select((GameChoice c) => c.Exe));
+		Assert.Contains("Rainbow Six Siege", list[0].Label);
+		Assert.Contains("profilo salvato, aperto adesso", list[0].Label);
+		Assert.True(list[1].Running && !list[1].Saved);
+		Assert.True(list[2].Saved && !list[2].Running);
+	}
 }

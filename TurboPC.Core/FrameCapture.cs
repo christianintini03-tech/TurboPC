@@ -322,6 +322,15 @@ public sealed record MetricDelta(string Name, double Before, double After, doubl
 	public bool Improved => HigherIsBetter ? After > Before : After < Before;
 }
 
+public enum ComparisonOutcome
+{
+	NotComparable,
+	Same,
+	Better,
+	Worse,
+	Mixed
+}
+
 /// <summary>Confronto tra un'acquisizione «prima» e una «dopo».</summary>
 public sealed class CaptureComparison
 {
@@ -340,6 +349,19 @@ public sealed class CaptureComparison
 	public bool Comparable => Blocking.Count == 0;
 
 	public string Verdict { get; init; } = "";
+
+	/// <summary>Esito in breve, per il titolo del risultato.</summary>
+	public ComparisonOutcome Outcome { get; init; }
+
+	/// <summary>Titolo del risultato in poche parole (per esempio «Meglio»).</summary>
+	public string Headline => Outcome switch
+	{
+		ComparisonOutcome.Better => "Meglio dopo la modifica",
+		ComparisonOutcome.Worse => "Peggio dopo la modifica",
+		ComparisonOutcome.Mixed => "In parte meglio, in parte peggio",
+		ComparisonOutcome.Same => "Nessuna differenza misurabile",
+		_ => "Le due registrazioni non sono confrontabili"
+	};
 
 	/// <summary>Sotto questa variazione (in %) la differenza è considerata nel margine di variabilità tra due prove.</summary>
 	public const double NoisePercent = 3.0;
@@ -404,6 +426,7 @@ public sealed class CaptureComparison
 		}
 
 		string verdict;
+		ComparisonOutcome outcome = ComparisonOutcome.NotComparable;
 		if (blocking.Count > 0)
 		{
 			verdict = "Le due acquisizioni non sono confrontabili: " + string.Join(" ", blocking);
@@ -414,6 +437,9 @@ public sealed class CaptureComparison
 			MetricDelta low = metrics[1];
 			bool avgNoise = Math.Abs(avg.ChangePercent) < NoisePercent;
 			bool lowNoise = Math.Abs(low.ChangePercent) < NoisePercent;
+			bool better = (!avgNoise && avg.Improved) || (!lowNoise && low.Improved);
+			bool worse = (!avgNoise && !avg.Improved) || (!lowNoise && !low.Improved);
+			outcome = better && worse ? ComparisonOutcome.Mixed : better ? ComparisonOutcome.Better : worse ? ComparisonOutcome.Worse : ComparisonOutcome.Same;
 			if (avgNoise && lowNoise)
 			{
 				verdict = "Nessuna differenza misurabile: FPS medi e 1% low cambiano meno del " + NoisePercent + "%, che è la normale variabilità tra due prove.";
@@ -429,6 +455,35 @@ public sealed class CaptureComparison
 			}
 			verdict += " Per esserne sicuro ripeti ogni prova almeno 3 volte.";
 		}
-		return new CaptureComparison { Before = before, After = after, Metrics = metrics, Blocking = blocking, Warnings = warnings, Verdict = verdict };
+		return new CaptureComparison { Before = before, After = after, Metrics = metrics, Blocking = blocking, Warnings = warnings, Verdict = verdict, Outcome = outcome };
+	}
+}
+
+/// <summary>Comandi pronti da incollare per registrare con PresentMon (TurboPC non lo scarica e non lo avvia).</summary>
+public static class PresentMonCommand
+{
+	/// <summary>Nome del file scaricato dalla pagina ufficiale (versione corrente al momento della scrittura).</summary>
+	public const string Exe = "PresentMon-2.3.1-x64.exe";
+
+	public const string ReleasesPage = "https://github.com/GameTechDev/PresentMon/releases";
+
+	/// <summary>Nome del processo del gioco con «.exe» («RainbowSix» → «RainbowSix.exe»); un segnaposto se vuoto.</summary>
+	public static string GameExe(string? game)
+	{
+		string g = (game ?? "").Trim().Trim('"');
+		g = g.Length == 0 ? "" : System.IO.Path.GetFileName(g);
+		if (g.Length == 0)
+		{
+			return "NomeGioco.exe";
+		}
+		return g.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? g : g + ".exe";
+	}
+
+	/// <summary>Comando completo: aspetta 5 secondi, registra per «seconds» secondi e si chiude da solo.</summary>
+	public static string Build(string? game, string outputFile, int seconds = 60)
+	{
+		string exe = GameExe(game);
+		string quoted = exe.Contains(' ') ? "\"" + exe + "\"" : exe;
+		return ".\\" + Exe + " --process_name " + quoted + " --output_file " + outputFile + " --delay 5 --timed " + seconds + " --terminate_after_timed";
 	}
 }

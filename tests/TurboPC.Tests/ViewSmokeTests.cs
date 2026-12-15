@@ -46,7 +46,8 @@ public class ViewSmokeTests
 			Assert.NotNull(new SlowdownView());
 			Assert.NotNull(new FpsCompareView());
 			Assert.NotNull(new GameProfilesView());
-			var panel = new CapturePanel { Title = "Prima" };
+			var panel = new CapturePanel { Title = "Prima", Hint = "file prima" };
+			Assert.Equal("file prima", panel.Hint);
 			Assert.Equal("Prima", panel.Title);
 		});
 	}
