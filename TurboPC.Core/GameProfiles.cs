@@ -325,6 +325,26 @@ public static class GameChoices
 		return list.OrderByDescending((GameChoice c) => c.Saved && c.Running).ThenByDescending((GameChoice c) => c.Running).ToList();
 	}
 
+	/// <summary>
+	/// Il gioco da scegliere da solo, solo se non ci sono dubbi: un profilo salvato con il gioco aperto, l'unico programma aperto,
+	/// oppure (nessun programma aperto) l'unico profilo salvato. Altrimenti null: sceglie l'utente.
+	/// </summary>
+	public static GameChoice? AutoPick(IReadOnlyList<GameChoice> list)
+	{
+		GameChoice? savedRunning = list.FirstOrDefault((GameChoice c) => c.Saved && c.Running);
+		if (savedRunning != null)
+		{
+			return savedRunning;
+		}
+		List<GameChoice> running = list.Where((GameChoice c) => c.Running).ToList();
+		if (running.Count == 1)
+		{
+			return running[0];
+		}
+		List<GameChoice> saved = list.Where((GameChoice c) => c.Saved).ToList();
+		return running.Count == 0 && saved.Count == 1 ? saved[0] : null;
+	}
+
 	/// <summary>Programmi aperti con una finestra visibile (nome del processo e titolo della finestra).</summary>
 	public static List<(string Name, string Title)> OpenWindows()
 	{

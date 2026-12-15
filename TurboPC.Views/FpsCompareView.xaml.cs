@@ -153,18 +153,25 @@ public partial class FpsCompareView : UserControl, IPage
 		try
 		{
 			List<(string Name, string Title)> windows = await Task.Run(GameChoices.OpenWindows);
-			list = GameChoices.Build(Array.Empty<GameProfile>(), windows);
+			List<GameProfile> profiles = await Task.Run(() => new GameProfileStore().Load());
+			// Solo i programmi aperti: si registra un gioco in esecuzione. Quelli con un profilo salvato vengono prima.
+			list = GameChoices.Build(profiles, windows).Where((GameChoice c) => c.Running).ToList();
 		}
 		catch
 		{
 			list = new List<GameChoice>();
 		}
+		_refreshing = true;
 		GamePick.ItemsSource = list;
-		// Scelta automatica: il gioco di prima se è ancora aperto, altrimenti il primo dell'elenco.
-		GamePick.SelectedItem = list.FirstOrDefault((GameChoice c) => c.Exe.Equals(previous, StringComparison.OrdinalIgnoreCase)) ?? list.FirstOrDefault();
+		// Il gioco di prima se è ancora aperto; altrimenti sceglie da solo solo se non ci sono dubbi.
+		GamePick.SelectedItem = list.FirstOrDefault((GameChoice c) => c.Exe.Equals(previous, StringComparison.OrdinalIgnoreCase)) ?? GameChoices.AutoPick(list);
+		_refreshing = false;
+		GamePick_Changed(GamePick, null);
 		GameHint.Text = list.Count == 0
-			? "Nessun gioco aperto: apri il gioco e premi «Aggiorna elenco»."
-			: "L'elenco mostra i programmi aperti con una finestra. Se il gioco non c'è, aprilo e premi «Aggiorna elenco».";
+			? "Nessun programma aperto: apri il gioco e premi «Aggiorna elenco»."
+			: GamePick.SelectedItem == null
+				? "Scegli il gioco dall'elenco dei programmi aperti. Se non c'è, aprilo e premi «Aggiorna elenco»."
+				: "Scelto da solo tra i programmi aperti. Non è il gioco giusto? Scegline un altro dall'elenco.";
 		UpdateRecordButtons();
 	}
 
@@ -173,13 +180,28 @@ public partial class FpsCompareView : UserControl, IPage
 		await RefreshGames();
 	}
 
-	private void GamePick_Changed(object sender, SelectionChangedEventArgs e)
+	private bool _refreshing;
+
+	/// <summary>Il gioco scelto per ultimo: il campo «Gioco» dei dettagli si aggiorna solo se non l'ha cambiato l'utente.</summary>
+	private string _pickedGame = "";
+
+	private void GamePick_Changed(object sender, SelectionChangedEventArgs? e)
 	{
-		if (GamePick.SelectedItem is GameChoice c)
+		if (_refreshing)
 		{
-			// Lo stesso nome va nei dettagli della prova e nei comandi a mano.
-			GameBox.Text = c.Exe;
-			GameExeBox.Text = c.Exe;
+			return;
+		}
+		if (GamePick.SelectedItem is GameChoice c && !c.Exe.Equals(_pickedGame, StringComparison.OrdinalIgnoreCase))
+		{
+			if (GameBox.Text.Length == 0 || GameBox.Text == _pickedGame)
+			{
+				GameBox.Text = c.Exe;
+			}
+			if (GameExeBox.Text.Length == 0 || GameExeBox.Text == _pickedGame)
+			{
+				GameExeBox.Text = c.Exe;
+			}
+			_pickedGame = c.Exe;
 		}
 		UpdateRecordButtons();
 	}
@@ -211,19 +233,36 @@ public partial class FpsCompareView : UserControl, IPage
 		{
 			return;
 		}
+		// Da qui i pulsanti sono bloccati: un doppio clic non avvia due registrazioni.
+		_recording = new CancellationTokenSource();
+		UpdateRecordButtons();
+		void Abort()
+		{
+			_recording?.Dispose();
+			_recording = null;
+			UpdateRecordButtons();
+		}
+		// La firma si ricontrolla adesso, subito prima dell'avvio: il file sta in una cartella dove si può scrivere.
+		string pmPath = _pm.Path;
+		PresentMonExe pm = await Task.Run(() => PresentMonRecorder.Describe(pmPath));
+		if (!pm.Usable)
+		{
+			Abort();
+			SetPresentMon(pm);
+			return;
+		}
 		if (!await Task.Run(() => PresentMonRecorder.IsRunning(game.Exe)))
 		{
+			Abort();
 			SetStatus(game.Exe + " non è più aperto: apri il gioco e premi «Aggiorna elenco».", "WarnBrush");
 			return;
 		}
 		string label = before ? "prima" : "dopo";
-		_recording = new CancellationTokenSource();
-		UpdateRecordButtons();
 		StartCountdown(label);
 		RecordResult result;
 		try
 		{
-			result = await _recorder.RecordAsync(_pm.Path, game.Exe, label, RecordSeconds, _recording.Token);
+			result = await _recorder.RecordAsync(pm.Path, game.Exe, label, RecordSeconds, _recording.Token);
 		}
 		finally
 		{
@@ -235,9 +274,9 @@ public partial class FpsCompareView : UserControl, IPage
 		if (result.Ok)
 		{
 			// Il file è stato usato con successo: la prossima volta si parte da qui.
-			if (!string.Equals(AppSettings.Current.PresentMonPath, _pm.Path, StringComparison.OrdinalIgnoreCase))
+			if (!string.Equals(AppSettings.Current.PresentMonPath, pm.Path, StringComparison.OrdinalIgnoreCase))
 			{
-				AppSettings.Current.PresentMonPath = _pm.Path;
+				AppSettings.Current.PresentMonPath = pm.Path;
 				AppSettings.Current.Save();
 			}
 			FrameStats s = result.Capture!.Stats;

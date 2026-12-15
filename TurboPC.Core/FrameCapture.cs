@@ -495,5 +495,17 @@ public static class PresentMonCommand
 		return ".\\" + Exe + " " + Arguments(game, outputFile, seconds);
 	}
 
+	/// <summary>Nome della sessione di registrazione di TurboPC: così ferma solo la propria, mai quella di altri programmi.</summary>
+	public const string SessionName = "TurboPC";
+
+	/// <summary>Argomenti per la registrazione avviata da TurboPC: sessione propria (chiusa se rimasta aperta) e niente statistiche a schermo.</summary>
+	public static string AutomaticArguments(string? game, string outputFile, int seconds = 60)
+	{
+		return Arguments(game, outputFile, seconds) + " --session_name " + SessionName + " --stop_existing_session --no_console_stats";
+	}
+
+	/// <summary>Chiude la sessione di TurboPC rimasta aperta (dopo un annullamento) e poi esce.</summary>
+	public static string StopSessionArguments => "--session_name " + SessionName + " --terminate_existing_session";
+
 	private static string Quote(string s) => s.Contains(' ') ? "\"" + s + "\"" : s;
 }

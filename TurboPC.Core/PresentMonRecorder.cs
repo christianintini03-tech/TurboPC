@@ -11,26 +11,55 @@ namespace TurboPC.Core;
 /// <summary>Avvia un programma e ne aspetta la fine. Nei test si sostituisce con un finto, così non parte niente di vero.</summary>
 public interface IProcessRunner
 {
-	/// <summary>Restituisce il codice di uscita. Se <paramref name="ct"/> viene annullato, chiude il programma avviato e lancia OperationCanceledException.</summary>
-	Task<int> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct);
+	/// <summary>Restituisce il codice di uscita e l'ultima riga scritta dal programma. Se <paramref name="ct"/> viene annullato, chiude il programma avviato e lancia OperationCanceledException.</summary>
+	Task<ProcessOutcome> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct);
 }
+
+/// <summary>Come è finito un programma: codice di uscita e ultima riga non vuota che ha scritto (spesso il messaggio d'errore).</summary>
+public sealed record ProcessOutcome(int ExitCode, string LastLine);
 
 /// <summary>Avvio vero, con la finestra nascosta. Chiude solo il processo che ha avviato lui.</summary>
 public sealed class ProcessRunner : IProcessRunner
 {
-	public async Task<int> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct)
+	public async Task<ProcessOutcome> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct)
 	{
 		var psi = new ProcessStartInfo(exe, arguments)
 		{
 			UseShellExecute = false,
 			CreateNoWindow = true,
-			WorkingDirectory = workingDirectory
+			WorkingDirectory = workingDirectory,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true
 		};
-		using Process p = Process.Start(psi) ?? throw new InvalidOperationException("il programma non è partito");
+		string last = "";
+		object gate = new object();
+		void Keep(object _, DataReceivedEventArgs e)
+		{
+			// Tiene solo l'ultima riga: niente accumulo di testo in memoria.
+			if (!string.IsNullOrWhiteSpace(e.Data))
+			{
+				lock (gate)
+				{
+					last = e.Data.Trim();
+				}
+			}
+		}
+		using Process p = new Process { StartInfo = psi };
+		p.OutputDataReceived += Keep;
+		p.ErrorDataReceived += Keep;
+		if (!p.Start())
+		{
+			throw new InvalidOperationException("il programma non è partito");
+		}
+		p.BeginOutputReadLine();
+		p.BeginErrorReadLine();
 		try
 		{
 			await p.WaitForExitAsync(ct);
-			return p.ExitCode;
+			lock (gate)
+			{
+				return new ProcessOutcome(p.ExitCode, last.Length > 300 ? last.Substring(0, 300) : last);
+			}
 		}
 		catch (OperationCanceledException)
 		{
@@ -149,28 +178,27 @@ public sealed class PresentMonRecorder
 
 	/// <summary>
 	/// Avvia PresentMon, aspetta che finisca (al massimo il tempo previsto più 30 secondi) e legge il file.
-	/// «label» è «prima» o «dopo» e finisce nel nome del file.
+	/// «label» è «prima» o «dopo» e finisce nel nome del file. Usa una sessione di nome «TurboPC»:
+	/// se una registrazione viene interrotta, la sessione rimasta aperta viene chiusa subito (e comunque alla registrazione dopo).
 	/// </summary>
 	public async Task<RecordResult> RecordAsync(string presentMon, string game, string label, int seconds, CancellationToken ct, DateTime? now = null)
 	{
 		Directory.CreateDirectory(_folder);
 		string file = Path.Combine(_folder, label + "-" + (now ?? DateTime.Now).ToString("yyyyMMdd-HHmmss") + ".csv");
-		string args = PresentMonCommand.Arguments(game, file, seconds);
+		string args = PresentMonCommand.AutomaticArguments(game, file, seconds);
+		string workDir = Path.GetDirectoryName(presentMon) ?? _folder;
 		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(PresentMonCommand.DelaySeconds + seconds + 30));
 		using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
-		int exit;
+		ProcessOutcome outcome;
 		try
 		{
-			exit = await _runner.RunAsync(presentMon, args, Path.GetDirectoryName(presentMon) ?? _folder, linked.Token);
-		}
-		catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-		{
-			return new RecordResult(null, file, "PresentMon non ha finito in tempo ed è stato fermato.");
+			outcome = await _runner.RunAsync(presentMon, args, workDir, linked.Token);
 		}
 		catch (OperationCanceledException)
 		{
+			await StopSession(presentMon, workDir);
 			TryDelete(file);
-			return new RecordResult(null, file, "Registrazione annullata.");
+			return new RecordResult(null, file, ct.IsCancellationRequested ? "Registrazione annullata." : "PresentMon non ha finito in tempo ed è stato fermato.");
 		}
 		catch (Exception ex)
 		{
@@ -178,9 +206,10 @@ public sealed class PresentMonRecorder
 		}
 		if (!File.Exists(file) || new FileInfo(file).Length == 0)
 		{
-			return new RecordResult(null, file, exit != 0
-				? "PresentMon si è chiuso con un errore (codice " + exit + ") senza salvare niente. Prova la registrazione a mano per vedere il messaggio."
-				: "PresentMon non ha salvato fotogrammi di " + PresentMonCommand.GameExe(game) + ": il gioco era aperto e in primo piano?");
+			string said = outcome.LastLine.Length > 0 ? " PresentMon dice: «" + outcome.LastLine + "»." : "";
+			return new RecordResult(null, file, outcome.ExitCode != 0
+				? "PresentMon si è chiuso con un errore (codice " + outcome.ExitCode + ") senza salvare niente." + said
+				: "PresentMon non ha salvato fotogrammi di " + PresentMonCommand.GameExe(game) + ": il gioco era aperto?" + said);
 		}
 		try
 		{
@@ -191,6 +220,19 @@ public sealed class PresentMonRecorder
 		catch (Exception ex)
 		{
 			return new RecordResult(null, file, "Il file registrato non si può usare: " + ex.Message);
+		}
+	}
+
+	/// <summary>Chiude la sessione «TurboPC» rimasta aperta dopo un'interruzione (al massimo 10 secondi, errori ignorati).</summary>
+	private async Task StopSession(string presentMon, string workDir)
+	{
+		try
+		{
+			using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+			await _runner.RunAsync(presentMon, PresentMonCommand.StopSessionArguments, workDir, limit.Token);
+		}
+		catch
+		{
 		}
 	}
 

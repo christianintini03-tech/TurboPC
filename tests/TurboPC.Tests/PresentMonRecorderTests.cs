@@ -40,11 +40,18 @@ public class PresentMonRecorderTests : IDisposable
 		public string Args = "";
 		public string WorkDir = "";
 		public int Exit;
+		public string LastLine = "";
+		public List<string> Calls = new List<string>();
 		public bool WriteCsv = true;
 		public bool Hang;
 
-		public async Task<int> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct)
+		public async Task<ProcessOutcome> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct)
 		{
+			Calls.Add(arguments);
+			if (arguments.Contains("--terminate_existing_session"))
+			{
+				return new ProcessOutcome(0, "");
+			}
 			Exe = exe;
 			Args = arguments;
 			WorkDir = workingDirectory;
@@ -62,7 +69,7 @@ public class PresentMonRecorderTests : IDisposable
 				}
 				File.WriteAllText(file, sb.ToString());
 			}
-			return Exit;
+			return new ProcessOutcome(Exit, LastLine);
 		}
 
 		public static string OutputFile(string args)
@@ -88,15 +95,19 @@ public class PresentMonRecorderTests : IDisposable
 		Assert.Contains("--output_file \"" + r.File + "\"", runner.Args);
 		Assert.Contains("--process_name RainbowSix.exe", runner.Args);
 		Assert.Contains("--delay " + PresentMonCommand.DelaySeconds + " --timed 60 --terminate_after_timed", runner.Args);
+		// Sessione propria (chiusa se rimasta aperta), niente statistiche a schermo.
+		Assert.Contains("--session_name TurboPC --stop_existing_session --no_console_stats", runner.Args);
+		Assert.Single(runner.Calls);
 	}
 
 	[Fact]
 	public async Task Errori_spiegati_senza_file()
 	{
-		var rec = new PresentMonRecorder(new FakeRunner { WriteCsv = false, Exit = 5 }, _dir);
+		var rec = new PresentMonRecorder(new FakeRunner { WriteCsv = false, Exit = 5, LastLine = "error: access denied" }, _dir);
 		RecordResult r = await rec.RecordAsync("pm.exe", "RainbowSix", "prima", 60, CancellationToken.None);
 		Assert.False(r.Ok);
 		Assert.Contains("codice 5", r.Error);
+		Assert.Contains("«error: access denied»", r.Error);
 
 		rec = new PresentMonRecorder(new FakeRunner { WriteCsv = false }, _dir);
 		r = await rec.RecordAsync("pm.exe", "RainbowSix", "dopo", 60, CancellationToken.None);
@@ -106,11 +117,15 @@ public class PresentMonRecorderTests : IDisposable
 	[Fact]
 	public async Task Annullare_ferma_la_registrazione()
 	{
-		var rec = new PresentMonRecorder(new FakeRunner { Hang = true }, _dir);
+		var runner = new FakeRunner { Hang = true };
+		var rec = new PresentMonRecorder(runner, _dir);
 		using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 		RecordResult r = await rec.RecordAsync("pm.exe", "RainbowSix", "prima", 60, cts.Token);
 		Assert.False(r.Ok);
 		Assert.Equal("Registrazione annullata.", r.Error);
+		// Dopo l'interruzione chiude subito la sessione «TurboPC» rimasta aperta.
+		Assert.Equal(2, runner.Calls.Count);
+		Assert.Equal(PresentMonCommand.StopSessionArguments, runner.Calls[1]);
 	}
 
 	[Fact]

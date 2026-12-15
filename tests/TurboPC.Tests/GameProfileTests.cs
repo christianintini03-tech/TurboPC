@@ -269,4 +269,21 @@ public class GameProfileTests : IDisposable
 		Assert.True(list[1].Running && !list[1].Saved);
 		Assert.True(list[2].Saved && !list[2].Running);
 	}
+
+	[Fact]
+	public void Scelta_automatica_solo_senza_dubbi()
+	{
+		GameChoice Open(string n) => new GameChoice(n, n, false, true);
+		GameChoice Saved(string n, bool running) => new GameChoice(n, n, true, running);
+		// Due programmi aperti senza profilo (per esempio Discord e un editor): non sceglie.
+		Assert.Null(GameChoices.AutoPick(new[] { Open("Discord"), Open("Code") }));
+		Assert.Equal("RainbowSix", GameChoices.AutoPick(new[] { Open("RainbowSix") })!.Exe);
+		// Un profilo salvato con il gioco aperto vince sugli altri programmi aperti.
+		Assert.Equal("cs2", GameChoices.AutoPick(new[] { Saved("cs2", true), Open("Discord"), Open("Code") })!.Exe);
+		// Niente aperto: l'unico profilo salvato; con due profili non sceglie.
+		Assert.Equal("cs2", GameChoices.AutoPick(new[] { Saved("cs2", false) })!.Exe);
+		Assert.Null(GameChoices.AutoPick(new[] { Saved("cs2", false), Saved("RainbowSix", false) }));
+		Assert.Null(GameChoices.AutoPick(new[] { Saved("cs2", false), Open("Discord"), Open("Code") }));
+		Assert.Null(GameChoices.AutoPick(Array.Empty<GameChoice>()));
+	}
 }
