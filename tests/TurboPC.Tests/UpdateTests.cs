@@ -223,3 +223,88 @@ public class InstallerTests : IDisposable
 		Assert.False(File.Exists(_exe + ".non-partito"));
 	}
 }
+
+/// <summary>Ricerca manuale degli aggiornamenti: risposte di GitHub simulate, nessuna richiesta vera.</summary>
+public class UpdateCheckTests
+{
+	private static readonly Version Current = new Version(2, 8, 0, 0);
+	private static readonly DateTime At = new DateTime(2026, 12, 15, 10, 30, 0);
+
+	private static string Json(string tag, bool withExe = true, string exeUrl = "https://github.com/christianintini03-tech/TurboPC/releases/download/v{0}/TurboPC.exe")
+	{
+		string assets = withExe ? "[{\"name\":\"TurboPC.exe\",\"size\":65750125,\"browser_download_url\":\"" + string.Format(exeUrl, tag.TrimStart('v')) + "\"}]" : "[]";
+		return "{\"tag_name\":\"" + tag + "\",\"html_url\":\"https://github.com/christianintini03-tech/TurboPC/releases/tag/" + tag + "\",\"body\":\"Novità\",\"assets\":" + assets + "}";
+	}
+
+	[Fact]
+	public void Versione_nuova_con_exe()
+	{
+		UpdateCheck c = SelfUpdate.Interpret(200, Json("v2.9.0"), Current, At);
+		Assert.Equal(UpdateStatus.NewVersion, c.Status);
+		Assert.Equal(new Version(2, 9, 0, 0), c.Latest);
+		Assert.NotNull(c.Release);
+		Assert.EndsWith("/v2.9.0/TurboPC.exe", c.Release!.ExeUrl);
+		Assert.Equal(65750125, c.Release.Size);
+		Assert.Contains("2.9.0", c.Message);
+		Assert.Contains("ora hai 2.8.0", c.Message);
+		Assert.Equal(At, c.At);
+	}
+
+	[Fact]
+	public void Versione_nuova_senza_exe_si_offre_la_pagina()
+	{
+		UpdateCheck c = SelfUpdate.Interpret(200, Json("v2.9.0", withExe: false), Current, At);
+		Assert.Equal(UpdateStatus.NewVersion, c.Status);
+		Assert.Equal("", c.Release!.ExeUrl);
+		Assert.Contains("manca ancora l'exe", c.Message);
+	}
+
+	[Fact]
+	public void Exe_fuori_dal_progetto_non_viene_usato()
+	{
+		UpdateCheck c = SelfUpdate.Interpret(200, Json("v2.9.0", exeUrl: "https://esempio.invalid/{0}/TurboPC.exe"), Current, At);
+		Assert.Equal("", c.Release!.ExeUrl);
+	}
+
+	[Theory]
+	[InlineData("v2.8.0")]
+	[InlineData("v2.7.1")]
+	[InlineData("2.8")]
+	public void Gia_aggiornato(string tag)
+	{
+		UpdateCheck c = SelfUpdate.Interpret(200, Json(tag), Current, At);
+		Assert.Equal(UpdateStatus.UpToDate, c.Status);
+		Assert.Null(c.Release);
+		Assert.Contains("ultima versione", c.Message);
+	}
+
+	[Fact]
+	public void Quarto_numero_conta()
+	{
+		Assert.Equal(UpdateStatus.NewVersion, SelfUpdate.Interpret(200, Json("v2.8.0.1"), Current, At).Status);
+	}
+
+	[Theory]
+	[InlineData(403, "limitato")]
+	[InlineData(429, "limitato")]
+	[InlineData(404, "nessuna versione")]
+	[InlineData(500, "codice 500")]
+	public void Errori_di_GitHub_sono_spiegati(int status, string expected)
+	{
+		UpdateCheck c = SelfUpdate.Interpret(status, "{}", Current, At);
+		Assert.Equal(UpdateStatus.Failed, c.Status);
+		Assert.Null(c.Release);
+		Assert.Contains(expected, c.Message);
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("<html>errore</html>")]
+	[InlineData("{\"message\":\"x\"}")]
+	[InlineData("{\"tag_name\":\"ultima\"}")]
+	public void Risposta_illeggibile_non_dice_aggiornato(string body)
+	{
+		UpdateCheck c = SelfUpdate.Interpret(200, body, Current, At);
+		Assert.Equal(UpdateStatus.Failed, c.Status); // mai «hai già l'ultima versione» se non si è capito niente
+	}
+}

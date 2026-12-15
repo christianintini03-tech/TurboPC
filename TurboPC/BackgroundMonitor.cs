@@ -391,11 +391,28 @@ public sealed class BackgroundMonitor
 
 	// ---------- Nuova versione di TurboPC ----------
 
+	/// <summary>Esito dell'ultimo controllo (automatico o a mano), null se non è ancora stato fatto.</summary>
+	public UpdateCheck? LastCheck { get; private set; }
+
 	public async Task<ReleaseInfo?> CheckReleaseAsync()
 	{
+		return (await CheckReleaseDetailedAsync()).Release;
+	}
+
+	/// <summary>
+	/// Controlla se c'è una versione nuova. Se il controllo non riesce (niente rete, GitHub non risponde)
+	/// resta valida la versione trovata prima: il pulsante «Aggiorna» non sparisce per un problema di rete.
+	/// </summary>
+	public async Task<UpdateCheck> CheckReleaseDetailedAsync()
+	{
 		_lastReleaseCheck = DateTime.Now;
-		ReleaseInfo? release = await SelfUpdate.CheckAsync();
-		Release = release;
+		UpdateCheck check = await SelfUpdate.CheckDetailedAsync();
+		LastCheck = check;
+		if (check.Status != UpdateStatus.Failed)
+		{
+			Release = check.Release;
+		}
+		ReleaseInfo? release = check.Status == UpdateStatus.Failed ? null : check.Release;
 		ReleaseChanged?.Invoke();
 		AppSettings s = AppSettings.Current;
 		if (release != null && s.AlertUpdates && !_windowVisible())
@@ -408,6 +425,6 @@ public sealed class BackgroundMonitor
 				Alert("version", "È disponibile TurboPC " + v, "Clicca qui per aprire TurboPC e aggiornarlo: ci vuole un minuto.", null, warning: false);
 			}
 		}
-		return release;
+		return check;
 	}
 }

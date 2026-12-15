@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,6 +13,22 @@ public partial class HistoryView : UserControl, IPage, IComponentConnector
 	{
 		InitializeComponent();
 		ItemsList.ItemsSource = History.Entries;
+		// Il controllo automatico in sottofondo aggiorna il riquadro anche mentre la pagina è aperta.
+		Action onRelease = () => Dispatcher.InvokeAsync(ShowUpdateState);
+		Loaded += (object _, RoutedEventArgs _) =>
+		{
+			if (App.Monitor != null)
+			{
+				App.Monitor.ReleaseChanged += onRelease;
+			}
+		};
+		Unloaded += (object _, RoutedEventArgs _) =>
+		{
+			if (App.Monitor != null)
+			{
+				App.Monitor.ReleaseChanged -= onRelease;
+			}
+		};
 		History.Entries.CollectionChanged += (object? _, NotifyCollectionChangedEventArgs _) =>
 		{
 			UpdateEmpty();
@@ -34,6 +51,92 @@ public partial class HistoryView : UserControl, IPage, IComponentConnector
 		AlertUpd.IsChecked = s.AlertUpdates;
 		_loading = false;
 		UpdateEmpty();
+		ShowUpdateState();
+		if (CheckOnShow)
+		{
+			CheckOnShow = false;
+			_ = CheckUpdatesAsync();
+		}
+	}
+
+	// ---------- Aggiornamenti di TurboPC ----------
+
+	/// <summary>Impostato da Ctrl+K o dall'icona vicino all'orologio: alla prossima apertura la pagina controlla subito.</summary>
+	public static bool CheckOnShow { get; set; }
+
+	private bool _checking;
+
+	private void ShowUpdateState()
+	{
+		UpdVersionText.Text = "Versione installata: " + SelfUpdate.Display(SelfUpdate.Current) + ". TurboPC controlla da solo ogni 6 ore quando è aperto; qui puoi controllare subito.";
+		UpdateCheck? last = App.Monitor?.LastCheck;
+		ReleaseInfo? release = App.Monitor?.Release;
+		if (_checking)
+		{
+			UpdStatusText.Text = "Controllo su GitHub…";
+			UpdStatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+		}
+		else if (last == null)
+		{
+			UpdStatusText.Text = "Non ancora controllato.";
+			UpdStatusText.SetResourceReference(TextBlock.ForegroundProperty, "SubBrush");
+		}
+		else
+		{
+			string when = (last.At.Date == DateTime.Today ? "oggi alle " : last.At.ToString("d MMM", System.Globalization.CultureInfo.GetCultureInfo("it-IT")) + " alle ") + last.At.ToString("HH:mm");
+			UpdStatusText.Text = last.Message + "  (controllato " + when + ")";
+			UpdStatusText.SetResourceReference(TextBlock.ForegroundProperty, last.Status switch
+			{
+				UpdateStatus.NewVersion => "AccentBrush",
+				UpdateStatus.Failed => "WarnBrush",
+				_ => "OkBrush"
+			});
+		}
+		// La versione nuova trovata prima resta disponibile anche se l'ultimo controllo non è riuscito.
+		bool direct = release != null && SelfUpdate.CanInstall && release.ExeUrl.Length > 0;
+		UpdGetButton.Visibility = release != null ? Visibility.Visible : Visibility.Collapsed;
+		UpdGetButton.Content = release == null ? "" : direct ? "Installa la " + SelfUpdate.Display(release.Version) : "Scarica la " + SelfUpdate.Display(release.Version);
+		UpdHintText.Visibility = release != null && !direct ? Visibility.Visible : Visibility.Collapsed;
+		UpdHintText.Text = "Si apre la pagina di GitHub: scarica TurboPC.exe, chiudi questo TurboPC (anche dall'icona vicino all'orologio) e sostituisci il vecchio file con quello nuovo. Le impostazioni restano.";
+		UpdCheckButton.IsEnabled = !_checking && App.Monitor != null;
+	}
+
+	private void CheckUpdates_Click(object sender, RoutedEventArgs e)
+	{
+		_ = CheckUpdatesAsync();
+	}
+
+	private async System.Threading.Tasks.Task CheckUpdatesAsync()
+	{
+		if (_checking || App.Monitor == null)
+		{
+			return;
+		}
+		_checking = true;
+		ShowUpdateState();
+		try
+		{
+			await App.Monitor.CheckReleaseDetailedAsync();
+		}
+		finally
+		{
+			_checking = false;
+			ShowUpdateState();
+		}
+	}
+
+	private async void GetUpdate_Click(object sender, RoutedEventArgs e)
+	{
+		ReleaseInfo? release = App.Monitor?.Release;
+		if (release != null && Window.GetWindow(this) is MainWindow main)
+		{
+			await main.InstallUpdateAsync(release);
+		}
+	}
+
+	private void AllReleases_Click(object sender, RoutedEventArgs e)
+	{
+		Cmd.Open(SelfUpdate.ReleasesPage);
 	}
 
 	private void Background_Click(object sender, RoutedEventArgs e)

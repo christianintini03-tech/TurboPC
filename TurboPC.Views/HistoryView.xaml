@@ -15,6 +15,25 @@
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <StackPanel>
+            <TextBlock Text="Aggiornamenti di TurboPC" Style="{StaticResource H2}" />
+            <TextBlock Name="UpdVersionText" Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="UpdStatusText" Margin="0,4,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
+            <TextBlock Name="UpdHintText" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Top">
+            <Button Name="UpdCheckButton" Style="{StaticResource Primary}" Padding="14,7" Content="Cerca aggiornamenti" Click="CheckUpdates_Click" />
+            <Button Name="UpdGetButton" Style="{StaticResource Primary}" Padding="14,7" Margin="0,8,0,0" Visibility="Collapsed" Click="GetUpdate_Click" />
+            <Button Style="{StaticResource Ghost}" Padding="14,5" Margin="0,8,0,0" Content="Tutte le versioni" Click="AllReleases_Click" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel>
             <TextBlock Text="Boost intelligente" Style="{StaticResource H2}" />
             <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
               <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />

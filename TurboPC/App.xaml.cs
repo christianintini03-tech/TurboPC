@@ -12,7 +12,7 @@ namespace TurboPC;
 
 public partial class App : Application
 {
-	private const int CmdOpen = 1, CmdBoost = 2, CmdGame = 3, CmdExit = 9;
+	private const int CmdOpen = 1, CmdBoost = 2, CmdGame = 3, CmdUpdate = 4, CmdExit = 9;
 
 	private Mutex? _instance;
 
@@ -215,6 +215,7 @@ public partial class App : Application
 			new TrayMenuItem(0, ""),
 			new TrayMenuItem(CmdBoost, _boosting ? "Boost in corso…" : "Boost (libera RAM e file temporanei)", Enabled: !_boosting),
 			new TrayMenuItem(CmdGame, GameMode.RestorePending ? "Riprova ripristino (modalità gioco)" : "Modalità gioco", Checked: GameMode.IsActive && !GameMode.RestorePending, Enabled: !_gameBusy),
+			new TrayMenuItem(CmdUpdate, "Cerca aggiornamenti di TurboPC"),
 			new TrayMenuItem(0, ""),
 			new TrayMenuItem(CmdExit, "Esci da TurboPC")
 		};
@@ -232,6 +233,10 @@ public partial class App : Application
 			break;
 		case CmdGame:
 			await ToggleGameModeAsync(null);
+			break;
+		case CmdUpdate:
+			TurboPC.Views.HistoryView.CheckOnShow = true;
+			ShowMain("history");
 			break;
 		case CmdExit:
 			ExitApp();

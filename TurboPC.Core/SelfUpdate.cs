@@ -12,6 +12,19 @@ namespace TurboPC.Core;
 /// <summary>Una versione di TurboPC pubblicata su GitHub.</summary>
 public sealed record ReleaseInfo(Version Version, string Tag, string ExeUrl, long Size, string PageUrl, string Notes);
 
+public enum UpdateStatus
+{
+	UpToDate,
+	NewVersion,
+	Failed
+}
+
+/// <summary>Esito di un controllo degli aggiornamenti. Release c'è solo se Status è NewVersion.</summary>
+public sealed record UpdateCheck(UpdateStatus Status, Version? Latest, ReleaseInfo? Release, string Message, DateTime At)
+{
+	public static UpdateCheck Fail(string message, DateTime at) => new UpdateCheck(UpdateStatus.Failed, null, null, message, at);
+}
+
 /// <summary>
 /// Aggiornamento di TurboPC da GitHub: controlla l'ultima versione pubblicata, scarica TurboPC.exe
 /// accanto a quello in uso, lo sostituisce e riavvia il programma.
@@ -107,42 +120,100 @@ public static class SelfUpdate
 		return new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 	}
 
+	/// <summary>Pagina con tutte le versioni pubblicate.</summary>
+	public const string ReleasesPage = "https://github.com/" + Repo + "/releases";
+
 	/// <summary>Restituisce l'ultima versione pubblicata se è più nuova di quella in uso, altrimenti null (anche senza rete).</summary>
 	public static async Task<ReleaseInfo?> CheckAsync(CancellationToken ct = default)
 	{
+		return (await CheckDetailedAsync(ct).ConfigureAwait(false)).Release;
+	}
+
+	/// <summary>
+	/// Controllo con il risultato preciso: versione nuova, già aggiornato, oppure controllo non riuscito (e perché).
+	/// Fa una sola richiesta a GitHub, con un limite di 20 secondi.
+	/// </summary>
+	public static async Task<UpdateCheck> CheckDetailedAsync(CancellationToken ct = default)
+	{
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+		cts.CancelAfter(TimeSpan.FromSeconds(20));
 		try
 		{
 			using var req = new HttpRequestMessage(HttpMethod.Get, LatestApi);
 			req.Headers.Accept.ParseAdd("application/vnd.github+json");
-			using HttpResponseMessage resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
-			if (!resp.IsSuccessStatusCode)
-			{
-				return null;
-			}
-			using JsonDocument doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+			using HttpResponseMessage resp = await Http.SendAsync(req, cts.Token).ConfigureAwait(false);
+			string body = await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+			return Interpret((int)resp.StatusCode, body, Current, DateTime.Now);
+		}
+		catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+		{
+			return UpdateCheck.Fail("GitHub non ha risposto in tempo. Controlla la connessione e riprova.", DateTime.Now);
+		}
+		catch (HttpRequestException)
+		{
+			return UpdateCheck.Fail("Nessuna connessione a internet, oppure GitHub non è raggiungibile.", DateTime.Now);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			return UpdateCheck.Fail("Controllo non riuscito: " + ex.Message, DateTime.Now);
+		}
+	}
+
+	/// <summary>Interpreta la risposta di GitHub (senza rete: provata nei test).</summary>
+	public static UpdateCheck Interpret(int httpStatus, string? json, Version current, DateTime at)
+	{
+		if (httpStatus == 403 || httpStatus == 429)
+		{
+			return UpdateCheck.Fail("GitHub ha limitato i controlli per un po' (troppe richieste da questa rete). Riprova tra un'ora.", at);
+		}
+		if (httpStatus == 404)
+		{
+			return UpdateCheck.Fail("Su GitHub non risulta nessuna versione pubblicata.", at);
+		}
+		if (httpStatus < 200 || httpStatus >= 300)
+		{
+			return UpdateCheck.Fail("GitHub ha risposto con un errore (codice " + httpStatus + "). Riprova più tardi.", at);
+		}
+		try
+		{
+			using JsonDocument doc = JsonDocument.Parse(json ?? "");
 			JsonElement root = doc.RootElement;
-			string tag = root.GetProperty("tag_name").GetString() ?? "";
+			string tag = root.TryGetProperty("tag_name", out JsonElement t) ? t.GetString() ?? "" : "";
 			Version? latest = ParseVersion(tag);
-			if (latest == null || !IsNewer(latest, Current))
+			if (latest == null)
 			{
-				return null;
+				return UpdateCheck.Fail("La risposta di GitHub non contiene un numero di versione leggibile.", at);
+			}
+			if (!IsNewer(latest, current))
+			{
+				return new UpdateCheck(UpdateStatus.UpToDate, latest, null, "Hai già l'ultima versione (" + Display(current) + ").", at);
 			}
 			string page = root.TryGetProperty("html_url", out JsonElement h) ? h.GetString() ?? "" : "";
 			string notes = root.TryGetProperty("body", out JsonElement b) ? b.GetString() ?? "" : "";
-			foreach (JsonElement asset in root.GetProperty("assets").EnumerateArray())
+			string exeUrl = "";
+			long size = 0;
+			if (root.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
 			{
-				string name = asset.GetProperty("name").GetString() ?? "";
-				string url = asset.GetProperty("browser_download_url").GetString() ?? "";
-				if (name.Equals("TurboPC.exe", StringComparison.OrdinalIgnoreCase) && url.StartsWith(DownloadPrefix, StringComparison.Ordinal))
+				foreach (JsonElement asset in assets.EnumerateArray())
 				{
-					return new ReleaseInfo(latest, tag, url, asset.GetProperty("size").GetInt64(), page, notes);
+					string name = asset.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? "" : "";
+					string url = asset.TryGetProperty("browser_download_url", out JsonElement u) ? u.GetString() ?? "" : "";
+					if (name.Equals("TurboPC.exe", StringComparison.OrdinalIgnoreCase) && url.StartsWith(DownloadPrefix, StringComparison.Ordinal))
+					{
+						exeUrl = url;
+						size = asset.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long l) ? l : 0;
+						break;
+					}
 				}
 			}
-			return null;
+			var release = new ReleaseInfo(latest, tag, exeUrl, size, page, notes);
+			string msg = "È disponibile TurboPC " + Display(latest) + " (ora hai " + Display(current) + ")."
+				+ (exeUrl.Length == 0 ? " Nella pagina della versione manca ancora l'exe: riprova tra poco o scaricalo dalla pagina." : "");
+			return new UpdateCheck(UpdateStatus.NewVersion, latest, release, msg, at);
 		}
-		catch
+		catch (JsonException)
 		{
-			return null;
+			return UpdateCheck.Fail("La risposta di GitHub non è leggibile.", at);
 		}
 	}
 

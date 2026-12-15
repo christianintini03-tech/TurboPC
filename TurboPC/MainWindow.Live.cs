@@ -45,26 +45,12 @@ public partial class MainWindow
 		UpdateButton.Visibility = Visibility.Visible;
 	}
 
-	/// <summary>Controllo a mano (da Ctrl+K): dice anche quando non c'è niente di nuovo.</summary>
-	private async Task CheckForUpdateAsync(bool manual)
+	/// <summary>Controllo a mano (da Ctrl+K o dall'icona): apre «Cronologia e impostazioni», dove si vede l'esito del controllo.</summary>
+	private Task CheckForUpdateAsync(bool manual)
 	{
-		if (_updating || App.Monitor == null)
-		{
-			return;
-		}
-		ReleaseInfo? release = await App.Monitor.CheckReleaseAsync();
-		if (release == null)
-		{
-			if (manual)
-			{
-				MessageBox.Show(this, "Hai già l'ultima versione di TurboPC (" + SelfUpdate.Display(SelfUpdate.Current) + ").\n\nSe non sei collegato a internet, il controllo non è possibile.", "TurboPC", MessageBoxButton.OK, MessageBoxImage.Information);
-			}
-			return;
-		}
-		if (manual)
-		{
-			await InstallUpdateAsync(release);
-		}
+		TurboPC.Views.HistoryView.CheckOnShow = manual;
+		Navigate("history");
+		return Task.CompletedTask;
 	}
 
 	private async void UpdateButton_Click(object sender, RoutedEventArgs e)
@@ -75,19 +61,21 @@ public partial class MainWindow
 		}
 	}
 
-	private async Task InstallUpdateAsync(ReleaseInfo release)
+	/// <summary>Chiede conferma e aggiorna: scarica e installa se possibile, altrimenti apre la pagina di download.</summary>
+	public async Task InstallUpdateAsync(ReleaseInfo release)
 	{
 		string notes = release.Notes.Trim();
 		if (notes.Length > 700)
 		{
 			notes = notes.Substring(0, 700).TrimEnd() + "…";
 		}
-		string question = "È disponibile TurboPC " + SelfUpdate.Display(release.Version) + " (ora hai " + SelfUpdate.Display(SelfUpdate.Current) + ").\n\n" + (notes.Length > 0 ? "Novità:\n" + notes + "\n\n" : "") + (SelfUpdate.CanInstall ? "Scaricarla e installarla ora? TurboPC si riavvierà da solo (" + Math.Round(release.Size / 1048576.0) + " MB)." : SelfUpdate.WhyNoInstall + "\n\nAprire la pagina di download?");
+		bool canInstall = SelfUpdate.CanInstall && release.ExeUrl.Length > 0;
+		string question = "È disponibile TurboPC " + SelfUpdate.Display(release.Version) + " (ora hai " + SelfUpdate.Display(SelfUpdate.Current) + ").\n\n" + (notes.Length > 0 ? "Novità:\n" + notes + "\n\n" : "") + (canInstall ? "Scaricarla e installarla ora? TurboPC si riavvierà da solo (" + Math.Round(release.Size / 1048576.0) + " MB)." : SelfUpdate.WhyNoInstall + "\n\nAprire la pagina di download?");
 		if (MessageBox.Show(this, question, "Aggiornamento di TurboPC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
 		{
 			return;
 		}
-		if (!SelfUpdate.CanInstall)
+		if (!canInstall)
 		{
 			SelfUpdate.OpenPage(release);
 			return;
