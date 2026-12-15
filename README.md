@@ -87,7 +87,7 @@ I programmi vengono chiusi con prudenza: un attimo prima TurboPC ricontrolla ogn
 
 ### Profili per gioco
 Un profilo per ogni gioco (per esempio `RainbowSix`) con le sue scelte: piano energetico, pausa degli aggiornamenti, Boost RAM, programmi da chiudere e se riaprirli. Un profilo nuovo ha tutto spento; le scelte già salvate non vengono mai sovrascritte. I profili stanno in un file a parte e non cambiano le impostazioni generali della modalità gioco.
-La pagina va per passi: **1** scegli il gioco dall'elenco (profili salvati e programmi aperti con una finestra, oppure scrivi il nome del processo); **2** guarda cosa trova TurboPC; **3** accendi solo quello che ti serve, ogni opzione è spiegata e le scelte si salvano da sole (un profilo nuovo si salva solo alla prima scelta); **4** controlla l'anteprima e applica.
+La pagina va per passi: **1** il gioco aperto è già scelto (puoi cambiarlo dall'elenco dei profili salvati e dei programmi aperti, oppure scrivere il nome del processo); **2** guarda cosa trova TurboPC; **3** premi «Usa le scelte consigliate» (piano energetico al massimo e aggiornamenti in pausa) o accendi solo quello che ti serve, ogni opzione è spiegata e le scelte si salvano da sole (un profilo nuovo si salva solo alla prima scelta); **4** controlla l'anteprima e applica.
 - **Cosa rileva** (in sola lettura): la scheda video che il gioco sta usando, la preferenza grafica di Windows per il gioco, il monitor, la risoluzione, la frequenza impostata e quella massima, la frequenza misurata da Windows e l'opzione VRR di Windows. Il VRR del monitor (G-SYNC / FreeSync) e tutto quello che non si può verificare (per esempio la scheda video con il gioco chiuso) è indicato come «non verificato».
 - **Consigli** solo da dati misurati: un programma chiudibile che ha usato molta CPU nell'ultima misura di «Cosa rallenta il PC», il monitor sotto la sua frequenza massima, il gioco sulla scheda integrata, il piano «Risparmio di energia». Se non c'è un problema misurato: «Nessun intervento consigliato».
 - **Anteprima**: prima di applicare un profilo vedi l'elenco delle modifiche, i programmi che verrebbero chiusi e quelli che non lo saranno (protetti o non aperti), poi confermi. Il profilo si applica con la modalità gioco, con le stesse protezioni e lo stesso ripristino.
@@ -95,16 +95,16 @@ La pagina va per passi: **1** scegli il gioco dall'elenco (profili salvati e pro
 
 ### Confronto FPS
 Misura se una modifica migliora davvero un gioco. Importi due acquisizioni dei fotogrammi, «prima» e «dopo», fatte con [PresentMon](https://github.com/GameTechDev/PresentMon) (o un CSV di OCAT, FrameView o con una colonna dei tempi in millisecondi). TurboPC non scarica e non avvia PresentMon: lo scarichi tu.
-La pagina spiega i quattro passi (registra «prima», fai una sola modifica, registra «dopo», confronta) e prepara i due comandi di PresentMon da copiare, scrivendo solo il nome del gioco. Il risultato dice in una riga se è meglio, peggio, uguale o non confrontabile, con FPS medi e 1% low in evidenza; il resto dei numeri è in «Tutti i numeri».
+**Registrazione da TurboPC:** TurboPC trova da solo PresentMon in Download, Desktop o Documenti (oppure lo scegli tu una volta) e mostra chi l'ha firmato; avvia solo un file con una firma digitale valida, e solo quando premi «Registra prima» o «Registra dopo». Il gioco è già scelto (il programma aperto che usa più memoria, si può cambiare). Dopo il clic hai 10 secondi per tornare nel gioco, poi registra 60 secondi con il conto alla rovescia e un suono all'inizio e alla fine. Le registrazioni stanno nella cartella dei dati di TurboPC (restano le ultime 10). Appena ci sono «prima» e «dopo» il confronto parte da solo: una riga dice se è meglio, peggio, uguale o non confrontabile, con FPS medi e 1% low in evidenza; il resto dei numeri è in «Tutti i numeri». Si possono ancora usare file CSV registrati a mano.
 - Confronta FPS medi, 1% low e 0,1% low (FPS medio dell'1% e dello 0,1% dei fotogrammi più lenti), tempi dei fotogrammi (mediana, 99° percentile, il più lento) e scatti.
 - Per ogni prova salva gioco, risoluzione, preset grafico, build di Windows, driver video e durata.
 - Avvisa se un'acquisizione è troppo breve (meno di 30 secondi o 1000 fotogrammi), se le durate sono molto diverse, se driver o Windows sono cambiati. Se gioco, risoluzione o preset sono diversi, le prove non sono confrontabili.
 - Le differenze sotto il 3% sono considerate normale variabilità tra due prove.
 
-Esempio, a gioco aperto, da un Terminale nella cartella di PresentMon:
+Per registrare a mano (la pagina prepara il comando), a gioco aperto, da un Terminale nella cartella di PresentMon:
 
 ```powershell
-.\PresentMon-2.3.1-x64.exe --process_name RainbowSix.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed
+.\PresentMon-2.3.1-x64.exe --process_name RainbowSix.exe --output_file prima.csv --delay 10 --timed 60 --terminate_after_timed
 ```
 
 ### Cosa rallenta il PC
@@ -167,12 +167,16 @@ Si possono eliminare i problemi già risolti e svuotare il registro, dopo averne
 - Aggiornamento di tutti i programmi con winget.
 - Report sulla batteria.
 
-### Cronologia e impostazioni
+### Impostazioni
+Si apre con «Impostazioni» in fondo al menu laterale.
+- **Aspetto:** tema (Segui Windows, Chiaro, Grafite, Vetro), trasparenza e intensità.
 - **Aggiornamenti di TurboPC:** versione installata e pulsante «Cerca aggiornamenti», con l'esito preciso (versione nuova, già aggiornato, oppure controllo non riuscito e perché: niente rete, GitHub lento, troppe richieste). Si apre anche dal menu dell'icona vicino all'orologio («Cerca aggiornamenti di TurboPC») e da Ctrl+K.
-- Tutto quello che TurboPC ha fatto sul PC, in ordine di tempo.
 - **Boost intelligente:** finché TurboPC è attivo (anche solo vicino all'orologio), libera da solo la memoria quando la RAM supera l'85%, al massimo una volta ogni 10 minuti.
 - **Vicino all'orologio e avvisi:** chiudere la finestra lascia TurboPC attivo come icona (si può spegnere), avvio con Windows facoltativo e scelta degli avvisi.
-- Apertura della cartella dei dati.
+
+### Cronologia
+- Tutto quello che TurboPC ha fatto sul PC, dal più recente.
+- Apertura della cartella dei dati e «Svuota cronologia» (cancella solo l'elenco, non le modifiche).
 
 ---
 
@@ -182,7 +186,7 @@ Si possono eliminare i problemi già risolti e svuotare il registro, dopo averne
   - Si cambia con il pulsante in alto o con **Ctrl+B**.
   - Con la finestra stretta si riduce da solo.
 - **Ricerca rapida (Ctrl+K):** scrivi il nome di una pagina, di un'azione, di un'ottimizzazione o di un tema e premi Invio.
-- **Temi:** si scelgono dall'ingranaggio («Aspetto») in basso a sinistra e cambiano subito, senza riavviare:
+- **Temi:** si scelgono in «Impostazioni» (in fondo al menu laterale) o con Ctrl+K e cambiano subito, senza riavviare:
   - Chiaro: fondo bianco, accento blu;
   - Grafite: fondo nero, accento lime;
   - Vetro: blu e vetro, chiaro o scuro insieme a Windows;

@@ -479,11 +479,21 @@ public static class PresentMonCommand
 		return g.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? g : g + ".exe";
 	}
 
-	/// <summary>Comando completo: aspetta 5 secondi, registra per «seconds» secondi e si chiude da solo.</summary>
-	public static string Build(string? game, string outputFile, int seconds = 60)
+	/// <summary>Secondi di attesa prima di registrare: il tempo per tornare nel gioco.</summary>
+	public const int DelaySeconds = 10;
+
+	/// <summary>Argomenti per PresentMon: aspetta DelaySeconds, registra per «seconds» secondi e si chiude da solo.</summary>
+	public static string Arguments(string? game, string outputFile, int seconds = 60)
 	{
 		string exe = GameExe(game);
-		string quoted = exe.Contains(' ') ? "\"" + exe + "\"" : exe;
-		return ".\\" + Exe + " --process_name " + quoted + " --output_file " + outputFile + " --delay 5 --timed " + seconds + " --terminate_after_timed";
+		return "--process_name " + Quote(exe) + " --output_file " + Quote(outputFile) + " --delay " + DelaySeconds + " --timed " + seconds + " --terminate_after_timed";
 	}
+
+	/// <summary>Comando completo da incollare nel Terminale aperto nella cartella di PresentMon.</summary>
+	public static string Build(string? game, string outputFile, int seconds = 60)
+	{
+		return ".\\" + Exe + " " + Arguments(game, outputFile, seconds);
+	}
+
+	private static string Quote(string s) => s.Contains(' ') ? "\"" + s + "\"" : s;
 }

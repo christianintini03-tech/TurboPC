@@ -6,89 +6,15 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
     <StackPanel>
-      <TextBlock Text="Cronologia e impostazioni" Style="{StaticResource H1}" />
-      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" Text="Tutto quello che TurboPC ha fatto sul tuo PC, in ordine di tempo, e le opzioni automatiche." />
-      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <StackPanel>
-            <TextBlock Text="Aggiornamenti di TurboPC" Style="{StaticResource H2}" />
-            <TextBlock Name="UpdVersionText" Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" />
-            <TextBlock Name="UpdStatusText" Margin="0,4,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
-            <TextBlock Name="UpdHintText" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
-          </StackPanel>
-          <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Top">
-            <Button Name="UpdCheckButton" Style="{StaticResource Primary}" Padding="14,7" Content="Cerca aggiornamenti" Click="CheckUpdates_Click" />
-            <Button Name="UpdGetButton" Style="{StaticResource Primary}" Padding="14,7" Margin="0,8,0,0" Visibility="Collapsed" Click="GetUpdate_Click" />
-            <Button Style="{StaticResource Ghost}" Padding="14,5" Margin="0,8,0,0" Content="Tutte le versioni" Click="AllReleases_Click" />
-          </StackPanel>
-        </Grid>
-      </Border>
-      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <StackPanel>
-            <TextBlock Text="Boost intelligente" Style="{StaticResource H2}" />
-            <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
-              <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-              <Run Text="finché TurboPC è attivo (anche solo vicino all'orologio), libera da solo la memoria quando la RAM supera l'85% (al massimo una volta ogni 10 minuti)." />
-            </TextBlock>
-            <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
-              <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
-              <Run Text="evita i rallentamenti da memoria piena senza che tu debba premere Boost." />
-            </TextBlock>
-          </StackPanel>
-          <ToggleButton Name="SmartSwitch" AutomationProperties.Name="Boost intelligente" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" Checked="Smart_Click" Unchecked="Smart_Click" />
-        </Grid>
-      </Border>
-      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
-        <StackPanel>
-          <TextBlock Text="Vicino all'orologio e avvisi" Style="{StaticResource H2}" />
-          <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="TurboPC può restare attivo come icona vicino all'orologio, pesando pochissimo: controlla il PC una volta al minuto e ti avvisa solo quando serve. Clic sull'icona per aprirlo, clic destro per Boost, Modalità gioco ed Esci." />
-          <Grid Margin="0,12,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock FontWeight="SemiBold" Text="Chiudendo la finestra resta vicino all'orologio" />
-              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Spento: chiudere la finestra chiude TurboPC (e niente avvisi)." />
-            </StackPanel>
-            <ToggleButton Name="TraySwitch" AutomationProperties.Name="Chiudendo la finestra resta vicino all'orologio" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Background_Click" Unchecked="Background_Click" />
-          </Grid>
-          <Grid Margin="0,10,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock FontWeight="SemiBold" Text="Avvia con Windows" />
-              <TextBlock Name="AutostartText" Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Quando accedi a Windows TurboPC parte da solo, solo come icona vicino all'orologio (senza aprire la finestra e senza chiedere conferma)." />
-            </StackPanel>
-            <ToggleButton Name="AutostartSwitch" AutomationProperties.Name="Avvia con Windows" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Autostart_Click" Unchecked="Autostart_Click" />
-          </Grid>
-          <TextBlock Text="Avvisami quando" FontWeight="SemiBold" Margin="0,14,0,2" />
-          <WrapPanel>
-            <CheckBox Name="AlertTemp" Content="processore, scheda video o SSD scaldano troppo" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
-            <CheckBox Name="AlertDisk" Content="il disco di sistema è quasi pieno" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
-            <CheckBox Name="AlertSsd" Content="la salute di un SSD peggiora" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
-            <CheckBox Name="AlertUpd" Content="ci sono aggiornamenti di Windows, driver o TurboPC" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
-          </WrapPanel>
-        </StackPanel>
-      </Border>
-      <Grid Margin="0,10,0,10">
+      <TextBlock Text="Cronologia" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Tutto quello che TurboPC ha fatto sul tuo PC, dal più recente. Le impostazioni sono nella pagina «Impostazioni» (in fondo al menu)." />
+      <Grid Margin="0,0,0,10">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBlock Text="Cronologia delle modifiche" Style="{StaticResource H2}" FontSize="17" VerticalAlignment="Center" />
+        <TextBlock Name="CountText" Style="{StaticResource Sub}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="Apri cartella dati" Style="{StaticResource Ghost}" Padding="12,6" Margin="0,0,8,0" Click="OpenFolder_Click" />
         <Button Grid.Column="2" Content="Svuota cronologia" Style="{StaticResource Ghost}" Padding="12,6" Click="Clear_Click" />
       </Grid>

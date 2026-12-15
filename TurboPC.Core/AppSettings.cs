@@ -53,6 +53,9 @@ public class AppSettings
 
 	public string VersionAlerted { get; set; } = "";
 
+	/// <summary>PresentMon scelto o trovato per «Confronto FPS» (vuoto = cercalo nelle cartelle solite).</summary>
+	public string PresentMonPath { get; set; } = "";
+
 	// ---------- Modalità gioco ----------
 
 	public bool GamePower { get; set; } = true;

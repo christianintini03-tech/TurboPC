@@ -91,6 +91,8 @@ public partial class MainWindow : Window, IComponentConnector
 			return new ActionsView("Rete", "Diagnostica e ripara la connessione a Internet. Le azioni sono ordinate dalla più leggera alla più drastica.", ActionCatalog.Network());
 		case "tools":
 			return new ActionsView("Strumenti", "Scorciatoie agli strumenti di Windows più utili per manutenzione e diagnostica.", ActionCatalog.Tools());
+		case "settings":
+			return new SettingsView();
 		default:
 			return new HistoryView();
 		}

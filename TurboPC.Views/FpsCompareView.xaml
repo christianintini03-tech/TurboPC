@@ -29,13 +29,13 @@
       <!-- Come funziona -->
       <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,16">
         <StackPanel>
-          <TextBlock Text="Come funziona" Style="{StaticResource H2}" />
+          <TextBlock Text="Registra il gioco" Style="{StaticResource H2}" />
           <UniformGrid Columns="4" Margin="0,12,0,0">
             <DockPanel Margin="0,0,14,0">
               <Border Style="{StaticResource StepNum}"><TextBlock Text="1" Style="{StaticResource StepNumText}" /></Border>
               <StackPanel>
                 <TextBlock Text="Registra «prima»" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="60 secondi di gioco, sempre nella stessa scena, mentre PresentMon registra." />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Apri il gioco, premi «Registra prima» qui sotto e gioca 60 secondi in una scena che puoi ripetere." />
               </StackPanel>
             </DockPanel>
             <DockPanel Margin="0,0,14,0">
@@ -49,22 +49,53 @@
               <Border Style="{StaticResource StepNum}"><TextBlock Text="3" Style="{StaticResource StepNumText}" /></Border>
               <StackPanel>
                 <TextBlock Text="Registra «dopo»" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Stessa scena, stessa durata, stesse impostazioni grafiche." />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Premi «Registra dopo» e rigioca la stessa scena, con le stesse impostazioni grafiche." />
               </StackPanel>
             </DockPanel>
             <DockPanel>
               <Border Style="{StaticResource StepNum}"><TextBlock Text="4" Style="{StaticResource StepNumText}" /></Border>
               <StackPanel>
-                <TextBlock Text="Confronta qui" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Carica i due file qui sotto e premi «Confronta»." />
+                <TextBlock Text="Leggi il risultato" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="TurboPC confronta da solo appena ci sono le due registrazioni e ti dice se è meglio o peggio." />
               </StackPanel>
             </DockPanel>
           </UniformGrid>
 
-          <Expander Name="HowToExpander" Margin="0,14,0,0" Header="Come registrare con PresentMon (gratuito, non va installato)">
+          <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,16,0,14" />
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="PresentMon" FontWeight="SemiBold" />
+              <TextBlock Name="PmStatus" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,2,0,0" Text="Cerco PresentMon…" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
+              <Button Name="PmPageButton" Style="{StaticResource Primary}" Padding="12,5" Content="Scarica PresentMon" ToolTip="Apre la pagina ufficiale: scarica il file .exe (non va installato)" Click="OpenPresentMon_Click" />
+              <Button Style="{StaticResource Ghost}" Padding="12,5" Margin="8,0,0,0" Content="Cerca di nuovo" Click="FindPresentMon_Click" />
+              <Button Style="{StaticResource Ghost}" Padding="12,5" Margin="8,0,0,0" Content="Scegli il file…" Click="ChoosePresentMon_Click" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Text="Gioco da registrare" FontWeight="SemiBold" Margin="0,14,0,4" />
+          <StackPanel Orientation="Horizontal">
+            <ComboBox Name="GamePick" Width="420" AutomationProperties.Name="Gioco da registrare" SelectionChanged="GamePick_Changed" />
+            <Button Style="{StaticResource Ghost}" Padding="12,5" Margin="8,0,0,0" Content="Aggiorna elenco" Click="RefreshGames_Click" />
+          </StackPanel>
+          <TextBlock Name="GameHint" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+            <Button Name="RecBeforeButton" Style="{StaticResource Primary}" Padding="18,9" Content="Registra prima" Tag="before" IsEnabled="False" Click="Record_Click" />
+            <Button Name="RecAfterButton" Style="{StaticResource Primary}" Padding="18,9" Margin="10,0,0,0" Content="Registra dopo" Tag="after" IsEnabled="False" Click="Record_Click" />
+            <Button Name="RecCancelButton" Style="{StaticResource Ghost}" Padding="14,7" Margin="10,0,0,0" Content="Annulla" Visibility="Collapsed" Click="CancelRecord_Click" />
+          </StackPanel>
+          <ProgressBar Name="RecProgress" Height="6" Margin="0,12,0,0" Maximum="1" Visibility="Collapsed" />
+          <TextBlock Name="RecStatus" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
+          <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" Text="Dopo aver premuto «Registra» hai 10 secondi per tornare nel gioco; poi TurboPC registra 60 secondi e suona quando ha finito. PresentMon legge i tempi dei fotogrammi da Windows: non entra nel gioco e non cambia niente." />
+
+          <Expander Name="HowToExpander" Margin="0,14,0,0" Header="Preferisci registrare a mano dal Terminale?">
             <StackPanel Margin="4,4,0,4">
               <TextBlock TextWrapping="Wrap" Margin="0,4,0,0">
-                <Run Text="a. " FontWeight="SemiBold" /><Run Text="Scarica PresentMon dalla pagina ufficiale (file " /><Run Name="PmExeRun" FontWeight="SemiBold" /><Run Text="). TurboPC non lo scarica e non lo avvia per te." />
+                <Run Text="a. " FontWeight="SemiBold" /><Run Text="Scarica PresentMon dalla pagina ufficiale (file " /><Run Name="PmExeRun" FontWeight="SemiBold" /><Run Text="). È lo stesso file che usa TurboPC; TurboPC non lo scarica per te." />
               </TextBlock>
               <Button HorizontalAlignment="Left" Margin="18,6,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Apri la pagina di PresentMon" Click="OpenPresentMon_Click" />
 
@@ -74,7 +105,7 @@
               <TextBox Name="GameExeBox" Margin="18,6,0,0" MaxWidth="320" HorizontalAlignment="Left" Width="320" AutomationProperties.Name="Nome del processo del gioco" TextChanged="GameExe_Changed" />
 
               <TextBlock TextWrapping="Wrap" Margin="0,12,0,0">
-                <Run Text="c. " FontWeight="SemiBold" /><Run Text="Apri il gioco nella scena da misurare. Nella cartella di PresentMon fai clic destro su uno spazio vuoto, «Apri nel Terminale», incolla il comando e premi Invio. Dopo 5 secondi registra per 60 secondi e si chiude da solo." />
+                <Run Text="c. " FontWeight="SemiBold" /><Run Text="Apri il gioco nella scena da misurare. Nella cartella di PresentMon fai clic destro su uno spazio vuoto, «Apri nel Terminale», incolla il comando e premi Invio. Dopo 10 secondi registra per 60 secondi e si chiude da solo; poi qui sotto, in «Le tue due registrazioni», scegli il file con «Scegli il file CSV…»." />
               </TextBlock>
               <Grid Margin="18,8,0,0">
                 <Grid.ColumnDefinitions>
@@ -110,8 +141,8 @@
               <ColumnDefinition Width="12" />
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <local:CapturePanel x:Name="BeforePanel" Title="Prima della modifica" Hint="Il file registrato com'era il PC prima (per esempio prima.csv)." />
-            <local:CapturePanel x:Name="AfterPanel" Grid.Column="2" Title="Dopo la modifica" Hint="Il file registrato dopo la modifica (per esempio dopo.csv)." />
+            <local:CapturePanel x:Name="BeforePanel" Title="Prima della modifica" Hint="Com'era il PC prima della modifica." />
+            <local:CapturePanel x:Name="AfterPanel" Grid.Column="2" Title="Dopo la modifica" Hint="Com'è il PC dopo la modifica." />
           </Grid>
 
           <TextBlock Text="Dettagli della prova" FontWeight="SemiBold" Margin="0,18,0,0" />
@@ -165,8 +196,8 @@
           </Expander>
 
           <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-            <Button Name="CompareButton" Style="{StaticResource Primary}" Padding="22,9" Content="Confronta" IsEnabled="False" Click="Compare_Click" />
-            <TextBlock Name="CompareHint" Style="{StaticResource Sub}" VerticalAlignment="Center" Margin="12,0,0,0" Text="Carica prima i due file." />
+            <Button Name="CompareButton" Style="{StaticResource Primary}" Padding="22,9" Content="Confronta di nuovo" Visibility="Collapsed" Click="Compare_Click" />
+            <TextBlock Name="CompareHint" Style="{StaticResource Sub}" VerticalAlignment="Center" Margin="12,0,0,0" Text="Il confronto parte da solo appena ci sono le due registrazioni." />
           </StackPanel>
         </StackPanel>
       </Border>

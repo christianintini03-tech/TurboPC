@@ -88,6 +88,15 @@ public partial class GameProfilesView : UserControl, IPage
 			ListHint.Text = list.Count == 0
 				? "Nessun gioco aperto e nessun profilo salvato: apri il gioco e premi «Aggiorna elenco», oppure scrivi il nome qui sotto."
 				: "Nell'elenco: i profili salvati e i programmi aperti adesso con una finestra.";
+			// Prima apertura: sceglie da solo il gioco aperto (o l'unico profilo salvato). Aprire un profilo nuovo non salva niente.
+			GameChoice? auto = _profile != null ? null : list.FirstOrDefault((GameChoice c) => c.Running) ?? (saved.Count == 1 ? list.FirstOrDefault() : null);
+			if (auto != null)
+			{
+				GameList.SelectedItem = auto;
+				ListHint.Text = auto.Running
+					? "Scelto da solo perché è aperto adesso. Non è il gioco giusto? Sceglilo dall'elenco."
+					: "Aperto il tuo profilo salvato. Per un altro gioco, aprilo e premi «Aggiorna elenco».";
+			}
 		}
 		catch (Exception ex)
 		{
@@ -255,6 +264,22 @@ public partial class GameProfilesView : UserControl, IPage
 
 	private void Option_Changed(object sender, RoutedEventArgs e)
 	{
+		ChoiceChanged();
+	}
+
+	/// <summary>Le scelte che aiutano quasi sempre e si annullano da sole alla fine. Non sceglie programmi da chiudere e non applica niente.</summary>
+	private void Recommended_Click(object sender, RoutedEventArgs e)
+	{
+		if (_profile == null)
+		{
+			return;
+		}
+		_loading = true;
+		PowerSwitch.IsChecked = true;
+		UpdatesSwitch.IsChecked = true;
+		RamSwitch.IsChecked = false;
+		ReopenSwitch.IsChecked = true;
+		_loading = false;
 		ChoiceChanged();
 	}
 

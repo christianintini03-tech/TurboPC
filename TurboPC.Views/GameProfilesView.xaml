@@ -125,6 +125,10 @@
               <TextBlock Name="ChoicesTitle" Style="{StaticResource H2}" VerticalAlignment="Center" TextWrapping="Wrap" />
             </StackPanel>
             <TextBlock Name="ProfileState" Style="{StaticResource Sub}" FontSize="12.5" Margin="38,4,0,0" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Margin="38,10,0,2">
+              <Button Style="{StaticResource Primary}" Padding="14,6" Content="Usa le scelte consigliate" Click="Recommended_Click" />
+              <TextBlock Style="{StaticResource Sub}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap" MaxWidth="560" Text="Piano energetico al massimo e aggiornamenti in pausa, con tutto ripristinato alla fine. I programmi da chiudere li scegli tu." />
+            </StackPanel>
 
             <StackPanel Margin="38,0,0,0">
               <Grid Style="{StaticResource OptionRow}">

@@ -294,6 +294,7 @@ public static class GameChoices
 	public static List<GameChoice> Build(IEnumerable<GameProfile> saved, IEnumerable<(string Name, string Title)> windows)
 	{
 		var open = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		var order = new List<string>();
 		foreach ((string name, string title) in windows)
 		{
 			if (string.IsNullOrWhiteSpace(name) || NotGames.Contains(name) || GameCandidates.IsProtectedName(name) || open.ContainsKey(name))
@@ -301,6 +302,7 @@ public static class GameChoices
 				continue;
 			}
 			open[name] = title;
+			order.Add(name);
 		}
 		var list = new List<GameChoice>();
 		foreach (GameProfile p in saved)
@@ -309,7 +311,8 @@ public static class GameChoices
 			string name = string.IsNullOrWhiteSpace(title) ? p.DisplayName : title!;
 			list.Add(new GameChoice(p.Exe, name + " (" + p.Exe + ")  —  profilo salvato" + (running ? ", aperto adesso" : ""), true, running));
 		}
-		foreach (KeyValuePair<string, string> kv in open.OrderBy((KeyValuePair<string, string> x) => x.Value, StringComparer.CurrentCultureIgnoreCase))
+		// Nell'ordine ricevuto: OpenWindows mette prima i programmi che usano più memoria, di solito il gioco.
+		foreach (KeyValuePair<string, string> kv in order.Select((string n) => new KeyValuePair<string, string>(n, open[n])))
 		{
 			if (list.Any((GameChoice c) => c.Exe.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)))
 			{
@@ -325,7 +328,7 @@ public static class GameChoices
 	/// <summary>Programmi aperti con una finestra visibile (nome del processo e titolo della finestra).</summary>
 	public static List<(string Name, string Title)> OpenWindows()
 	{
-		var list = new List<(string, string)>();
+		var list = new List<(string Name, string Title, long Memory)>();
 		int session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
 		foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcesses())
 		{
@@ -333,7 +336,7 @@ public static class GameChoices
 			{
 				if (p.SessionId == session && p.MainWindowHandle != 0 && p.MainWindowTitle.Length > 0)
 				{
-					list.Add((p.ProcessName, p.MainWindowTitle));
+					list.Add((p.ProcessName, p.MainWindowTitle, p.WorkingSet64));
 				}
 			}
 			catch
@@ -344,6 +347,7 @@ public static class GameChoices
 				p.Dispose();
 			}
 		}
-		return list;
+		// Prima i programmi che usano più memoria: un gioco aperto finisce quasi sempre in cima.
+		return list.OrderByDescending(x => x.Memory).Select(x => (x.Name, x.Title)).ToList();
 	}
 }

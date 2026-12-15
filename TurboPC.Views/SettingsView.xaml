@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="TurboPC.Views.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="32,28,32,20">
+      <TextBlock Text="Impostazioni" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Aspetto, aggiornamenti e opzioni automatiche. Ogni scelta vale subito e resta salvata." />
+      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+        <StackPanel>
+          <TextBlock Text="Aspetto" Style="{StaticResource H2}" />
+          <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,12" Text="Il tema cambia subito, senza riavviare." />
+          <UniformGrid Columns="4">
+            <RadioButton Name="ThemeAuto" Style="{StaticResource ThemeOption}" Margin="0,0,8,0" Tag="auto" Checked="ThemeOption_Checked">
+              <DockPanel>
+                <Grid Width="34" Height="24" Margin="0,0,12,0">
+                  <Border CornerRadius="5" Background="#F3F5F8" BorderBrush="#D0D6DF" BorderThickness="1" />
+                  <Border CornerRadius="0,5,5,0" Background="#101010" HorizontalAlignment="Right" Width="17" />
+                </Grid>
+                <StackPanel>
+                  <TextBlock Text="Segui Windows" FontWeight="SemiBold" />
+                  <TextBlock Name="ThemeAutoDetail" Foreground="{DynamicResource SubBrush}" FontSize="11.5" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+            </RadioButton>
+            <RadioButton Name="ThemeLight" Style="{StaticResource ThemeOption}" Margin="0,0,8,0" Tag="light" Checked="ThemeOption_Checked">
+              <DockPanel>
+                <Border Width="34" Height="24" Margin="0,0,12,0" CornerRadius="5" Background="#F3F5F8" BorderBrush="#D0D6DF" BorderThickness="1">
+                  <Border Width="14" Height="5" CornerRadius="2.5" Background="#3B6FF5" />
+                </Border>
+                <StackPanel>
+                  <TextBlock Text="Chiaro" FontWeight="SemiBold" />
+                  <TextBlock Text="Fondo bianco, accento blu" Foreground="{DynamicResource SubBrush}" FontSize="11.5" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+            </RadioButton>
+            <RadioButton Name="ThemeDark" Style="{StaticResource ThemeOption}" Margin="0,0,8,0" Tag="dark" Checked="ThemeOption_Checked">
+              <DockPanel>
+                <Border Width="34" Height="24" Margin="0,0,12,0" CornerRadius="5" Background="#101010" BorderBrush="#363636" BorderThickness="1">
+                  <Border Width="14" Height="5" CornerRadius="2.5" Background="#C6F24E" />
+                </Border>
+                <StackPanel>
+                  <TextBlock Text="Grafite" FontWeight="SemiBold" />
+                  <TextBlock Text="Fondo nero, accento lime" Foreground="{DynamicResource SubBrush}" FontSize="11.5" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+            </RadioButton>
+            <RadioButton Name="ThemeGlass" Style="{StaticResource ThemeOption}" Margin="0" Tag="glass" Checked="ThemeOption_Checked">
+              <DockPanel>
+                <Border Width="34" Height="24" Margin="0,0,12,0" CornerRadius="7" BorderBrush="#FFFFFF" BorderThickness="1">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                      <GradientStop Offset="0" Color="#9DC4FF" />
+                      <GradientStop Offset="0.55" Color="#C9B8F5" />
+                      <GradientStop Offset="1" Color="#8FE3D6" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <Border Width="20" Height="12" CornerRadius="6" Background="#B3FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1" />
+                </Border>
+                <StackPanel>
+                  <TextBlock Text="Vetro" FontWeight="SemiBold" />
+                  <TextBlock Text="Vetro e blu, segue Windows" Foreground="{DynamicResource SubBrush}" FontSize="11.5" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+            </RadioButton>
+          </UniformGrid>
+          <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="Trasparenza" FontWeight="SemiBold" />
+              <TextBlock Name="TransparencyDetail" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ToggleButton Name="TransparencySwitch" AutomationProperties.Name="Trasparenza" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Click="Transparency_Click" />
+          </Grid>
+          <Grid Margin="0,10,0,0" MaxWidth="420" HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="260" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Intensità" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Slider Name="TransparencySlider" AutomationProperties.Name="Intensità della trasparenza" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Style="{StaticResource LevelSlider}" VerticalAlignment="Center" ValueChanged="TransparencySlider_ValueChanged" />
+            <TextBlock Name="TransparencyValue" Grid.Column="2" Width="44" TextAlignment="Right" VerticalAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="Aggiornamenti di TurboPC" Style="{StaticResource H2}" />
+            <TextBlock Name="UpdVersionText" Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="UpdStatusText" Margin="0,4,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
+            <TextBlock Name="UpdHintText" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Top">
+            <Button Name="UpdCheckButton" Style="{StaticResource Primary}" Padding="14,7" Content="Cerca aggiornamenti" Click="CheckUpdates_Click" />
+            <Button Name="UpdGetButton" Style="{StaticResource Primary}" Padding="14,7" Margin="0,8,0,0" Visibility="Collapsed" Click="GetUpdate_Click" />
+            <Button Style="{StaticResource Ghost}" Padding="14,5" Margin="0,8,0,0" Content="Tutte le versioni" Click="AllReleases_Click" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="Boost intelligente" Style="{StaticResource H2}" />
+            <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
+              <Run Text="Cosa fa: " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+              <Run Text="finché TurboPC è attivo (anche solo vicino all'orologio), libera da solo la memoria quando la RAM supera l'85% (al massimo una volta ogni 10 minuti)." />
+            </TextBlock>
+            <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">
+              <Run Text="Vantaggio: " FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" />
+              <Run Text="evita i rallentamenti da memoria piena senza che tu debba premere Boost." />
+            </TextBlock>
+          </StackPanel>
+          <ToggleButton Name="SmartSwitch" AutomationProperties.Name="Boost intelligente" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" Checked="Smart_Click" Unchecked="Smart_Click" />
+        </Grid>
+      </Border>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+        <StackPanel>
+          <TextBlock Text="Vicino all'orologio e avvisi" Style="{StaticResource H2}" />
+          <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="TurboPC può restare attivo come icona vicino all'orologio, pesando pochissimo: controlla il PC una volta al minuto e ti avvisa solo quando serve. Clic sull'icona per aprirlo, clic destro per Boost, Modalità gioco ed Esci." />
+          <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="Chiudendo la finestra resta vicino all'orologio" />
+              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Spento: chiudere la finestra chiude TurboPC (e niente avvisi)." />
+            </StackPanel>
+            <ToggleButton Name="TraySwitch" AutomationProperties.Name="Chiudendo la finestra resta vicino all'orologio" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Background_Click" Unchecked="Background_Click" />
+          </Grid>
+          <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="Avvia con Windows" />
+              <TextBlock Name="AutostartText" Style="{StaticResource Sub}" TextWrapping="Wrap" Text="Quando accedi a Windows TurboPC parte da solo, solo come icona vicino all'orologio (senza aprire la finestra e senza chiedere conferma)." />
+            </StackPanel>
+            <ToggleButton Name="AutostartSwitch" AutomationProperties.Name="Avvia con Windows" Grid.Column="1" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Autostart_Click" Unchecked="Autostart_Click" />
+          </Grid>
+          <TextBlock Text="Avvisami quando" FontWeight="SemiBold" Margin="0,14,0,2" />
+          <WrapPanel>
+            <CheckBox Name="AlertTemp" Content="processore, scheda video o SSD scaldano troppo" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
+            <CheckBox Name="AlertDisk" Content="il disco di sistema è quasi pieno" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
+            <CheckBox Name="AlertSsd" Content="la salute di un SSD peggiora" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
+            <CheckBox Name="AlertUpd" Content="ci sono aggiornamenti di Windows, driver o TurboPC" Margin="0,4,24,0" Checked="Background_Click" Unchecked="Background_Click" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0">
+        <Run Text="Quello che TurboPC ha cambiato sul PC è nella pagina" />
+        <Hyperlink Click="OpenHistory_Click" Foreground="{DynamicResource AccentTextBrush}">Cronologia</Hyperlink><Run Text="." />
+      </TextBlock>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

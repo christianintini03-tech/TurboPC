@@ -235,8 +235,8 @@ public partial class App : Application
 			await ToggleGameModeAsync(null);
 			break;
 		case CmdUpdate:
-			TurboPC.Views.HistoryView.CheckOnShow = true;
-			ShowMain("history");
+			TurboPC.Views.SettingsView.CheckOnShow = true;
+			ShowMain("settings");
 			break;
 		case CmdExit:
 			ExitApp();

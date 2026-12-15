@@ -61,7 +61,8 @@ public sealed class ComparisonStore
 		}
 	}
 
-	public SavedComparison Add(CaptureComparison c, DateTime? now = null)
+	/// <param name="replaceLatest">Vero per aggiornare l'ultimo confronto salvato (stesse registrazioni, dettagli corretti) invece di aggiungerne uno.</param>
+	public SavedComparison Add(CaptureComparison c, DateTime? now = null, bool replaceLatest = false)
 	{
 		static SavedCapture Save(FrameCapture f) => new SavedCapture
 		{
@@ -82,6 +83,10 @@ public sealed class ComparisonStore
 			Warnings = c.Blocking.Concat(c.Warnings).ToList()
 		};
 		List<SavedComparison> all = Load();
+		if (replaceLatest && all.Count > 0)
+		{
+			all.RemoveAt(0);
+		}
 		all.Insert(0, saved);
 		if (all.Count > 50)
 		{

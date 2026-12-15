@@ -34,6 +34,35 @@ public sealed class AuthenticodeVerifier : IUpdateVerifier
 		_thumbprint = expectedThumbprint;
 	}
 
+	/// <summary>
+	/// Legge la firma di un exe senza pretendere un editore preciso: valida o no, e chi l'ha firmato.
+	/// Serve a mostrare all'utente chi ha firmato un programma prima di avviarlo (per esempio PresentMon).
+	/// </summary>
+	public static (bool Valid, string Signer, string Detail) Inspect(string exePath)
+	{
+		if (!File.Exists(exePath))
+		{
+			return (false, "", "file non trovato");
+		}
+		int trust = WinTrust.VerifyEmbeddedSignature(exePath);
+		if (trust != 0)
+		{
+			return (false, "", "firma digitale assente o non valida (codice 0x" + trust.ToString("X8") + ")");
+		}
+		try
+		{
+#pragma warning disable SYSLIB0057
+			using X509Certificate2 cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(exePath));
+#pragma warning restore SYSLIB0057
+			string subject = cert.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
+			return (true, subject, "firmato da «" + subject + "»");
+		}
+		catch (Exception ex)
+		{
+			return (false, "", "certificato non leggibile (" + ex.Message + ")");
+		}
+	}
+
 	public VerifyResult Verify(string exePath)
 	{
 		if (string.IsNullOrWhiteSpace(_publisher))

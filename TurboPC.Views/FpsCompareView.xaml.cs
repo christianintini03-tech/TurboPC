@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using TurboPC.Core;
 
 namespace TurboPC.Views;
@@ -14,14 +16,30 @@ public sealed record MetricRow(string Name, string Before, string After, string 
 
 public sealed record SavedRow(string Title, string Detail);
 
-/// <summary>Pagina «Confronto FPS»: guida alla registrazione, due file, un risultato chiaro.</summary>
+/// <summary>
+/// Pagina «Confronto FPS»: TurboPC registra il gioco con PresentMon (scaricato dall'utente, avviato solo con «Registra»),
+/// poi confronta da solo «prima» e «dopo». Si possono ancora usare file CSV registrati a mano.
+/// </summary>
 public partial class FpsCompareView : UserControl, IPage
 {
 	private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
 
+	private const int RecordSeconds = 60;
+
 	private readonly ComparisonStore _store = new ComparisonStore();
 
+	private readonly PresentMonRecorder _recorder = new PresentMonRecorder(new ProcessRunner());
+
 	private bool _systemRead;
+
+	private PresentMonExe? _pm;
+
+	private CancellationTokenSource? _recording;
+
+	private DispatcherTimer? _countdown;
+
+	/// <summary>Le due registrazioni dell'ultimo confronto salvato: se non cambiano, il salvataggio aggiorna quello invece di aggiungerne uno.</summary>
+	private (FrameCapture? Before, FrameCapture? After) _savedPair;
 
 	public FpsCompareView()
 	{
@@ -34,13 +52,11 @@ public partial class FpsCompareView : UserControl, IPage
 
 	public async void OnShown()
 	{
-		List<SavedComparison> saved = _store.Load();
-		ShowHistory(saved);
-		if (GameExeBox.Text.Length == 0 && saved.Count > 0 && saved[0].Before.Application.Length > 0)
+		ShowHistory(_store.Load());
+		if (_recording == null)
 		{
-			GameExeBox.Text = saved[0].Before.Application;
+			await Task.WhenAll(FindPresentMon(), RefreshGames());
 		}
-		HowToExpander.IsExpanded = saved.Count == 0;
 		if (!_systemRead)
 		{
 			_systemRead = true;
@@ -59,7 +75,233 @@ public partial class FpsCompareView : UserControl, IPage
 		}
 	}
 
-	// ---------- Guida a PresentMon ----------
+	// ---------- PresentMon ----------
+
+	/// <summary>Usa il file scelto l'ultima volta; se non c'è più, cerca nelle cartelle solite (Download, Desktop, Documenti).</summary>
+	private async Task FindPresentMon()
+	{
+		PmStatus.Text = "Cerco PresentMon in Download, Desktop e Documenti…";
+		string remembered = AppSettings.Current.PresentMonPath ?? "";
+		PresentMonExe? pm = await Task.Run(() =>
+		{
+			string? path = remembered.Length > 0 && System.IO.File.Exists(remembered) ? remembered : PresentMonRecorder.Find(PresentMonRecorder.UsualFolders());
+			return path == null ? null : PresentMonRecorder.Describe(path);
+		});
+		SetPresentMon(pm);
+	}
+
+	private void SetPresentMon(PresentMonExe? pm)
+	{
+		_pm = pm;
+		if (pm == null)
+		{
+			PmStatus.Text = "Non trovato. Premi «Scarica PresentMon», scarica il file " + PresentMonCommand.Exe + " (gratuito, non va installato) e lascialo in Download: TurboPC lo trova da solo.";
+			PmStatus.SetResourceReference(TextBlock.ForegroundProperty, "WarnBrush");
+		}
+		else if (!pm.Usable)
+		{
+			PmStatus.Text = "Trovato " + pm.Path + ", ma " + pm.Detail + ": TurboPC non lo avvia. Riscaricalo dalla pagina ufficiale.";
+			PmStatus.SetResourceReference(TextBlock.ForegroundProperty, "WarnBrush");
+		}
+		else
+		{
+			PmStatus.Text = "Pronto: " + pm.Path + " (" + pm.Detail + ").";
+			PmStatus.SetResourceReference(TextBlock.ForegroundProperty, "SubBrush");
+		}
+		PmPageButton.Visibility = pm != null && pm.Usable ? Visibility.Collapsed : Visibility.Visible;
+		UpdateRecordButtons();
+	}
+
+	private async void FindPresentMon_Click(object sender, RoutedEventArgs e)
+	{
+		await FindPresentMon();
+	}
+
+	private async void ChoosePresentMon_Click(object sender, RoutedEventArgs e)
+	{
+		var dlg = new Microsoft.Win32.OpenFileDialog
+		{
+			Title = "Scegli PresentMon",
+			Filter = "PresentMon (PresentMon*.exe)|PresentMon*.exe"
+		};
+		if (dlg.ShowDialog(Window.GetWindow(this)) != true)
+		{
+			return;
+		}
+		string path = dlg.FileName;
+		PresentMonExe pm = await Task.Run(() => PresentMonRecorder.Describe(path));
+		if (pm.Usable)
+		{
+			AppSettings.Current.PresentMonPath = path;
+			AppSettings.Current.Save();
+		}
+		SetPresentMon(pm);
+	}
+
+	private void OpenPresentMon_Click(object sender, RoutedEventArgs e)
+	{
+		// Solo la pagina ufficiale: il file lo scarica l'utente.
+		Cmd.Open(PresentMonCommand.ReleasesPage);
+	}
+
+	// ---------- Gioco ----------
+
+	private async Task RefreshGames()
+	{
+		string? previous = (GamePick.SelectedItem as GameChoice)?.Exe;
+		List<GameChoice> list;
+		try
+		{
+			List<(string Name, string Title)> windows = await Task.Run(GameChoices.OpenWindows);
+			list = GameChoices.Build(Array.Empty<GameProfile>(), windows);
+		}
+		catch
+		{
+			list = new List<GameChoice>();
+		}
+		GamePick.ItemsSource = list;
+		// Scelta automatica: il gioco di prima se è ancora aperto, altrimenti il primo dell'elenco.
+		GamePick.SelectedItem = list.FirstOrDefault((GameChoice c) => c.Exe.Equals(previous, StringComparison.OrdinalIgnoreCase)) ?? list.FirstOrDefault();
+		GameHint.Text = list.Count == 0
+			? "Nessun gioco aperto: apri il gioco e premi «Aggiorna elenco»."
+			: "L'elenco mostra i programmi aperti con una finestra. Se il gioco non c'è, aprilo e premi «Aggiorna elenco».";
+		UpdateRecordButtons();
+	}
+
+	private async void RefreshGames_Click(object sender, RoutedEventArgs e)
+	{
+		await RefreshGames();
+	}
+
+	private void GamePick_Changed(object sender, SelectionChangedEventArgs e)
+	{
+		if (GamePick.SelectedItem is GameChoice c)
+		{
+			// Lo stesso nome va nei dettagli della prova e nei comandi a mano.
+			GameBox.Text = c.Exe;
+			GameExeBox.Text = c.Exe;
+		}
+		UpdateRecordButtons();
+	}
+
+	// ---------- Registrazione ----------
+
+	private void UpdateRecordButtons()
+	{
+		bool idle = _recording == null;
+		bool ready = idle && _pm != null && _pm.Usable && GamePick.SelectedItem is GameChoice;
+		RecBeforeButton.IsEnabled = ready;
+		RecAfterButton.IsEnabled = ready;
+		// Il pulsante del passo da fare adesso è quello principale.
+		bool afterNext = BeforePanel.Capture != null && AfterPanel.Capture == null;
+		RecBeforeButton.Style = (Style)FindResource(afterNext ? "Ghost" : "Primary");
+		RecAfterButton.Style = (Style)FindResource(afterNext ? "Primary" : "Ghost");
+		RecCancelButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
+	}
+
+	private void CancelRecord_Click(object sender, RoutedEventArgs e)
+	{
+		_recording?.Cancel();
+	}
+
+	private async void Record_Click(object sender, RoutedEventArgs e)
+	{
+		bool before = (sender as Button)?.Tag as string == "before";
+		if (_recording != null || _pm == null || !_pm.Usable || GamePick.SelectedItem is not GameChoice game)
+		{
+			return;
+		}
+		if (!await Task.Run(() => PresentMonRecorder.IsRunning(game.Exe)))
+		{
+			SetStatus(game.Exe + " non è più aperto: apri il gioco e premi «Aggiorna elenco».", "WarnBrush");
+			return;
+		}
+		string label = before ? "prima" : "dopo";
+		_recording = new CancellationTokenSource();
+		UpdateRecordButtons();
+		StartCountdown(label);
+		RecordResult result;
+		try
+		{
+			result = await _recorder.RecordAsync(_pm.Path, game.Exe, label, RecordSeconds, _recording.Token);
+		}
+		finally
+		{
+			StopCountdown();
+			_recording.Dispose();
+			_recording = null;
+		}
+		System.Media.SystemSounds.Asterisk.Play();
+		if (result.Ok)
+		{
+			// Il file è stato usato con successo: la prossima volta si parte da qui.
+			if (!string.Equals(AppSettings.Current.PresentMonPath, _pm.Path, StringComparison.OrdinalIgnoreCase))
+			{
+				AppSettings.Current.PresentMonPath = _pm.Path;
+				AppSettings.Current.Save();
+			}
+			FrameStats s = result.Capture!.Stats;
+			(before ? BeforePanel : AfterPanel).Show(result.Capture);
+			SetStatus("Registrazione «" + label + "» pronta: " + s.AverageFps.ToString("0", It) + " FPS medi, 1% low " + s.OnePercentLowFps.ToString("0", It) + " FPS. "
+				+ (AfterPanel.Capture == null ? "Ora fai la modifica (una sola), poi premi «Registra dopo»." : BeforePanel.Capture == null ? "Ora premi «Registra prima»." : "Il risultato è qui sotto."), "OkBrush");
+		}
+		else
+		{
+			SetStatus(result.Error, "WarnBrush");
+		}
+		UpdateRecordButtons();
+	}
+
+	private void SetStatus(string text, string brush)
+	{
+		RecStatus.Text = text;
+		RecStatus.SetResourceReference(TextBlock.ForegroundProperty, brush);
+	}
+
+	/// <summary>Conto alla rovescia a schermo: è una stima, la registrazione vera la fa PresentMon.</summary>
+	private void StartCountdown(string label)
+	{
+		DateTime start = DateTime.Now;
+		int total = PresentMonCommand.DelaySeconds + RecordSeconds;
+		bool beeped = false;
+		RecProgress.Value = 0;
+		RecProgress.Visibility = Visibility.Visible;
+		void Tick()
+		{
+			double elapsed = (DateTime.Now - start).TotalSeconds;
+			RecProgress.Value = Math.Min(1.0, elapsed / total);
+			if (elapsed < PresentMonCommand.DelaySeconds)
+			{
+				SetStatus("Torna nel gioco: la registrazione «" + label + "» parte tra " + Math.Ceiling(PresentMonCommand.DelaySeconds - elapsed) + " secondi.", "AccentTextBrush");
+			}
+			else if (elapsed < total)
+			{
+				if (!beeped)
+				{
+					beeped = true;
+					System.Media.SystemSounds.Asterisk.Play();
+				}
+				SetStatus("Registrazione «" + label + "» in corso: ancora " + Math.Ceiling(total - elapsed) + " secondi. Continua a giocare.", "AccentTextBrush");
+			}
+			else
+			{
+				SetStatus("Quasi fatto: PresentMon sta salvando il file…", "TextBrush");
+			}
+		}
+		_countdown = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+		_countdown.Tick += (object? _, EventArgs _) => Tick();
+		Tick();
+		_countdown.Start();
+	}
+
+	private void StopCountdown()
+	{
+		_countdown?.Stop();
+		_countdown = null;
+		RecProgress.Visibility = Visibility.Collapsed;
+	}
+
+	// ---------- Registrazione a mano ----------
 
 	private void GameExe_Changed(object sender, TextChangedEventArgs e)
 	{
@@ -86,23 +328,25 @@ public partial class FpsCompareView : UserControl, IPage
 		}
 	}
 
-	private void OpenPresentMon_Click(object sender, RoutedEventArgs e)
-	{
-		// Solo la pagina ufficiale; niente download automatici.
-		Cmd.Open(PresentMonCommand.ReleasesPage);
-	}
-
-	// ---------- File e confronto ----------
+	// ---------- Confronto ----------
 
 	private void OnCaptureChanged()
 	{
-		bool both = BeforePanel.Capture != null && AfterPanel.Capture != null;
-		CompareButton.IsEnabled = both;
-		CompareHint.Text = both ? "" : BeforePanel.Capture == null && AfterPanel.Capture == null ? "Carica prima i due file." : BeforePanel.Capture == null ? "Manca il file «prima»." : "Manca il file «dopo».";
 		FrameCapture? any = BeforePanel.Capture ?? AfterPanel.Capture;
 		if (GameBox.Text.Length == 0 && any != null && any.Application.Length > 0)
 		{
 			GameBox.Text = System.IO.Path.GetFileNameWithoutExtension(any.Application);
+		}
+		bool both = BeforePanel.Capture != null && AfterPanel.Capture != null;
+		CompareHint.Text = both
+			? "Hai corretto gioco, risoluzione o preset? Premi «Confronta di nuovo»."
+			: "Il confronto parte da solo appena ci sono le due registrazioni.";
+		CompareButton.Visibility = both ? Visibility.Visible : Visibility.Collapsed;
+		CompareHint.Margin = new Thickness(both ? 12 : 0, 0, 0, 0);
+		UpdateRecordButtons();
+		if (both)
+		{
+			Compare();
 		}
 	}
 
@@ -118,17 +362,27 @@ public partial class FpsCompareView : UserControl, IPage
 
 	private void Compare_Click(object sender, RoutedEventArgs e)
 	{
-		if (BeforePanel.Capture == null || AfterPanel.Capture == null)
+		Compare();
+	}
+
+	private void Compare()
+	{
+		FrameCapture? b = BeforePanel.Capture;
+		FrameCapture? a = AfterPanel.Capture;
+		if (b == null || a == null)
 		{
 			return;
 		}
-		BeforePanel.Capture.Info = Info(before: true);
-		AfterPanel.Capture.Info = Info(before: false);
-		CaptureComparison c = CaptureComparison.Compare(BeforePanel.Capture, AfterPanel.Capture);
+		b.Info = Info(before: true);
+		a.Info = Info(before: false);
+		CaptureComparison c = CaptureComparison.Compare(b, a);
 		ShowResult(c);
 		try
 		{
-			_store.Add(c);
+			// Stesse due registrazioni di prima (per esempio dettagli corretti): aggiorna il confronto salvato.
+			bool same = ReferenceEquals(_savedPair.Before, b) && ReferenceEquals(_savedPair.After, a);
+			_store.Add(c, replaceLatest: same);
+			_savedPair = (b, a);
 		}
 		catch
 		{

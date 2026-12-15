@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace TurboPC.Core;
+
+/// <summary>Avvia un programma e ne aspetta la fine. Nei test si sostituisce con un finto, così non parte niente di vero.</summary>
+public interface IProcessRunner
+{
+	/// <summary>Restituisce il codice di uscita. Se <paramref name="ct"/> viene annullato, chiude il programma avviato e lancia OperationCanceledException.</summary>
+	Task<int> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct);
+}
+
+/// <summary>Avvio vero, con la finestra nascosta. Chiude solo il processo che ha avviato lui.</summary>
+public sealed class ProcessRunner : IProcessRunner
+{
+	public async Task<int> RunAsync(string exe, string arguments, string workingDirectory, CancellationToken ct)
+	{
+		var psi = new ProcessStartInfo(exe, arguments)
+		{
+			UseShellExecute = false,
+			CreateNoWindow = true,
+			WorkingDirectory = workingDirectory
+		};
+		using Process p = Process.Start(psi) ?? throw new InvalidOperationException("il programma non è partito");
+		try
+		{
+			await p.WaitForExitAsync(ct);
+			return p.ExitCode;
+		}
+		catch (OperationCanceledException)
+		{
+			try
+			{
+				if (!p.HasExited)
+				{
+					p.Kill(entireProcessTree: true);
+				}
+			}
+			catch
+			{
+			}
+			throw;
+		}
+	}
+}
+
+/// <summary>Esito di una registrazione: la cattura letta, oppure il motivo per cui non c'è.</summary>
+public sealed record RecordResult(FrameCapture? Capture, string File, string Error)
+{
+	public bool Ok => Capture != null;
+}
+
+/// <summary>Il PresentMon trovato: percorso e firma digitale, per mostrarla prima di avviarlo.</summary>
+public sealed record PresentMonExe(string Path, bool Signed, string Signer, string Detail)
+{
+	/// <summary>TurboPC avvia solo un PresentMon con una firma digitale valida.</summary>
+	public bool Usable => Signed;
+}
+
+/// <summary>
+/// Registra i fotogrammi di un gioco con PresentMon, scaricato dall'utente (TurboPC non lo scarica).
+/// Parte solo quando l'utente preme «Registra»; il file CSV finisce nella cartella dei dati di TurboPC.
+/// </summary>
+public sealed class PresentMonRecorder
+{
+	/// <summary>Registrazioni tenute nella cartella: le più vecchie vengono cancellate.</summary>
+	public const int KeepFiles = 10;
+
+	private readonly IProcessRunner _runner;
+
+	private readonly string _folder;
+
+	public PresentMonRecorder(IProcessRunner runner, string? folder = null)
+	{
+		_runner = runner;
+		_folder = folder ?? Path.Combine(History.DataDir, "fps");
+	}
+
+	public string Folder => _folder;
+
+	// ---------- Dove trovare PresentMon ----------
+
+	/// <summary>Le cartelle dove di solito finisce un file scaricato.</summary>
+	public static List<string> UsualFolders()
+	{
+		string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+		return new List<string>
+		{
+			Path.Combine(home, "Downloads"),
+			Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+			Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+		};
+	}
+
+	/// <summary>
+	/// Il PresentMon più recente («PresentMon*.exe») nelle cartelle indicate e nelle loro sottocartelle «PresentMon*».
+	/// Guarda solo i nomi dei file: niente ricerche nel disco intero.
+	/// </summary>
+	public static string? Find(IEnumerable<string> folders)
+	{
+		var found = new List<FileInfo>();
+		foreach (string folder in folders.Where((string f) => !string.IsNullOrEmpty(f)).Distinct(StringComparer.OrdinalIgnoreCase))
+		{
+			try
+			{
+				var dir = new DirectoryInfo(folder);
+				if (!dir.Exists)
+				{
+					continue;
+				}
+				found.AddRange(dir.EnumerateFiles("PresentMon*.exe"));
+				foreach (DirectoryInfo sub in dir.EnumerateDirectories("PresentMon*"))
+				{
+					found.AddRange(sub.EnumerateFiles("PresentMon*.exe"));
+				}
+			}
+			catch
+			{
+			}
+		}
+		return found.OrderByDescending((FileInfo f) => f.LastWriteTimeUtc).Select((FileInfo f) => f.FullName).FirstOrDefault();
+	}
+
+	/// <summary>Legge la firma del file (la verifica di Windows, senza pretendere un editore preciso).</summary>
+	public static PresentMonExe Describe(string path, Func<string, (bool Valid, string Signer, string Detail)>? inspect = null)
+	{
+		(bool valid, string signer, string detail) = (inspect ?? AuthenticodeVerifier.Inspect)(path);
+		return new PresentMonExe(path, valid, signer, detail);
+	}
+
+	// ---------- Registrazione ----------
+
+	/// <summary>Il gioco è aperto? «RainbowSix», «RainbowSix.exe» o un percorso vanno bene.</summary>
+	public static bool IsRunning(string game)
+	{
+		string name = Path.GetFileNameWithoutExtension(PresentMonCommand.GameExe(game));
+		Process[] list = Process.GetProcessesByName(name);
+		foreach (Process p in list)
+		{
+			p.Dispose();
+		}
+		return list.Length > 0;
+	}
+
+	/// <summary>
+	/// Avvia PresentMon, aspetta che finisca (al massimo il tempo previsto più 30 secondi) e legge il file.
+	/// «label» è «prima» o «dopo» e finisce nel nome del file.
+	/// </summary>
+	public async Task<RecordResult> RecordAsync(string presentMon, string game, string label, int seconds, CancellationToken ct, DateTime? now = null)
+	{
+		Directory.CreateDirectory(_folder);
+		string file = Path.Combine(_folder, label + "-" + (now ?? DateTime.Now).ToString("yyyyMMdd-HHmmss") + ".csv");
+		string args = PresentMonCommand.Arguments(game, file, seconds);
+		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(PresentMonCommand.DelaySeconds + seconds + 30));
+		using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+		int exit;
+		try
+		{
+			exit = await _runner.RunAsync(presentMon, args, Path.GetDirectoryName(presentMon) ?? _folder, linked.Token);
+		}
+		catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+		{
+			return new RecordResult(null, file, "PresentMon non ha finito in tempo ed è stato fermato.");
+		}
+		catch (OperationCanceledException)
+		{
+			TryDelete(file);
+			return new RecordResult(null, file, "Registrazione annullata.");
+		}
+		catch (Exception ex)
+		{
+			return new RecordResult(null, file, "PresentMon non è partito: " + ex.Message);
+		}
+		if (!File.Exists(file) || new FileInfo(file).Length == 0)
+		{
+			return new RecordResult(null, file, exit != 0
+				? "PresentMon si è chiuso con un errore (codice " + exit + ") senza salvare niente. Prova la registrazione a mano per vedere il messaggio."
+				: "PresentMon non ha salvato fotogrammi di " + PresentMonCommand.GameExe(game) + ": il gioco era aperto e in primo piano?");
+		}
+		try
+		{
+			FrameCapture capture = FrameCaptureReader.Load(file);
+			Cleanup();
+			return new RecordResult(capture, file, "");
+		}
+		catch (Exception ex)
+		{
+			return new RecordResult(null, file, "Il file registrato non si può usare: " + ex.Message);
+		}
+	}
+
+	/// <summary>Tiene solo le ultime KeepFiles registrazioni fatte da TurboPC.</summary>
+	public void Cleanup()
+	{
+		try
+		{
+			foreach (FileInfo f in new DirectoryInfo(_folder).EnumerateFiles("*.csv")
+				.Where((FileInfo f) => f.Name.StartsWith("prima-", StringComparison.OrdinalIgnoreCase) || f.Name.StartsWith("dopo-", StringComparison.OrdinalIgnoreCase))
+				.OrderByDescending((FileInfo f) => f.LastWriteTimeUtc).Skip(KeepFiles))
+			{
+				f.Delete();
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	private static void TryDelete(string file)
+	{
+		try
+		{
+			File.Delete(file);
+		}
+		catch
+		{
+		}
+	}
+}

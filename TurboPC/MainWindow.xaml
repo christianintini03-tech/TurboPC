@@ -1,59 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Window x:Class="TurboPC.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="TurboPC" Icon="pack://application:,,,/app.ico" Width="1240" Height="800" MinWidth="1020" MinHeight="640" WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBgBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
-    <!-- Cursore dell'intensità della trasparenza -->
-    <Style x:Key="SliderFill" TargetType="{x:Type RepeatButton}">
-      <Setter Property="OverridesDefaultStyle" Value="True" />
-      <Setter Property="Focusable" Value="False" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="{x:Type RepeatButton}">
-            <Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="{DynamicResource AccentBrush}" /></Grid>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="SliderEmpty" TargetType="{x:Type RepeatButton}">
-      <Setter Property="OverridesDefaultStyle" Value="True" />
-      <Setter Property="Focusable" Value="False" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="{x:Type RepeatButton}">
-            <Grid Background="Transparent" />
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="LevelSlider" TargetType="{x:Type Slider}">
-      <Setter Property="Height" Value="22" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="{x:Type Slider}">
-            <Grid>
-              <Border Height="4" CornerRadius="2" Background="{DynamicResource TrackBrush}" VerticalAlignment="Center" />
-              <Track Name="PART_Track">
-                <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderFill}" /></Track.DecreaseRepeatButton>
-                <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderEmpty}" /></Track.IncreaseRepeatButton>
-                <Track.Thumb>
-                  <Thumb Width="16" Height="16">
-                    <Thumb.Template>
-                      <ControlTemplate TargetType="{x:Type Thumb}">
-                        <Ellipse Fill="{DynamicResource PopupBrush}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.5" />
-                      </ControlTemplate>
-                    </Thumb.Template>
-                  </Thumb>
-                </Track.Thumb>
-              </Track>
-            </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
     <!-- Voce del menu laterale (stile macOS): icona + nome, angoli arrotondati -->
     <Style x:Key="SideItem" TargetType="{x:Type RadioButton}">
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -122,32 +69,6 @@
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <!-- Scelta del tema -->
-    <Style x:Key="ThemeOption" TargetType="{x:Type RadioButton}">
-      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-      <Setter Property="Margin" Value="0,0,0,6" />
-      <Setter Property="GroupName" Value="ThemeChoice" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="{x:Type RadioButton}">
-            <Border Name="bd" CornerRadius="10" BorderThickness="1.5" BorderBrush="{DynamicResource LineBrush}" Background="{DynamicResource FieldBrush}" Padding="10,8">
-              <ContentPresenter />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
-              </Trigger>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                <Setter TargetName="bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -246,7 +167,7 @@
         </StackPanel>
         <StackPanel Name="SideActions" DockPanel.Dock="Bottom" Margin="0,8,0,0">
           <Button Style="{StaticResource SideAction}" Tag="&#xE721;" Uid="Cerca" Content="Cerca" ToolTip="Cerca pagine, azioni e ottimizzazioni (Ctrl+K)" Click="Search_Click" />
-          <Button Style="{StaticResource SideAction}" Tag="&#xE713;" Uid="Aspetto" Content="Aspetto" ToolTip="Tema e trasparenza" Click="Gear_Click" />
+          <Button Style="{StaticResource SideAction}" Tag="&#xE713;" Uid="Impostazioni" Content="Impostazioni" ToolTip="Aspetto, aggiornamenti, avvisi e opzioni automatiche" Click="Gear_Click" />
         </StackPanel>
         <ScrollViewer Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Name="SideItems" />
@@ -309,93 +230,6 @@
         </StackPanel>
       </DockPanel>
     </Border>
-
-    <!-- Tema e impostazioni (ingranaggio) -->
-    <Popup Name="SettingsPopup" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-      <Border Width="300" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource LineStrongBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
-        <StackPanel>
-          <TextBlock Text="Tema" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" />
-          <TextBlock Text="Cambia subito, senza riavviare." Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,12" />
-          <RadioButton Name="ThemeAuto" Style="{StaticResource ThemeOption}" Tag="auto" Checked="ThemeOption_Checked">
-            <DockPanel>
-              <Grid Width="34" Height="24" Margin="0,0,12,0">
-                <Border CornerRadius="5" Background="#F3F5F8" BorderBrush="#D0D6DF" BorderThickness="1" />
-                <Border CornerRadius="0,5,5,0" Background="#101010" HorizontalAlignment="Right" Width="17" />
-              </Grid>
-              <StackPanel>
-                <TextBlock Text="Segui Windows" FontWeight="SemiBold" />
-                <TextBlock Name="ThemeAutoDetail" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
-              </StackPanel>
-            </DockPanel>
-          </RadioButton>
-          <RadioButton Name="ThemeLight" Style="{StaticResource ThemeOption}" Tag="light" Checked="ThemeOption_Checked">
-            <DockPanel>
-              <Border Width="34" Height="24" Margin="0,0,12,0" CornerRadius="5" Background="#F3F5F8" BorderBrush="#D0D6DF" BorderThickness="1">
-                <Border Width="14" Height="5" CornerRadius="2.5" Background="#3B6FF5" />
-              </Border>
-              <StackPanel>
-                <TextBlock Text="Chiaro" FontWeight="SemiBold" />
-                <TextBlock Text="Fondo bianco, accento blu" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
-              </StackPanel>
-            </DockPanel>
-          </RadioButton>
-          <RadioButton Name="ThemeDark" Style="{StaticResource ThemeOption}" Tag="dark" Checked="ThemeOption_Checked">
-            <DockPanel>
-              <Border Width="34" Height="24" Margin="0,0,12,0" CornerRadius="5" Background="#101010" BorderBrush="#363636" BorderThickness="1">
-                <Border Width="14" Height="5" CornerRadius="2.5" Background="#C6F24E" />
-              </Border>
-              <StackPanel>
-                <TextBlock Text="Grafite" FontWeight="SemiBold" />
-                <TextBlock Text="Fondo nero, accento lime" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
-              </StackPanel>
-            </DockPanel>
-          </RadioButton>
-          <RadioButton Name="ThemeGlass" Style="{StaticResource ThemeOption}" Tag="glass" Checked="ThemeOption_Checked">
-            <DockPanel>
-              <Border Width="34" Height="24" Margin="0,0,12,0" CornerRadius="7" BorderBrush="#FFFFFF" BorderThickness="1">
-                <Border.Background>
-                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Offset="0" Color="#9DC4FF" />
-                    <GradientStop Offset="0.55" Color="#C9B8F5" />
-                    <GradientStop Offset="1" Color="#8FE3D6" />
-                  </LinearGradientBrush>
-                </Border.Background>
-                <Border Width="20" Height="12" CornerRadius="6" Background="#B3FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1" />
-              </Border>
-              <StackPanel>
-                <TextBlock Text="Vetro" FontWeight="SemiBold" />
-                <TextBlock Text="Vetro e blu, segue Windows" Foreground="{DynamicResource SubBrush}" FontSize="11.5" />
-              </StackPanel>
-            </DockPanel>
-          </RadioButton>
-          <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,8,0,10" />
-          <DockPanel Margin="4,0,4,2">
-            <ToggleButton Name="TransparencySwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="Transparency_Click" />
-            <StackPanel Margin="0,0,12,0">
-              <TextBlock Text="Trasparenza" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-              <TextBlock Name="TransparencyDetail" Foreground="{DynamicResource SubBrush}" FontSize="11.5" TextWrapping="Wrap" />
-            </StackPanel>
-          </DockPanel>
-          <Grid Margin="4,8,4,2">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="Intensità" Foreground="{DynamicResource SubBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <Slider Name="TransparencySlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Style="{StaticResource LevelSlider}" VerticalAlignment="Center" ValueChanged="TransparencySlider_ValueChanged" />
-            <TextBlock Name="TransparencyValue" Grid.Column="2" Width="38" TextAlignment="Right" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-          </Grid>
-          <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,8,0,10" />
-          <Button Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Click="OpenHistory_Click">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="&#xE81C;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0" />
-              <TextBlock Text="Cronologia e altre impostazioni" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-      </Border>
-    </Popup>
 
     <!-- Ricerca rapida (Ctrl+K) -->
     <Grid Name="PaletteOverlay" Grid.ColumnSpan="2" Grid.RowSpan="4" Visibility="Collapsed" Background="{DynamicResource OverlayBrush}" MouseLeftButtonDown="PaletteOverlay_MouseDown">

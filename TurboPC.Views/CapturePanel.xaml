@@ -6,8 +6,9 @@
       <TextBlock Name="PanelHint" Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,10" TextWrapping="Wrap" />
 
       <StackPanel Name="EmptyState">
-        <Button Name="ChooseButton" HorizontalAlignment="Left" Style="{StaticResource Primary}" Padding="14,7" Content="Scegli il file CSV…" Click="Choose_Click" />
-        <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" Text="Di solito si trova nella cartella dove hai scaricato PresentMon." />
+        <TextBlock Text="Ancora da registrare" FontWeight="SemiBold" />
+        <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Text="Usa «Registra» qui sopra. Hai già un file CSV di PresentMon, OCAT o FrameView?" />
+        <Button Name="ChooseButton" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Scegli il file CSV…" Click="Choose_Click" />
       </StackPanel>
 
       <StackPanel Name="LoadedState" Visibility="Collapsed">

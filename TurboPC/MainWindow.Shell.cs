@@ -55,7 +55,8 @@ public partial class MainWindow
 		["repair"] = "sfc dism antivirus defender ripara stampa spooler punto di ripristino",
 		["network"] = "internet wifi dns connessione ip",
 		["tools"] = "strumenti pannello di controllo gestione dispositivi",
-		["history"] = "cronologia impostazioni boost intelligente"
+		["history"] = "cronologia modifiche registro storico annulla",
+		["settings"] = "impostazioni aspetto tema colori chiaro scuro vetro trasparenza aggiornamenti versione boost intelligente avvisi orologio avvio con windows"
 	};
 
 	private readonly DispatcherTimer _statusTimer = new DispatcherTimer
@@ -72,7 +73,7 @@ public partial class MainWindow
 	private int _statusTick;
 
 	/// <summary>Una pagina del programma: chiave usata da Create(), titolo, icona e sezione.</summary>
-	private sealed record PageInfo(string Key, string Title, string Icon, string Hub);
+	private sealed record PageInfo(string Key, string Title, string Icon, string Hub, bool InMenu = true);
 
 	/// <summary>Una sezione: raggruppa più pagine sotto un'unica voce.</summary>
 	private sealed record HubInfo(string Key, string Title, string Icon);
@@ -107,7 +108,8 @@ public partial class MainWindow
 		new PageInfo("repair", "Protezione e riparazione", "", "strumenti"),
 		new PageInfo("network", "Rete", "", "strumenti"),
 		new PageInfo("tools", "Strumenti", "", "strumenti"),
-		new PageInfo("history", "Cronologia e impostazioni", "", "strumenti")
+		new PageInfo("history", "Cronologia", "", "strumenti"),
+		new PageInfo("settings", "Impostazioni", "\uE713", "strumenti", InMenu: false)
 	};
 
 	private string _currentKey = "";
@@ -164,7 +166,7 @@ public partial class MainWindow
 	{
 		SideItems.Children.Clear();
 		string? lastHub = null;
-		foreach (PageInfo p in Pages)
+		foreach (PageInfo p in Pages.Where((PageInfo x) => x.InMenu))
 		{
 			if (lastHub != null && p.Hub != lastHub)
 			{
@@ -285,7 +287,6 @@ public partial class MainWindow
 	/// <summary>Apre una pagina per chiave (usato da menu, Home e ricerca).</summary>
 	public void Navigate(string key)
 	{
-		SettingsPopup.IsOpen = false;
 		PageInfo page = Pages.FirstOrDefault((PageInfo p) => p.Key == key) ?? Pages[0];
 		_currentKey = page.Key;
 		_syncingNav = true;
@@ -446,78 +447,7 @@ public partial class MainWindow
 		}
 	}
 
-	private void Gear_Click(object sender, RoutedEventArgs e)
-	{
-		string pref = ThemeManager.Preference;
-		_syncingNav = true;
-		ThemeAuto.IsChecked = pref == ThemeManager.Auto;
-		ThemeLight.IsChecked = pref == ThemeManager.Light;
-		ThemeDark.IsChecked = pref == ThemeManager.Dark;
-		ThemeGlass.IsChecked = pref == ThemeManager.Glass;
-		TransparencySwitch.IsChecked = ThemeManager.IsTransparent;
-		TransparencySwitch.IsEnabled = ThemeManager.TransparencySupported;
-		TransparencySlider.Value = Math.Clamp(AppSettings.Current.TransparencyLevel, 0, 100);
-		TransparencySlider.IsEnabled = ThemeManager.IsTransparent;
-		TransparencyValue.Text = (int)TransparencySlider.Value + "%";
-		TransparencyDetail.Text = ThemeManager.TransparencySupported ? "Mostra ciò che c'è dietro la finestra; quanto lo decidi con Intensità" : "Richiede Windows 10 (1809) o successivo";
-		_syncingNav = false;
-		ThemeAutoDetail.Text = "Ora Windows è " + (ThemeManager.WindowsUsesLight() ? "chiaro → tema Chiaro" : "scuro → tema Grafite");
-		SettingsPopup.PlacementTarget = (UIElement)sender;
-		// A destra del pulsante, con il bordo inferiore allineato al pulsante.
-		FrameworkElement target = (FrameworkElement)sender;
-		SettingsPopup.Placement = PlacementMode.Top;
-		SettingsPopup.HorizontalOffset = target.ActualWidth + 8;
-		SettingsPopup.VerticalOffset = target.ActualHeight;
-		SettingsPopup.IsOpen = true;
-	}
-
-	private void ThemeOption_Checked(object sender, RoutedEventArgs e)
-	{
-		if (!_syncingNav && sender is RadioButton { Tag: string pref })
-		{
-			ThemeManager.SetPreference(pref);
-			SettingsPopup.IsOpen = false;
-		}
-	}
-
-	private void Transparency_Click(object sender, RoutedEventArgs e)
-	{
-		if (sender is System.Windows.Controls.Primitives.ToggleButton t)
-		{
-			ThemeManager.SetTransparency(t.IsChecked == true);
-			TransparencySlider.IsEnabled = ThemeManager.IsTransparent;
-		}
-	}
-
-	private System.Windows.Threading.DispatcherTimer? _levelTimer;
-
-	/// <summary>Il cursore aggiorna il valore subito e applica la trasparenza poco dopo, per non ridisegnare a ogni passo.</summary>
-	private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-	{
-		if (TransparencyValue == null || _syncingNav)
-		{
-			return;
-		}
-		int level = (int)Math.Round(e.NewValue / 5.0) * 5;
-		TransparencyValue.Text = level + "%";
-		if (_levelTimer == null)
-		{
-			_levelTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
-			_levelTimer.Tick += (object? _, EventArgs _) =>
-			{
-				_levelTimer!.Stop();
-				ThemeManager.SetTransparencyLevel((int)Math.Round(TransparencySlider.Value / 5.0) * 5);
-			};
-		}
-		_levelTimer.Stop();
-		_levelTimer.Start();
-	}
-
-	private void OpenHistory_Click(object sender, RoutedEventArgs e)
-	{
-		SettingsPopup.IsOpen = false;
-		Navigate("history");
-	}
+	private void Gear_Click(object sender, RoutedEventArgs e) => Navigate("settings");
 
 	// ---------- Barra di stato ----------
 
@@ -694,11 +624,6 @@ public partial class MainWindow
 			ToggleSidebar();
 			e.Handled = true;
 		}
-		else if (e.Key == Key.Escape && SettingsPopup.IsOpen)
-		{
-			SettingsPopup.IsOpen = false;
-			e.Handled = true;
-		}
 		else if (e.Key == Key.Escape && PaletteOverlay.Visibility == Visibility.Visible)
 		{
 			ClosePalette();
@@ -710,7 +635,6 @@ public partial class MainWindow
 
 	private void OpenPalette()
 	{
-		SettingsPopup.IsOpen = false;
 		_index ??= BuildIndex();
 		PaletteBox.Text = "";
 		RefreshPalette();

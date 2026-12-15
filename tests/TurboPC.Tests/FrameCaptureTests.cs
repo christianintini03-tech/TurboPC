@@ -356,6 +356,20 @@ public class FrameCaptureTests : IDisposable
 	}
 
 	[Fact]
+	public void Confronto_corretto_aggiorna_quello_salvato()
+	{
+		var store = new ComparisonStore(Path.Combine(_dir, "confronti.json"));
+		CaptureComparison c = CaptureComparison.Compare(Cap(10.0, 6000), Cap(9.0, 6600));
+		store.Add(c);
+		c.After.Info.Note = "driver nuovo";
+		store.Add(c, replaceLatest: true);
+		SavedComparison s = store.Load().Single();
+		Assert.Equal("driver nuovo", s.After.Info.Note);
+		store.Add(c);
+		Assert.Equal(2, store.Load().Count);
+	}
+
+	[Fact]
 	public void Cronologia_limitata_e_file_rovinato_non_blocca()
 	{
 		string file = Path.Combine(_dir, "confronti.json");
@@ -431,7 +445,7 @@ public class FrameCaptureTests : IDisposable
 	[Fact]
 	public void Comando_PresentMon_pronto_da_incollare()
 	{
-		Assert.Equal(".\\" + PresentMonCommand.Exe + " --process_name RainbowSix.exe --output_file prima.csv --delay 5 --timed 60 --terminate_after_timed", PresentMonCommand.Build("RainbowSix", "prima.csv"));
+		Assert.Equal(".\\" + PresentMonCommand.Exe + " --process_name RainbowSix.exe --output_file prima.csv --delay 10 --timed 60 --terminate_after_timed", PresentMonCommand.Build("RainbowSix", "prima.csv"));
 		Assert.Contains("--process_name \"My Game.exe\"", PresentMonCommand.Build("My Game", "dopo.csv"));
 		Assert.Contains("--timed 90", PresentMonCommand.Build("x", "a.csv", 90));
 	}

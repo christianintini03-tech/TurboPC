@@ -45,11 +45,11 @@ public partial class MainWindow
 		UpdateButton.Visibility = Visibility.Visible;
 	}
 
-	/// <summary>Controllo a mano (da Ctrl+K o dall'icona): apre «Cronologia e impostazioni», dove si vede l'esito del controllo.</summary>
+	/// <summary>Controllo a mano (da Ctrl+K o dall'icona): apre «Impostazioni», dove si vede l'esito del controllo.</summary>
 	private Task CheckForUpdateAsync(bool manual)
 	{
-		TurboPC.Views.HistoryView.CheckOnShow = manual;
-		Navigate("history");
+		TurboPC.Views.SettingsView.CheckOnShow = manual;
+		Navigate("settings");
 		return Task.CompletedTask;
 	}
 
