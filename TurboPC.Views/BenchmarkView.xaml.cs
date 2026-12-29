@@ -176,6 +176,46 @@ public partial class BenchmarkView : UserControl, IPage
 		AppendHistory(key, metrics);
 	}
 
+	/// <summary>Esegue un test leggendo intanto i sensori, per l'archivio del Benchmark Lab. Se i sensori non partono il test si fa lo stesso.</summary>
+	private async Task<(T Result, List<SensorStat> Sensors, LabConditions Conditions)> MeasureAsync<T>(Func<T> test)
+	{
+		BenchConditions? before = _conditions;
+		using LabCapture? cap = await Task.Run(() =>
+		{
+			try
+			{
+				return LabCapture.Start(before);
+			}
+			catch
+			{
+				return null;
+			}
+		});
+		T result = await Task.Run(test);
+		return (result, cap?.Stop() ?? new List<SensorStat>(), cap?.Conditions() ?? new LabConditions());
+	}
+
+	/// <summary>Aggiunge la prova al Benchmark Lab. Un errore qui non deve far fallire il test.</summary>
+	private async Task AddToLabAsync(string key, LabTestResult? result, List<SensorStat> sensors, LabConditions conditions)
+	{
+		if (result == null)
+		{
+			return;
+		}
+		try
+		{
+			Progress("Salvataggio nel Benchmark Lab…");
+			await LabService.SaveAsync(LabService.FromTest(key, result, sensors, conditions));
+		}
+		catch (Exception ex)
+		{
+			LabNote.Text = "La prova non è stata salvata nel Benchmark Lab: " + ex.Message;
+			LabNote.Visibility = Visibility.Visible;
+		}
+	}
+
+	private void OpenLab_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.Navigate("lab");
+
 	private void SetBusy(bool busy)
 	{
 		_busy = busy;
@@ -228,7 +268,7 @@ public partial class BenchmarkView : UserControl, IPage
 
 	private async Task CpuAsync(CancellationToken ct)
 	{
-		CpuResult r = await Task.Run(() => Benchmark.RunCpu(Progress, ct));
+		(CpuResult r, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunCpu(Progress, ct));
 		if (ct.IsCancellationRequested)
 		{
 			return;
@@ -250,11 +290,12 @@ public partial class BenchmarkView : UserControl, IPage
 		}, r.Spread);
 		CpuResult.Text = text + cmp;
 		History.Add(PageTitle, $"Benchmark CPU: {r.Single:N0} single-core, {r.Multi:N0} multi-core");
+		await AddToLabAsync(CpuKey, new LabTestResult(new Dictionary<string, double> { ["single"] = r.Single, ["multi"] = r.Multi }, r.Spread), sensors, conditions);
 	}
 
 	private async Task RamAsync(CancellationToken ct)
 	{
-		RamResult r = await Task.Run(() => Benchmark.RunRam(Progress, ct));
+		(RamResult r, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunRam(Progress, ct));
 		if (ct.IsCancellationRequested)
 		{
 			return;
@@ -270,11 +311,12 @@ public partial class BenchmarkView : UserControl, IPage
 		}, r.Spread);
 		RamResult.Text = text + cmp;
 		History.Add(PageTitle, $"Benchmark RAM: lettura {r.ReadGBs:0.0} GB/s, latenza {r.LatencyNs:0.0} ns");
+		await AddToLabAsync(RamKey, new LabTestResult(new Dictionary<string, double> { ["read"] = r.ReadGBs, ["write"] = r.WriteGBs, ["copy"] = r.CopyGBs, ["latency"] = r.LatencyNs }, r.Spread), sensors, conditions);
 	}
 
 	private async Task GpuAsync(CancellationToken ct)
 	{
-		List<GpuResult> list = await Task.Run(() => Benchmark.RunGpus(Progress, ct));
+		(List<GpuResult> list, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunGpus(Progress, ct));
 		if (ct.IsCancellationRequested)
 		{
 			return;
@@ -293,6 +335,7 @@ public partial class BenchmarkView : UserControl, IPage
 		Save(GpuKey, text, tflops, metrics, main?.Spread ?? 0);
 		GpuResult.Text = text + cmp;
 		History.Add(PageTitle, $"Benchmark GPU: {tflops:0.00} TFLOPS");
+		await AddToLabAsync(GpuKey, LabRunner.Gpu(list), sensors, conditions);
 	}
 
 	private async Task DiskAsync(CancellationToken ct)
@@ -303,7 +346,7 @@ public partial class BenchmarkView : UserControl, IPage
 			return;
 		}
 		string key = DiskKey;
-		DiskBenchResult r = await Task.Run(() => Benchmark.RunDisk(letter, Progress, ct));
+		(DiskBenchResult r, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunDisk(letter, Progress, ct));
 		if (ct.IsCancellationRequested)
 		{
 			return;
@@ -326,6 +369,7 @@ public partial class BenchmarkView : UserControl, IPage
 		}
 		DiskResult.Text = text + cmp;
 		History.Add(PageTitle, $"Benchmark disco {letter}: lettura {r.SeqReadMBs:N0} MB/s, scrittura {r.SeqWriteMBs:N0} MB/s");
+		await AddToLabAsync(key, LabRunner.Disk(r), sensors, conditions);
 	}
 
 	private async Task HealthAsync()

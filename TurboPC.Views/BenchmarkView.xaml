@@ -32,6 +32,10 @@
               <Run Text="Prima di iniziare: " FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" />
               <Run Text="chiudi giochi e programmi pesanti, così i risultati sono affidabili. Durante i test il PC lavora al massimo per alcuni secondi e le ventole possono accelerare: è normale. Il test dei dischi scrive un file temporaneo di 1 GB che viene subito eliminato. Ogni misura viene ripetuta più volte e si tiene il valore centrale, così i risultati sono confrontabili tra PC diversi." />
             </TextBlock>
+            <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" TextWrapping="Wrap">
+              <Run Text="Ogni prova finisce anche nel " /><Hyperlink Click="OpenLab_Click" Foreground="{DynamicResource AccentBrush}">Benchmark Lab</Hyperlink><Run Text=", con sensori e stato del PC: lì puoi ripeterla in serie e confrontare prima e dopo." />
+            </TextBlock>
+            <TextBlock Name="LabNote" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
             <TextBlock Name="ConditionsText" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
             <StackPanel Name="BusyPanel" Margin="0,10,0,0" Visibility="Collapsed">
               <TextBlock Name="StatusText" FontWeight="SemiBold" />

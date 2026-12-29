@@ -136,6 +136,8 @@ public partial class App : Application
 			{
 			}
 		});
+		// Fotografia «dopo un aggiornamento» rimasta in attesa del riavvio: senza niente in attesa non si legge altro.
+		await Task.Run(LabService.CompletePendingAsync);
 	}
 
 	/// <summary>

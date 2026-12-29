@@ -90,6 +90,7 @@
           </StackPanel>
           <ProgressBar Name="RecProgress" Height="6" Margin="0,12,0,0" Maximum="1" Visibility="Collapsed" />
           <TextBlock Name="RecStatus" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
+          <TextBlock Name="LabNote" Style="{StaticResource Sub}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
           <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" Text="Dopo aver premuto «Registra» hai 10 secondi per tornare nel gioco; poi TurboPC registra 60 secondi e suona quando ha finito. PresentMon legge i tempi dei fotogrammi da Windows: non entra nel gioco e non cambia niente." />
 
           <Expander Name="HowToExpander" Margin="0,14,0,0" Header="Preferisci registrare a mano dal Terminale?">

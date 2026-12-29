@@ -88,6 +88,17 @@ public class AppSettings
 		}
 	}
 
+	/// <summary>Dopo un ripristino dei dati: rilegge le impostazioni, ma quelle che agiscono sul PC restano com'erano.</summary>
+	public static void ReloadAfterRestore()
+	{
+		AppSettings before = Current;
+		Load();
+		Current.StartWithWindows = before.StartWithWindows;
+		Current.SmartBoost = before.SmartBoost;
+		Current.SmartBoostThreshold = before.SmartBoostThreshold;
+		Current.Save();
+	}
+
 	public void Save()
 	{
 		try

@@ -172,12 +172,19 @@ public partial class DriversView : UserControl, IPage
 		bool reboot = false;
 		List<UpdateItem> done = new List<UpdateItem>();
 		int failed = 0;
+		PendingUpdate? pending = null;
 		try
 		{
 			if (restorePoint)
 			{
 				await ActionCatalog.CreateRestorePointAsync(Log);
 				Log("");
+			}
+			List<UpdateItem> system = chosen.Where((UpdateItem u) => u.Source is UpdateSource.Windows or UpdateSource.Driver or UpdateSource.Nvidia).ToList();
+			if (system.Count > 0)
+			{
+				Log("Fotografia del PC prima dell'aggiornamento (per il Benchmark Lab)…");
+				pending = await LabService.BeforeUpdateAsync(system.Count == 1 ? system[0].Title : system.Count + " aggiornamenti di Windows e driver");
 			}
 			// Una fonte alla volta: due installazioni insieme si bloccano a vicenda.
 			List<UpdateItem> wu = chosen.Where((UpdateItem u) => u.Source is UpdateSource.Windows or UpdateSource.Driver).ToList();
@@ -230,6 +237,12 @@ public partial class DriversView : UserControl, IPage
 					failed++;
 				}
 			}
+			if (pending != null)
+			{
+				Log(reboot ? "La fotografia «dopo» verrà scattata alla prima apertura di TurboPC dopo il riavvio." : "Fotografia del PC dopo l'aggiornamento…");
+				await LabService.AfterUpdateAsync(pending, reboot, done.Any((UpdateItem u) => system.Contains(u)));
+				pending = null;
+			}
 			Log("");
 			Log(reboot ? "✔ Finito. RIAVVIO NECESSARIO per completare gli aggiornamenti di Windows." : "✔ Finito.");
 			string what = (chosen.Count == 1) ? chosen[0].Title : "Aggiornamenti";
@@ -246,6 +259,11 @@ public partial class DriversView : UserControl, IPage
 		}
 		finally
 		{
+			if (pending != null)
+			{
+				// Interrotto da un errore: qualcosa può essere cambiato lo stesso.
+				await LabService.AfterUpdateAsync(pending, reboot, anythingInstalled: true);
+			}
 			_busy = false;
 			SearchBtn.IsEnabled = true;
 			InstallBtn.IsEnabled = true;

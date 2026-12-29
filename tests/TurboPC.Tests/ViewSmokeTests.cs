@@ -48,6 +48,10 @@ public class ViewSmokeTests
 			Assert.NotNull(new GameProfilesView());
 			Assert.NotNull(new SettingsView());
 			Assert.NotNull(new HistoryView());
+			Assert.NotNull(new LabView());
+			Assert.NotNull(new ManageView());
+			Assert.NotNull(new BenchmarkView());
+			Assert.NotNull(new DriversView());
 			var panel = new CapturePanel { Title = "Prima", Hint = "file prima" };
 			Assert.Equal("file prima", panel.Hint);
 			Assert.Equal("Prima", panel.Title);

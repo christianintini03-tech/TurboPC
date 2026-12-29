@@ -259,14 +259,31 @@ public partial class FpsCompareView : UserControl, IPage
 			return;
 		}
 		string label = before ? "prima" : "dopo";
+		LabCapture? sensors = await Task.Run(() =>
+		{
+			try
+			{
+				// I sensori partono con la registrazione vera: prima ci sono i secondi per tornare nel gioco.
+				return LabCapture.Start(Benchmark.CheckConditions(), PresentMonCommand.DelaySeconds * 1000);
+			}
+			catch
+			{
+				return null;
+			}
+		});
+		List<SensorStat> readings = new List<SensorStat>();
+		LabConditions? conditions = null;
 		StartCountdown(label);
 		RecordResult result;
 		try
 		{
 			result = await _recorder.RecordAsync(pm.Path, game.Exe, label, RecordSeconds, _recording.Token);
+			readings = sensors?.Stop() ?? readings;
+			conditions = sensors?.Conditions();
 		}
 		finally
 		{
+			sensors?.Dispose();
 			StopCountdown();
 			_recording.Dispose();
 			_recording = null;
@@ -284,12 +301,33 @@ public partial class FpsCompareView : UserControl, IPage
 			(before ? BeforePanel : AfterPanel).Show(result.Capture);
 			SetStatus("Registrazione «" + label + "» pronta: " + s.AverageFps.ToString("0", It) + " FPS medi, 1% low " + s.OnePercentLowFps.ToString("0", It) + " FPS. "
 				+ (AfterPanel.Capture == null ? "Ora fai la modifica (una sola), poi premi «Registra dopo»." : BeforePanel.Capture == null ? "Ora premi «Registra prima»." : "Il risultato è qui sotto."), "OkBrush");
+			await AddToLabAsync(result.Capture, readings, conditions, label);
 		}
 		else
 		{
 			SetStatus(result.Error, "WarnBrush");
 		}
 		UpdateRecordButtons();
+	}
+
+	/// <summary>Aggiunge la registrazione al Benchmark Lab, con i sensori letti nello stesso momento.</summary>
+	private async Task AddToLabAsync(FrameCapture capture, List<SensorStat> readings, LabConditions? conditions, string label)
+	{
+		try
+		{
+			LabConditions c = conditions ?? new LabConditions();
+			// Qui la CPU è occupata dal gioco: non è un disturbo da segnalare.
+			c.CpuLoadBefore = null;
+			LabRun run = LabService.FromFrames(capture, DataOrigin.Measured, readings, c, DateTime.Now);
+			run.Label = label;
+			await LabService.SaveAsync(run);
+			LabNote.Text = "Salvata anche nel Benchmark Lab" + (readings.Count > 0 ? ", con i sensori letti durante la registrazione." : ".") + " Lì puoi indicare risoluzione e preset grafico, e confrontare più registrazioni.";
+		}
+		catch (Exception ex)
+		{
+			LabNote.Text = "Non sono riuscito a salvarla nel Benchmark Lab: " + ex.Message;
+		}
+		LabNote.Visibility = Visibility.Visible;
 	}
 
 	private void SetStatus(string text, string brush)

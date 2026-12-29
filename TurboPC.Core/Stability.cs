@@ -128,6 +128,7 @@ public sealed class StabilityReport
 		"Microsoft-Windows-WHEA-Logger" when level is 1 or 2 => StabilityKind.Whea,
 		"Microsoft-Windows-WHEA-Logger" when level == 3 => StabilityKind.WheaCorrected,
 		"Display" when id == 4101 => StabilityKind.GpuReset,
+		"nvlddmkm" or "amdkmdag" or "amdkmdap" or "igfx" or "igfxn" when level is 1 or 2 => StabilityKind.GpuReset,
 		"Application Error" when id == 1000 => StabilityKind.AppCrash,
 		"Application Hang" when id == 1002 => StabilityKind.AppHang,
 		"disk" or "Disk" when id is 7 or 11 or 51 or 153 or 157 => StabilityKind.Disk,
@@ -142,10 +143,11 @@ public sealed class StabilityReport
 		StabilityKind.AppHang => p(0),
 		StabilityKind.Whea or StabilityKind.WheaCorrected => "evento " + id,
 		StabilityKind.Disk => "evento " + id,
+		StabilityKind.GpuReset => id == 4101 ? "driver bloccato e riavviato" : "evento " + id + " del driver",
 		_ => ""
 	};
 
-	private const string SystemQuery = "*[System[(Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] or Provider[@Name='Microsoft-Windows-Kernel-Power'] or Provider[@Name='EventLog'] or Provider[@Name='Microsoft-Windows-WHEA-Logger'] or Provider[@Name='Display'] or Provider[@Name='disk'] or Provider[@Name='Ntfs'] or Provider[@Name='Microsoft-Windows-Ntfs']) and (Level=1 or Level=2 or Level=3) and TimeCreated[timediff(@SystemTime) <= {0}]]]";
+	private const string SystemQuery = "*[System[(Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] or Provider[@Name='Microsoft-Windows-Kernel-Power'] or Provider[@Name='EventLog'] or Provider[@Name='Microsoft-Windows-WHEA-Logger'] or Provider[@Name='Display'] or Provider[@Name='nvlddmkm'] or Provider[@Name='amdkmdag'] or Provider[@Name='amdkmdap'] or Provider[@Name='igfx'] or Provider[@Name='igfxn'] or Provider[@Name='disk'] or Provider[@Name='Ntfs'] or Provider[@Name='Microsoft-Windows-Ntfs']) and (Level=1 or Level=2 or Level=3) and TimeCreated[timediff(@SystemTime) <= {0}]]]";
 
 	private const string ApplicationQuery = "*[System[(Provider[@Name='Application Error'] or Provider[@Name='Application Hang']) and TimeCreated[timediff(@SystemTime) <= {0}]]]";
 
@@ -206,7 +208,7 @@ public sealed class StabilityReport
 		StabilityKind.PowerLoss => "Spegnimenti improvvisi",
 		StabilityKind.Whea => "Errori hardware (WHEA)",
 		StabilityKind.WheaCorrected => "Errori hardware corretti (WHEA)",
-		StabilityKind.GpuReset => "Driver video bloccato e riavviato",
+		StabilityKind.GpuReset => "Errori del driver video",
 		StabilityKind.AppCrash => "Programmi chiusi per errore",
 		StabilityKind.AppHang => "Programmi bloccati",
 		_ => "Errori dei dischi"

@@ -59,6 +59,20 @@ public sealed class DataBackup
 
 	public static bool IsAllowed(string name) => Allowed.Contains(name);
 
+	/// <summary>Nome comprensibile di un file della copia.</summary>
+	public static string Describe(string name) => name.ToLowerInvariant() switch
+	{
+		"impostazioni.json" => "Impostazioni",
+		"benchmark.json" => "Ultimi risultati dei benchmark",
+		"benchmark-storico.json" => "Storico dei benchmark",
+		"confronti-fps.json" => "Confronti FPS",
+		"profili-gioco.json" => "Profili dei giochi",
+		"driver-verificati.json" => "Ultimo controllo dei driver",
+		"lab/prove.json" => "Prove del Benchmark Lab",
+		"lab/fotografie.json" => "Fotografie del PC",
+		_ => name
+	};
+
 	public int Create(string zipPath, string version)
 	{
 		var m = new BackupManifest { Version = version, Date = DateTime.Now };

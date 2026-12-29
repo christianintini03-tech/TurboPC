@@ -75,6 +75,10 @@ public partial class MainWindow : Window, IComponentConnector
 			return new DriversView();
 		case "bench":
 			return new BenchmarkView();
+		case "lab":
+			return new LabView();
+		case "pc":
+			return new ManageView();
 		case "stress":
 			return new StressView();
 		case "slow":
