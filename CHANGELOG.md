@@ -1,7 +1,7 @@
 # Novità di TurboPC
 
 ## 2.9.0 — in collaudo
-- **Menu più corto:** da 22 voci a 7, più Impostazioni. Le pagine simili sono diventate schede della stessa sezione: Pulizia e spazio, Prestazioni, Benchmark Lab, Gestione PC, Strumenti di Windows. Nessuna funzione tolta: la ricerca (Ctrl+K) trova anche i nomi vecchi e [docs/UNIFICAZIONE-2.9.md](docs/UNIFICAZIONE-2.9.md) dice dove è finita ogni cosa.
+- **Menu più corto:** da 20 voci (22 nella prima copia di collaudo) a 7, più Impostazioni. Le pagine simili sono diventate schede della stessa sezione: Pulizia e spazio, Prestazioni, Benchmark Lab, Gestione PC, Strumenti di Windows. Nessuna funzione tolta: la ricerca (Ctrl+K) trova anche i nomi vecchi e [docs/UNIFICAZIONE-2.9.md](docs/UNIFICAZIONE-2.9.md) dice dove è finita ogni cosa.
 - **Meno doppioni:** una sola scansione per file grandi e duplicati, una sola ricerca per aggiornamenti e driver, una sola lettura dei registri di Windows, un solo storico per benchmark e FPS.
 - **Benchmark Lab:** prove ripetute con condizioni, sensori e fotografia del PC; confronto prima/dopo di prestazioni, temperature e consumi; risultati non confrontabili o non verificabili segnalati con il motivo; importazione da PresentMon, OCAT, FrameView, CrystalDiskMark, CSV e risultati scritti a mano. Lo storico e i confronti FPS di prima si vedono ancora.
 - **Fotografie del PC prima e dopo gli aggiornamenti** di Windows e dei driver installati da TurboPC, con l'elenco di cosa è cambiato.
