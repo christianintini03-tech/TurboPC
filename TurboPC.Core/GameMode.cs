@@ -34,12 +34,53 @@ public sealed class GameModeState
 	/// <summary>Programmi chiusi (percorso dell'exe), da riaprire alla fine. Si svuota prima di riaprirli, così non si riaprono due volte.</summary>
 	public List<string> Closed { get; set; } = new List<string>();
 
+	/// <summary>Scheda video scelta per il gioco, da rimettere com'era (null = niente da rimettere).</summary>
+	public GpuPreferenceChange? GpuPreference { get; set; }
+
+	/// <summary>Frequenza dello schermo da rimettere (null = niente da rimettere).</summary>
+	public RefreshChange? Refresh { get; set; }
+
 	/// <summary>È stata chiesta la disattivazione ma qualcosa non è tornato com'era: serve «Riprova ripristino».</summary>
 	public bool RestoreIncomplete { get; set; }
 }
 
 /// <summary>Le scelte dell'utente usate dalla modalità gioco.</summary>
-public sealed record GameModeOptions(bool Power, bool PauseUpdates, bool BoostRam, bool Reopen);
+public sealed record GameModeOptions(bool Power, bool PauseUpdates, bool BoostRam, bool Reopen)
+{
+	/// <summary>Percorso dell'exe del gioco a cui assegnare la scheda video dedicata (null = non toccare). Solo dai profili.</summary>
+	public string? HighPerformanceGpuFor { get; init; }
+
+	/// <summary>Porta lo schermo principale alla frequenza più alta per la risoluzione attuale. Solo dai profili.</summary>
+	public bool MaxRefresh { get; init; }
+}
+
+/// <summary>Preferenza grafica di Windows cambiata per un gioco: com'era e cosa è stato scritto.</summary>
+public sealed class GpuPreferenceChange
+{
+	public string ExePath { get; set; } = "";
+
+	/// <summary>Valore di prima (null = non c'era).</summary>
+	public string? Previous { get; set; }
+
+	public string Written { get; set; } = "";
+}
+
+/// <summary>Frequenza dello schermo cambiata: com'era e cosa è stato impostato.</summary>
+public sealed class RefreshChange
+{
+	public string Device { get; set; } = "";
+
+	public int Width { get; set; }
+
+	public int Height { get; set; }
+
+	public int PreviousHz { get; set; }
+
+	public int NewHz { get; set; }
+}
+
+/// <summary>Modalità attuale di uno schermo.</summary>
+public sealed record DisplayModeInfo(string Device, int Width, int Height, int Hz, int MaxHz);
 
 /// <summary>
 /// Tutto quello che la modalità gioco fa sul PC (file di stato, powercfg, registro, programmi, RAM, cronologia).
@@ -70,6 +111,21 @@ public interface IGameModeSystem
 	void SetPauseValue(string name, string value);
 
 	void DeletePauseValue(string name);
+
+	/// <summary>Se non è null, la modalità gioco non si può attivare adesso e questo è il motivo.</summary>
+	string? Blocked => null;
+
+	/// <summary>Preferenza grafica di Windows per un programma, o null se non c'è.</summary>
+	string? GetGpuPreference(string exePath);
+
+	/// <summary>Scrive la preferenza (null = la elimina).</summary>
+	void SetGpuPreference(string exePath, string? value);
+
+	/// <summary>Schermo principale, o un altro per nome. Null se non si legge.</summary>
+	DisplayModeInfo? GetDisplayMode(string? device = null);
+
+	/// <summary>Cambia la frequenza fino al riavvio del PC (non la salva nelle impostazioni di Windows).</summary>
+	bool SetRefresh(string device, int width, int height, int hz);
 
 	/// <summary>Programmi da chiudere aperti adesso, già filtrati. names = null: quelli scelti nelle impostazioni.</summary>
 	List<GameCandidate> RunningToClose(IReadOnlyCollection<string>? names = null);
@@ -124,6 +180,14 @@ public static class GameMode
 			if (st.PausedUpdates)
 			{
 				left.Add("ripresa degli aggiornamenti di Windows");
+			}
+			if (st.GpuPreference != null)
+			{
+				left.Add("scheda video scelta per il gioco");
+			}
+			if (st.Refresh != null)
+			{
+				left.Add("frequenza dello schermo");
 			}
 			return string.Join(" e ", left);
 		}
@@ -199,6 +263,10 @@ public static class GameMode
 		{
 			return RestorePending ? "prima va completato il ripristino precedente (" + PendingText + ")" : "la modalità gioco è già attiva";
 		}
+		if (Sys.Blocked is string why)
+		{
+			return "non attivata: " + why;
+		}
 		GameModeOptions o = options ?? Sys.Options;
 		var done = new List<string>();
 		var failed = new List<string>();
@@ -217,6 +285,14 @@ public static class GameMode
 		if (o.PauseUpdates)
 		{
 			ApplyPause(done, failed);
+		}
+		if (!string.IsNullOrEmpty(o.HighPerformanceGpuFor))
+		{
+			ApplyGpuPreference(o.HighPerformanceGpuFor, done, failed);
+		}
+		if (o.MaxRefresh)
+		{
+			ApplyRefresh(done, failed);
 		}
 		CloseChosen(o, closeNames, done, failed);
 
@@ -333,6 +409,143 @@ public static class GameMode
 			}
 			Save();
 			failed.Add("pausa degli aggiornamenti");
+		}
+	}
+
+	/// <summary>Il valore di Windows può contenere altre opzioni («SwapEffectUpgradeEnable=1;GpuPreference=1;»): cambia solo quella che serve.</summary>
+	public static string WithHighPerformanceGpu(string? current)
+	{
+		IEnumerable<string> others = (current ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select((string x) => x.Trim()).Where((string x) => x.Length > 0 && !x.StartsWith("GpuPreference=", StringComparison.OrdinalIgnoreCase));
+		return string.Concat(others.Append("GpuPreference=2").Select((string x) => x + ";"));
+	}
+
+	private static void ApplyGpuPreference(string exePath, List<string> done, List<string> failed)
+	{
+		GameModeState st = State!;
+		try
+		{
+			string? previous = Sys.GetGpuPreference(exePath);
+			if (previous != null && Regex.IsMatch(previous, "GpuPreference=2(;|$)", RegexOptions.IgnoreCase))
+			{
+				done.Add("scheda video dedicata già scelta per il gioco");
+				return;
+			}
+			st.GpuPreference = new GpuPreferenceChange { ExePath = exePath, Previous = previous, Written = WithHighPerformanceGpu(previous) };
+		}
+		catch
+		{
+			failed.Add("scheda video (impostazione attuale non leggibile, quindi non è stata cambiata)");
+			return;
+		}
+		if (!Save())
+		{
+			st.GpuPreference = null;
+			failed.Add("scheda video (stato non salvato, quindi non è stata cambiata)");
+			return;
+		}
+		try
+		{
+			Sys.SetGpuPreference(exePath, st.GpuPreference.Written);
+			done.Add("scheda video dedicata per il gioco (dal prossimo avvio del gioco)");
+		}
+		catch
+		{
+			if (TryRestoreGpuPreference(st))
+			{
+				Save();
+			}
+			failed.Add("scheda video");
+		}
+	}
+
+	private static void ApplyRefresh(List<string> done, List<string> failed)
+	{
+		GameModeState st = State!;
+		DisplayModeInfo? d;
+		try
+		{
+			d = Sys.GetDisplayMode();
+		}
+		catch
+		{
+			d = null;
+		}
+		if (d == null)
+		{
+			failed.Add("frequenza dello schermo (non si legge quella attuale, quindi non è stata cambiata)");
+			return;
+		}
+		if (d.MaxHz < d.Hz + ProfileAdvisor.MinRefreshGapHz)
+		{
+			done.Add("schermo già alla frequenza massima (" + d.Hz + " Hz)");
+			return;
+		}
+		st.Refresh = new RefreshChange { Device = d.Device, Width = d.Width, Height = d.Height, PreviousHz = d.Hz, NewHz = d.MaxHz };
+		if (!Save())
+		{
+			st.Refresh = null;
+			failed.Add("frequenza dello schermo (stato non salvato, quindi non è stata cambiata)");
+			return;
+		}
+		bool ok;
+		try
+		{
+			ok = Sys.SetRefresh(d.Device, d.Width, d.Height, d.MaxHz);
+		}
+		catch
+		{
+			ok = false;
+		}
+		if (ok)
+		{
+			done.Add("schermo a " + d.MaxHz + " Hz (era " + d.Hz + ")");
+			return;
+		}
+		// Se Windows ha comunque cambiato qualcosa, TryRestoreRefresh lo rimette; altrimenti non c'è niente da fare.
+		if (TryRestoreRefresh(st))
+		{
+			Save();
+		}
+		failed.Add("frequenza dello schermo");
+	}
+
+	/// <summary>Rimette la preferenza di prima, ma solo se c'è ancora quella scritta da TurboPC: una scelta fatta nel frattempo dall'utente resta.</summary>
+	private static bool TryRestoreGpuPreference(GameModeState st)
+	{
+		GpuPreferenceChange c = st.GpuPreference!;
+		try
+		{
+			if (string.Equals(Sys.GetGpuPreference(c.ExePath), c.Written, StringComparison.Ordinal))
+			{
+				Sys.SetGpuPreference(c.ExePath, c.Previous);
+			}
+			st.GpuPreference = null;
+			return true;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/// <summary>Rimette la frequenza di prima, ma solo se lo schermo è ancora come l'ha lasciato TurboPC (dopo un riavvio è già tornato da solo).</summary>
+	private static bool TryRestoreRefresh(GameModeState st)
+	{
+		RefreshChange c = st.Refresh!;
+		try
+		{
+			DisplayModeInfo? now = Sys.GetDisplayMode(c.Device);
+			if (now != null && now.Hz == c.NewHz && now.Width == c.Width && now.Height == c.Height && !Sys.SetRefresh(c.Device, c.Width, c.Height, c.PreviousHz))
+			{
+				return false;
+			}
+			// Schermo scollegato (now == null): la modifica era temporanea, non resta niente da rimettere.
+			st.Refresh = null;
+			return true;
+		}
+		catch
+		{
+			return false;
 		}
 	}
 
@@ -456,6 +669,14 @@ public static class GameMode
 				failed.Add("ripresa degli aggiornamenti");
 			}
 		}
+		if (st.GpuPreference != null)
+		{
+			(TryRestoreGpuPreference(st) ? done : failed).Add("scheda video del gioco com'era prima");
+		}
+		if (st.Refresh != null)
+		{
+			(TryRestoreRefresh(st) ? done : failed).Add("frequenza dello schermo di prima");
+		}
 
 		// I programmi si riaprono una volta sola: l'elenco si svuota e si salva prima di riaprirli.
 		List<string> toReopen = st.Closed.ToList();
@@ -489,7 +710,7 @@ public static class GameMode
 		}
 
 		string text;
-		if (st.PreviousPowerScheme == null && !st.PausedUpdates)
+		if (st.PreviousPowerScheme == null && !st.PausedUpdates && st.GpuPreference == null && st.Refresh == null)
 		{
 			State = null;
 			if (!Save())
@@ -636,6 +857,32 @@ public sealed class WindowsGameModeSystem : IGameModeSystem
 	{
 		RegUtil.Delete(RegistryHive.LocalMachine, UxSettings, name);
 	}
+
+	private const string GpuPreferences = "Software\\Microsoft\\DirectX\\UserGpuPreferences";
+
+	/// <summary>La copia di collaudo ha uno stato suo: non deve sovrapporsi alla modalità gioco già attiva nella versione in uso.</summary>
+	public string? Blocked => TestMode.Active && File.Exists(Path.Combine(History.RealDataDir, "modalita-gioco.json")) ? "la modalità gioco è già attiva nella versione di TurboPC che usi di solito" : null;
+
+	public string? GetGpuPreference(string exePath)
+	{
+		return RegUtil.Get(RegistryHive.CurrentUser, GpuPreferences, exePath) as string;
+	}
+
+	public void SetGpuPreference(string exePath, string? value)
+	{
+		if (value == null)
+		{
+			RegUtil.Delete(RegistryHive.CurrentUser, GpuPreferences, exePath);
+		}
+		else
+		{
+			RegUtil.Set(RegistryHive.CurrentUser, GpuPreferences, exePath, value, RegistryValueKind.String);
+		}
+	}
+
+	public DisplayModeInfo? GetDisplayMode(string? device = null) => Display.Mode(device);
+
+	public bool SetRefresh(string device, int width, int height, int hz) => Display.SetRefresh(device, width, height, hz);
 
 	public List<GameCandidate> RunningToClose(IReadOnlyCollection<string>? names = null)
 	{

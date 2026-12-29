@@ -29,9 +29,22 @@ public sealed class GameProfile
 	/// <summary>Programmi da chiudere (nomi dei processi). Passano sempre dal filtro di sicurezza.</summary>
 	public List<string> CloseList { get; set; } = new List<string>();
 
+	/// <summary>Usa la scheda video dedicata per questo gioco (impostazione grafica di Windows, rimessa com'era alla fine).</summary>
+	public bool HighPerformanceGpu { get; set; }
+
+	/// <summary>Porta lo schermo principale alla frequenza più alta (temporaneo, rimesso com'era alla fine).</summary>
+	public bool MaxRefresh { get; set; }
+
+	/// <summary>Percorso dell'exe, letto quando il gioco è aperto: serve per la scheda video.</summary>
+	public string? ExePath { get; set; }
+
 	public DateTime Created { get; set; }
 
-	public GameModeOptions ToOptions() => new GameModeOptions(Power, PauseUpdates, BoostRam, Reopen);
+	public GameModeOptions ToOptions() => new GameModeOptions(Power, PauseUpdates, BoostRam, Reopen)
+	{
+		HighPerformanceGpuFor = HighPerformanceGpu ? ExePath : null,
+		MaxRefresh = MaxRefresh
+	};
 }
 
 /// <summary>Salva i profili in un file a parte: non tocca le impostazioni generali della modalità gioco.</summary>
@@ -85,7 +98,7 @@ public sealed class GameProfileStore
 		return new GameProfile
 		{
 			Exe = key,
-			DisplayName = string.IsNullOrWhiteSpace(displayName) ? key : displayName.Trim(),
+			DisplayName = GameChoices.Clean(displayName) is { Length: > 0 } name ? name : key,
 			Power = false,
 			PauseUpdates = false,
 			BoostRam = false,
@@ -143,7 +156,9 @@ public enum ProfileAction
 	PowerPlan,
 	PauseUpdates,
 	BoostRam,
-	CloseApps
+	CloseApps,
+	GpuPreference,
+	RefreshRate
 }
 
 /// <summary>Una modifica che il profilo farebbe.</summary>
@@ -165,7 +180,7 @@ public sealed class ProfilePlan
 
 	public bool IsEmpty => Changes.Count == 0;
 
-	public static ProfilePlan Build(GameProfile profile, IReadOnlyList<GameCandidate> closeable, ISet<string> runningNames)
+	public static ProfilePlan Build(GameProfile profile, IReadOnlyList<GameCandidate> closeable, ISet<string> runningNames, DisplayModeInfo? display = null)
 	{
 		var changes = new List<PlannedChange>();
 		if (profile.Power)
@@ -179,6 +194,17 @@ public sealed class ProfilePlan
 		if (profile.BoostRam)
 		{
 			changes.Add(new PlannedChange(ProfileAction.BoostRam, "Liberata la memoria non usata dai programmi aperti."));
+		}
+		if (profile.HighPerformanceGpu && !string.IsNullOrEmpty(profile.ExePath))
+		{
+			changes.Add(new PlannedChange(ProfileAction.GpuPreference, "Scheda video dedicata per questo gioco nelle impostazioni grafiche di Windows (vale dal prossimo avvio del gioco); alla fine torna la scelta di prima."));
+		}
+		if (profile.MaxRefresh)
+		{
+			changes.Add(new PlannedChange(ProfileAction.RefreshRate, display == null
+				? "Schermo principale alla frequenza più alta per la risoluzione attuale; alla fine torna quella di prima."
+				: display.MaxHz < display.Hz + ProfileAdvisor.MinRefreshGapHz ? "Schermo principale: è già alla frequenza massima (" + display.Hz + " Hz), non cambia niente."
+				: "Schermo principale da " + display.Hz + " a " + display.MaxHz + " Hz (può restare nero per un attimo); alla fine torna a " + display.Hz + " Hz."));
 		}
 		var toClose = new List<GameCandidate>();
 		var notClosed = new List<string>();
@@ -291,6 +317,10 @@ public static class GameChoices
 		"mmc", "notepad", "CalculatorApp", "PhotosApp", "Microsoft.Photos", "msedge", "chrome", "firefox", "opera", "brave"
 	};
 
+	/// <summary>Toglie dai titoli i caratteri invisibili (alcuni giochi ne mettono decine tra una lettera e l'altra).</summary>
+	public static string Clean(string? title) =>
+		new string((title ?? "").Where((char c) => char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.Control)).ToArray()).Trim();
+
 	public static List<GameChoice> Build(IEnumerable<GameProfile> saved, IEnumerable<(string Name, string Title)> windows)
 	{
 		var open = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -301,14 +331,14 @@ public static class GameChoices
 			{
 				continue;
 			}
-			open[name] = title;
+			open[name] = Clean(title);
 			order.Add(name);
 		}
 		var list = new List<GameChoice>();
 		foreach (GameProfile p in saved)
 		{
 			bool running = open.TryGetValue(p.Exe, out string? title);
-			string name = string.IsNullOrWhiteSpace(title) ? p.DisplayName : title!;
+			string name = string.IsNullOrWhiteSpace(title) ? (Clean(p.DisplayName) is { Length: > 0 } saved1 ? saved1 : p.Exe) : title!;
 			list.Add(new GameChoice(p.Exe, name + " (" + p.Exe + ")  —  profilo salvato" + (running ? ", aperto adesso" : ""), true, running));
 		}
 		// Nell'ordine ricevuto: OpenWindows mette prima i programmi che usano più memoria, di solito il gioco.

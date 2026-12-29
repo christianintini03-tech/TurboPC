@@ -188,14 +188,23 @@ public static class UpdateCenter
 		return last.Substring(0, 3) + "." + last.Substring(3);
 	}
 
-	public static async Task<(UpdateItem? Item, string? Note)> SearchNvidiaAsync()
+	/// <summary>Risposta del sito NVIDIA per la scheda installata. Error diverso da null = non verificato.</summary>
+	public sealed record NvidiaCheck(string Gpu, string? Installed, string? Latest, string Url, string Size, string? Error)
+	{
+		/// <summary>Null se una delle due versioni non si conosce.</summary>
+		public bool? UpToDate => decimal.TryParse(Installed, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal a) && decimal.TryParse(Latest, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal b) ? a >= b : null;
+	}
+
+	/// <summary>Chiede al sito NVIDIA l'ultima versione per la scheda installata. Null se non c'è una scheda NVIDIA.</summary>
+	public static async Task<NvidiaCheck?> CheckNvidiaAsync()
 	{
 		DisplayDriver? gpu = GpuMonitor.DisplayDrivers().FirstOrDefault((DisplayDriver d) => d.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
 		if (gpu == null)
 		{
-			return (null, null);
+			return null;
 		}
 		string? installed = NvidiaVersion(gpu.Version);
+		NvidiaCheck Fail(string error) => new NvidiaCheck(gpu.Name, installed, null, "", "", error);
 		try
 		{
 			// Elenco ufficiale dei prodotti NVIDIA: serve l'identificativo esatto della scheda (desktop e portatile sono diversi).
@@ -203,7 +212,7 @@ public static class UpdateCenter
 			XElement? product = XDocument.Parse(xml).Descendants("LookupValue").FirstOrDefault((XElement v) => string.Equals(((string?)v.Element("Name"))?.Trim(), gpu.Name.Trim(), StringComparison.OrdinalIgnoreCase));
 			if (product == null)
 			{
-				return (null, $"Driver NVIDIA: «{gpu.Name}» non trovata nell'elenco di NVIDIA, usa NVIDIA App.");
+				return Fail($"«{gpu.Name}» non trovata nell'elenco di NVIDIA, usa NVIDIA App.");
 			}
 			string pfid = (string?)product.Element("Value") ?? "";
 			string psid = (string?)product.Attribute("ParentID") ?? "";
@@ -211,32 +220,44 @@ public static class UpdateCenter
 			using JsonDocument doc = JsonDocument.Parse(await Http.GetStringAsync(url));
 			if (!doc.RootElement.TryGetProperty("IDS", out var ids) || ids.ValueKind != JsonValueKind.Array || ids.GetArrayLength() == 0 || !ids[0].TryGetProperty("downloadInfo", out var info))
 			{
-				return (null, "Driver NVIDIA: il sito NVIDIA non ha indicato l'ultima versione.");
+				return Fail("il sito NVIDIA non ha indicato l'ultima versione.");
 			}
 			string latest = Str(info, "Version");
-			string download = Str(info, "DownloadURL");
-			string size = Uri.UnescapeDataString(Str(info, "DownloadURLFileSize"));
-			if (!decimal.TryParse(latest, NumberStyles.Number, CultureInfo.InvariantCulture, out var latestNum))
+			if (!decimal.TryParse(latest, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
 			{
-				return (null, "Driver NVIDIA: versione non riconosciuta.");
+				return Fail("versione non riconosciuta.");
 			}
-			if (installed != null && decimal.TryParse(installed, NumberStyles.Number, CultureInfo.InvariantCulture, out var installedNum) && installedNum >= latestNum)
-			{
-				return (null, $"Driver NVIDIA aggiornato ({installed}).");
-			}
-			return (new UpdateItem
-			{
-				Source = UpdateSource.Nvidia,
-				Id = latest,
-				Title = $"Driver NVIDIA Game Ready {latest} per {gpu.Name}",
-				Details = $"Installato ora: {installed ?? "sconosciuto"}" + (size.Length > 0 ? "  •  " + size : "") + "  •  dal sito NVIDIA, installazione senza finestre",
-				Url = download
-			}, null);
+			return new NvidiaCheck(gpu.Name, installed, latest, Str(info, "DownloadURL"), Uri.UnescapeDataString(Str(info, "DownloadURLFileSize")), null);
 		}
 		catch (Exception ex)
 		{
-			return (null, "Driver NVIDIA: controllo non riuscito (" + ex.Message + "). Puoi sempre usare NVIDIA App.");
+			return Fail("controllo non riuscito (" + ex.Message + "). Puoi sempre usare NVIDIA App.");
 		}
+	}
+
+	public static async Task<(UpdateItem? Item, string? Note)> SearchNvidiaAsync()
+	{
+		NvidiaCheck? c = await CheckNvidiaAsync();
+		if (c == null)
+		{
+			return (null, null);
+		}
+		if (c.Error != null)
+		{
+			return (null, "Driver NVIDIA: " + c.Error);
+		}
+		if (c.UpToDate == true)
+		{
+			return (null, $"Driver NVIDIA aggiornato ({c.Installed}).");
+		}
+		return (new UpdateItem
+		{
+			Source = UpdateSource.Nvidia,
+			Id = c.Latest!,
+			Title = $"Driver NVIDIA Game Ready {c.Latest} per {c.Gpu}",
+			Details = $"Installato ora: {c.Installed ?? "sconosciuto"}" + (c.Size.Length > 0 ? "  •  " + c.Size : "") + "  •  dal sito NVIDIA, installazione senza finestre",
+			Url = c.Url
+		}, null);
 	}
 
 	private static string? FindWinRar()

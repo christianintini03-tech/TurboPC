@@ -52,6 +52,9 @@ public sealed class GameEnvironment
 	/// <summary>VRR (G-SYNC / FreeSync) del monitor: Windows non lo espone in modo affidabile, quindi resta non verificato.</summary>
 	public string? MonitorVrr { get; init; }
 
+	/// <summary>Percorso dell'exe del gioco, se era aperto.</summary>
+	public string? ExePath { get; init; }
+
 	public List<string> Notes { get; init; } = new List<string>();
 
 	public static string Show(string? value) => string.IsNullOrWhiteSpace(value) ? NotVerified : value;
@@ -145,6 +148,7 @@ public static class GameEnvironmentProbe
 				GpuMeasured = gpu != null,
 				GpuIsIntegrated = integrated,
 				HasDedicatedGpu = hasDedicated,
+				ExePath = path,
 				WindowsGpuPreference = pref,
 				MonitorName = d?.MonitorName,
 				Resolution = d == null ? null : d.Width + "x" + d.Height,
@@ -457,6 +461,53 @@ internal static class Display
 		{
 			return null;
 		}
+	}
+
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+	private static extern int ChangeDisplaySettingsEx(string device, ref DEVMODE dm, nint hwnd, int flags, nint param);
+
+	/// <summary>Modalità attuale dello schermo indicato (null = principale) e frequenza massima alla stessa risoluzione.</summary>
+	public static DisplayModeInfo? Mode(string? device)
+	{
+		if (device == null)
+		{
+			var mi = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() };
+			nint mon = MonitorFromPoint(0, 1);
+			if (mon == 0 || !GetMonitorInfo(mon, ref mi))
+			{
+				return null;
+			}
+			device = mi.szDevice;
+		}
+		var dm = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
+		if (!EnumDisplaySettings(device, -1, ref dm) || dm.dmDisplayFrequency <= 1)
+		{
+			return null;
+		}
+		int max = dm.dmDisplayFrequency;
+		var mode = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
+		for (int i = 0; i < 2000 && EnumDisplaySettings(device, i, ref mode); i++)
+		{
+			if (mode.dmPelsWidth == dm.dmPelsWidth && mode.dmPelsHeight == dm.dmPelsHeight && mode.dmBitsPerPel == dm.dmBitsPerPel)
+			{
+				max = Math.Max(max, mode.dmDisplayFrequency);
+			}
+		}
+		return new DisplayModeInfo(device, dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency, max);
+	}
+
+	/// <summary>Cambia solo la frequenza, in modo temporaneo: non si salva in Windows e al riavvio torna quella di prima.</summary>
+	public static bool SetRefresh(string device, int width, int height, int hz)
+	{
+		var dm = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
+		if (!EnumDisplaySettings(device, -1, ref dm) || dm.dmPelsWidth != width || dm.dmPelsHeight != height)
+		{
+			return false;
+		}
+		dm.dmDisplayFrequency = hz;
+		dm.dmFields = 0x80000 | 0x100000 | 0x400000; // larghezza, altezza, frequenza
+		const int test = 2; // CDS_TEST: chiede prima a Windows se la modalità è valida
+		return ChangeDisplaySettingsEx(device, ref dm, 0, test, 0) == 0 && ChangeDisplaySettingsEx(device, ref dm, 0, 0, 0) == 0;
 	}
 
 	/// <summary>Frequenza del monitor principale misurata dal compositore di Windows (DWM), o null.</summary>

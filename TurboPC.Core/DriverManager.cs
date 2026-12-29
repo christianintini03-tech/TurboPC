@@ -63,6 +63,9 @@ public class DriverUpdate : INotifyPropertyChanged
 
 	public long Size { get; init; }
 
+	/// <summary>ID hardware a cui il driver è destinato (da Windows Update).</summary>
+	public string HardwareId { get; init; } = "";
+
 	public bool IsSelected
 	{
 		get
@@ -252,7 +255,7 @@ public static class DriverManager
 	{
 		try
 		{
-			JsonElement? root = await PsJsonAsync("try { " + WuSearch + "$r=@(foreach($u in $res.Updates){ [pscustomobject]@{ Id=$u.Identity.UpdateID; Title=$u.Title; Class=[string]$u.DriverClass; Date=$(if($u.DriverVerDate){([datetime]$u.DriverVerDate).ToString('yyyy-MM-dd')}else{''}); Size=[int64]$u.MaxDownloadSize } }); ConvertTo-Json -InputObject @{ ok=$true; items=$r } -Depth 4 -Compress | Out-File -Encoding utf8 $out } catch { ConvertTo-Json -InputObject @{ ok=$false; err=$_.Exception.Message; code=('0x{0:X8}' -f $_.Exception.HResult) } -Compress | Out-File -Encoding utf8 $out }");
+			JsonElement? root = await PsJsonAsync("try { " + WuSearch + "$r=@(foreach($u in $res.Updates){ [pscustomobject]@{ Id=$u.Identity.UpdateID; Title=$u.Title; Class=[string]$u.DriverClass; Date=$(if($u.DriverVerDate){([datetime]$u.DriverVerDate).ToString('yyyy-MM-dd')}else{''}); Size=[int64]$u.MaxDownloadSize; Hw=[string]$u.DriverHardwareID } }); ConvertTo-Json -InputObject @{ ok=$true; items=$r } -Depth 4 -Compress | Out-File -Encoding utf8 $out } catch { ConvertTo-Json -InputObject @{ ok=$false; err=$_.Exception.Message; code=('0x{0:X8}' -f $_.Exception.HResult) } -Compress | Out-File -Encoding utf8 $out }");
 			if (root == null)
 			{
 				return (new List<DriverUpdate>(), "Windows Update non ha risposto.");
@@ -278,7 +281,8 @@ public static class DriverManager
 						Title = Str(e, "Title"),
 						ClassLabel = string.IsNullOrEmpty(cls) ? "Driver" : ClassLabel(cls),
 						Date = Date(e, "Date"),
-						Size = size
+						Size = size,
+						HardwareId = Str(e, "Hw")
 					});
 				}
 			}
@@ -327,8 +331,26 @@ public static class DriverManager
 		{
 			list.Add(Tool("", "Chipset AMD", "Processore AMD: scarica i driver del chipset dal sito ufficiale.", "Sito driver AMD", "https://www.amd.com/it/support/download/drivers.html"));
 		}
-		string m = pc.Manufacturer.ToLowerInvariant();
-		(string Name, string Url)? oem = m switch
+		(string Name, string Url)? oem = OemSupport(pc.Manufacturer);
+		string model = (pc.Model.Length > 0) ? pc.Model : "il tuo PC";
+		if (oem.HasValue)
+		{
+			list.Add(Tool("", "Supporto " + oem.Value.Name, $"Driver e BIOS specifici per {model}: chipset, audio, rete e aggiornamenti del BIOS sono spesso disponibili solo qui.", "Sito " + oem.Value.Name, oem.Value.Url));
+		}
+		if (pc.Model.Length > 0)
+		{
+			list.Add(Tool("", "Cerca driver e BIOS per il tuo modello", $"Cerca online la pagina dei driver di «{Brand(pc.Manufacturer)} {pc.Model}».", "Cerca online", "https://www.bing.com/search?q=" + Uri.EscapeDataString(("driver BIOS " + Brand(pc.Manufacturer) + " " + pc.Model).Trim())));
+		}
+		list.Add(Tool("", "Aggiornamenti facoltativi di Windows", "Pagina di Windows Update con i driver aggiuntivi proposti da Microsoft.", "Apri", "ms-settings:windowsupdate-optionalupdates"));
+		list.Add(Tool("", "Gestione dispositivi", "Elenco di tutti i dispositivi: un triangolo giallo indica un driver mancante o con problemi.", "Apri", "devmgmt.msc"));
+		return list;
+	}
+
+	/// <summary>Pagina di supporto ufficiale di chi ha fatto il PC o la scheda madre.</summary>
+	public static (string Name, string Url)? OemSupport(string manufacturer)
+	{
+		string m = manufacturer.ToLowerInvariant();
+		return m switch
 		{
 			_ when m.Contains("lenovo") => ("Lenovo", "https://pcsupport.lenovo.com/it/it/"),
 			_ when m.Contains("dell") || m.Contains("alienware") => ("Dell", "https://www.dell.com/support/home/it-it"),
@@ -343,18 +365,6 @@ public static class DriverManager
 			_ when m.Contains("medion") => ("Medion", "https://www.medion.com/it/service/start/"),
 			_ => null,
 		};
-		string model = (pc.Model.Length > 0) ? pc.Model : "il tuo PC";
-		if (oem.HasValue)
-		{
-			list.Add(Tool("", "Supporto " + oem.Value.Name, $"Driver e BIOS specifici per {model}: chipset, audio, rete e aggiornamenti del BIOS sono spesso disponibili solo qui.", "Sito " + oem.Value.Name, oem.Value.Url));
-		}
-		if (pc.Model.Length > 0)
-		{
-			list.Add(Tool("", "Cerca driver e BIOS per il tuo modello", $"Cerca online la pagina dei driver di «{Brand(pc.Manufacturer)} {pc.Model}».", "Cerca online", "https://www.bing.com/search?q=" + Uri.EscapeDataString(("driver BIOS " + Brand(pc.Manufacturer) + " " + pc.Model).Trim())));
-		}
-		list.Add(Tool("", "Aggiornamenti facoltativi di Windows", "Pagina di Windows Update con i driver aggiuntivi proposti da Microsoft.", "Apri", "ms-settings:windowsupdate-optionalupdates"));
-		list.Add(Tool("", "Gestione dispositivi", "Elenco di tutti i dispositivi: un triangolo giallo indica un driver mancante o con problemi.", "Apri", "devmgmt.msc"));
-		return list;
 	}
 
 	private static ActionItem Tool(string icon, string title, string what, string button, string target)

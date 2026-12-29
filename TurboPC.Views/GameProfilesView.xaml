@@ -165,6 +165,29 @@
                 <ToggleButton Grid.Column="1" Name="RamSwitch" AutomationProperties.Name="Libera la RAM" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Changed" Unchecked="Option_Changed" />
               </Grid>
 
+              <Grid Style="{StaticResource OptionRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Schermo alla frequenza massima" FontWeight="SemiBold" />
+                  <TextBlock Name="RefreshHint" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Porta lo schermo principale alla frequenza più alta per la risoluzione attuale. È temporaneo: alla fine, o al riavvio, torna quella di prima." />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Name="RefreshSwitch" AutomationProperties.Name="Schermo alla frequenza massima" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Changed" Unchecked="Option_Changed" />
+              </Grid>
+              <Grid Style="{StaticResource OptionRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Usa la scheda video dedicata" FontWeight="SemiBold" />
+                  <TextBlock Name="GpuHint" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Name="GpuSwitch" AutomationProperties.Name="Usa la scheda video dedicata" Style="{StaticResource Switch}" Margin="20,0,0,0" VerticalAlignment="Center" Checked="Option_Changed" Unchecked="Option_Changed" />
+              </Grid>
+
               <TextBlock Text="Programmi da chiudere" FontWeight="SemiBold" Margin="0,18,0,0" />
               <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,4" TextWrapping="Wrap" Text="Programmi aperti adesso che si possono chiudere senza danni. Quelli che servono al PC o alle periferiche (driver, audio, Sunshine, Tailscale, Wave Link, Stream Deck, launcher dei giochi…) non compaiono e non vengono mai chiusi. Se un programma chiede di salvare, resta aperto." />
               <ItemsControl Name="CloseList">

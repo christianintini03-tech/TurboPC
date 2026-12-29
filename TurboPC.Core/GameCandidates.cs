@@ -74,11 +74,11 @@ public static class GameCandidates
 	};
 
 	/// <summary>
-	/// Programmi sempre esclusi, anche se scelti con versioni precedenti: streaming del PC (Sunshine), rete privata
+	/// Programmi sempre esclusi, anche se scelti con versioni precedenti: streaming del PC (Sunshine, Moonlight), rete privata
 	/// (Tailscale) e controllo di audio e tasti per lo streaming (Elgato Wave Link e Stream Deck).
 	/// Si confrontano senza spazi, trattini e punti, così valgono anche «Wave Link», «tailscale-ipn» o «Stream Deck».
 	/// </summary>
-	private static readonly string[] AlwaysProtected = { "sunshine", "tailscale", "wavelink", "streamdeck", "elgato" };
+	private static readonly string[] AlwaysProtected = { "sunshine", "moonlight", "tailscale", "wavelink", "streamdeck", "elgato" };
 
 	/// <summary>Parole nel nome del processo che indicano un programma da non chiudere.</summary>
 	private static readonly string[] ProtectedNameParts =

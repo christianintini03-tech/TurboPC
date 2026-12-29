@@ -57,6 +57,8 @@ public partial class GameProfilesView : UserControl, IPage
 
 	private List<CloseChoice> _choices = new List<CloseChoice>();
 
+	private DisplayModeInfo? _display;
+
 	public GameProfilesView()
 	{
 		InitializeComponent();
@@ -137,7 +139,7 @@ public partial class GameProfilesView : UserControl, IPage
 		_closeable = new List<GameCandidate>();
 		CloseList.ItemsSource = null;
 		ProfilePanel.Visibility = Visibility.Visible;
-		ChoicesTitle.Text = "Cosa fare quando giochi a " + _profile.DisplayName;
+		ChoicesTitle.Text = "Cosa fare quando giochi a " + GameChoices.Clean(_profile.DisplayName);
 		ProfileState.Text = _saved
 			? "Profilo salvato: queste sono le scelte che avevi fatto."
 			: "Profilo nuovo: è tutto spento. Accendi solo quello che ti serve; le scelte si salvano da sole.";
@@ -146,7 +148,10 @@ public partial class GameProfilesView : UserControl, IPage
 		UpdatesSwitch.IsChecked = _profile.PauseUpdates;
 		RamSwitch.IsChecked = _profile.BoostRam;
 		ReopenSwitch.IsChecked = _profile.Reopen;
+		RefreshSwitch.IsChecked = _profile.MaxRefresh;
+		GpuSwitch.IsChecked = _profile.HighPerformanceGpu;
 		_loading = false;
+		ShowGpuHint(null);
 		ShowSaved();
 		ApplyResult.Text = "";
 		await Detect();
@@ -181,7 +186,7 @@ public partial class GameProfilesView : UserControl, IPage
 		DetectButton.IsEnabled = false;
 		DetectStatus.Text = "Controllo in corso (circa 1 secondo)…";
 		string exe = _profile.Exe;
-		(GameEnvironment env, List<GameCandidate> closeable, HashSet<string> running, string? scheme) = await Task.Run(() =>
+		(GameEnvironment env, List<GameCandidate> closeable, HashSet<string> running, string? scheme, DisplayModeInfo? display) = await Task.Run(() =>
 		{
 			GameEnvironment env = GameEnvironmentProbe.Probe(exe);
 			List<GameCandidate> c = GameCandidates.Load().Where((GameCandidate x) => !x.Name.Equals(exe, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -200,7 +205,15 @@ public partial class GameProfilesView : UserControl, IPage
 			catch
 			{
 			}
-			return (env, c, running, scheme);
+			DisplayModeInfo? display = null;
+			try
+			{
+				display = GameMode.Sys.GetDisplayMode();
+			}
+			catch
+			{
+			}
+			return (env, c, running, scheme, display);
 		});
 		if (_profile == null || _profile.Exe != exe)
 		{
@@ -208,6 +221,17 @@ public partial class GameProfilesView : UserControl, IPage
 		}
 		_closeable = closeable;
 		_running = running;
+		_display = display;
+		if (env.ExePath != null && !string.Equals(env.ExePath, _profile.ExePath, StringComparison.OrdinalIgnoreCase))
+		{
+			// Il percorso si ricorda solo se il profilo è già salvato: aprire un profilo nuovo non salva niente.
+			_profile.ExePath = env.ExePath;
+			if (_saved)
+			{
+				_store.Save(_profile);
+			}
+		}
+		ShowGpuHint(env);
 		DetectButton.IsEnabled = true;
 		DetectStatus.Text = env.GameRunning
 			? "Controllato alle " + DateTime.Now.ToString("HH:mm:ss") + " con il gioco aperto."
@@ -243,6 +267,17 @@ public partial class GameProfilesView : UserControl, IPage
 		UpdatePlan();
 	}
 
+	/// <summary>La scelta della scheda video ha senso solo con due schede e se si conosce il percorso del gioco.</summary>
+	private void ShowGpuHint(GameEnvironment? env)
+	{
+		bool known = !string.IsNullOrEmpty(_profile?.ExePath);
+		bool two = env == null || env.HasDedicatedGpu;
+		GpuSwitch.IsEnabled = known && two || GpuSwitch.IsChecked == true;
+		GpuHint.Text = !two ? "Su questo PC non c'è una scelta da fare: TurboPC non ha trovato una scheda video dedicata."
+			: !known ? "Apri il gioco almeno una volta e premi «Controlla di nuovo»: TurboPC deve sapere dove si trova."
+			: "Dice a Windows di usare la scheda dedicata per questo gioco, dal suo prossimo avvio. Di solito Windows la sceglie già da solo: serve se nel passo 2 il gioco risulta sulla scheda integrata.";
+	}
+
 	// ---------- 3. Scelte (salvate da sole) ----------
 
 	/// <summary>Legge le scelte della pagina nel profilo. I programmi scelti ma non aperti adesso restano nel profilo.</summary>
@@ -256,6 +291,8 @@ public partial class GameProfilesView : UserControl, IPage
 		_profile.PauseUpdates = UpdatesSwitch.IsChecked == true;
 		_profile.BoostRam = RamSwitch.IsChecked == true;
 		_profile.Reopen = ReopenSwitch.IsChecked == true;
+		_profile.MaxRefresh = RefreshSwitch.IsChecked == true;
+		_profile.HighPerformanceGpu = GpuSwitch.IsChecked == true;
 		var shown = new HashSet<string>(_choices.Select((CloseChoice c) => c.Candidate.Name), StringComparer.OrdinalIgnoreCase);
 		_profile.CloseList = _profile.CloseList.Where((string n) => !shown.Contains(n))
 			.Concat(_choices.Where((CloseChoice c) => c.Chosen).Select((CloseChoice c) => c.Candidate.Name))
@@ -321,7 +358,7 @@ public partial class GameProfilesView : UserControl, IPage
 		{
 			return;
 		}
-		if (MessageBox.Show(Window.GetWindow(this), "Eliminare il profilo di " + _profile.DisplayName + "?\n\nSul PC non cambia niente: si cancellano solo le scelte salvate.", "TurboPC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+		if (MessageBox.Show(Window.GetWindow(this), "Eliminare il profilo di " + GameChoices.Clean(_profile.DisplayName) + "?\n\nSul PC non cambia niente: si cancellano solo le scelte salvate.", "TurboPC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
 		{
 			return;
 		}
@@ -339,7 +376,7 @@ public partial class GameProfilesView : UserControl, IPage
 		{
 			return null;
 		}
-		ProfilePlan plan = ProfilePlan.Build(_profile, _closeable, _running);
+		ProfilePlan plan = ProfilePlan.Build(_profile, _closeable, _running, _display);
 		PlanList.ItemsSource = plan.IsEmpty
 			? new List<string> { "Niente: nel passo 3 è tutto spento, quindi il profilo non cambierebbe nulla." }
 			: plan.Changes.Select((PlannedChange c) => "•  " + c.Text).ToList();
@@ -347,7 +384,7 @@ public partial class GameProfilesView : UserControl, IPage
 		bool active = GameMode.IsActive;
 		ActiveText.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
 		ApplyButton.IsEnabled = !plan.IsEmpty && !active;
-		ApplyButton.Content = "Applica il profilo di " + _profile.DisplayName;
+		ApplyButton.Content = "Applica il profilo di " + GameChoices.Clean(_profile.DisplayName);
 		return plan;
 	}
 
@@ -363,7 +400,7 @@ public partial class GameProfilesView : UserControl, IPage
 		{
 			return;
 		}
-		string text = "Applicando il profilo di " + _profile.DisplayName + ":\n\n" + string.Join("\n", plan.Changes.Select((PlannedChange c) => "•  " + c.Text))
+		string text = "Applicando il profilo di " + GameChoices.Clean(_profile.DisplayName) + ":\n\n" + string.Join("\n", plan.Changes.Select((PlannedChange c) => "•  " + c.Text))
 			+ (plan.NotClosed.Count > 0 ? "\n\nNon verranno chiusi: " + string.Join("; ", plan.NotClosed) : "")
 			+ "\n\nI programmi che chiedono di salvare non vengono chiusi a forza. Quando hai finito di giocare, disattiva la modalità gioco per tornare com'eri.\n\nContinuare?";
 		if (MessageBox.Show(Window.GetWindow(this), text, "Applica profilo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)

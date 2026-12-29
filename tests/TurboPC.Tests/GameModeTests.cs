@@ -98,6 +98,47 @@ internal sealed class FakeGameSystem : IGameModeSystem
 		Registry.Remove(name);
 	}
 
+	public Dictionary<string, string> GpuPreferences = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+	public bool FailGpuWrites;
+	public string? BlockedReason;
+
+	public string? Blocked => BlockedReason;
+
+	public string? GetGpuPreference(string exePath) => GpuPreferences.TryGetValue(exePath, out string? v) ? v : null;
+
+	public void SetGpuPreference(string exePath, string? value)
+	{
+		if (FailGpuWrites)
+		{
+			throw new UnauthorizedAccessException("simulato");
+		}
+		if (value == null)
+		{
+			GpuPreferences.Remove(exePath);
+		}
+		else
+		{
+			GpuPreferences[exePath] = value;
+		}
+	}
+
+	public DisplayModeInfo? Screen = new DisplayModeInfo("SCHERMO1", 2560, 1440, 60, 240);
+	public bool FailRefresh;
+	public List<int> RefreshSet = new List<int>();
+
+	public DisplayModeInfo? GetDisplayMode(string? device = null) => Screen;
+
+	public bool SetRefresh(string device, int width, int height, int hz)
+	{
+		if (FailRefresh)
+		{
+			return false;
+		}
+		RefreshSet.Add(hz);
+		Screen = Screen! with { Hz = hz };
+		return true;
+	}
+
 	public List<string>? LastCloseNames;
 
 	public List<GameCandidate> RunningToClose(IReadOnlyCollection<string>? names = null)
