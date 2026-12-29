@@ -367,3 +367,19 @@ public class DataBackupTests
 		Assert.Contains("rovinato", Assert.Throws<InvalidDataException>(() => new DataBackup(data).Preview(zip)).Message);
 	}
 }
+
+public class PcReportTests
+{
+	[Fact]
+	public void Il_rapporto_dice_cosa_non_e_verificato_e_non_contiene_dati_personali()
+	{
+		var g = DeviceInventory.Group(new[] { new PnpDriver("PCI\\1", "Rete", "NET", "Intel", "1.2.3.4", null, new[] { "PCI\\A" }) });
+		string t = PcReport.Build("2.9.0", new[] { ("Processore", "CPU di prova") }, g, new Dictionary<string, DriverVerdict>(), StabilityReport.Build(Array.Empty<StabilityEvent>(), 30, DateTime.Now, null, DateTime.Now.AddDays(-40)), new List<SensorReading>(), DateTime.Now);
+		Assert.Contains("1.2.3.4", t);
+		Assert.Contains("non verificato", t);
+		Assert.Contains("Schermate blu: non leggibile", t);
+		Assert.Contains("Temperatura CPU: non disponibile", t);
+		Assert.DoesNotContain(Environment.MachineName, t);
+		Assert.DoesNotContain(Environment.UserName, t);
+	}
+}

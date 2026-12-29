@@ -26,6 +26,8 @@ public sealed class SeriesRow
 
 	public string SensorsText => Series.SensorsText;
 
+	public Visibility SensorsVisibility => SensorsText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
 	public string ConditionsText => Series.ConditionsText;
 
 	public Visibility EditVisibility => Series.ReadOnly ? Visibility.Collapsed : Visibility.Visible;
@@ -513,6 +515,7 @@ public partial class LabView : UserControl, IPage
 		_loading = true;
 		List<SnapItem> items = _snapshots.Select((MachineSnapshot s) => new SnapItem(s)).ToList();
 		SnapGrid.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+		SnapFromPanel.Visibility = items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 		SnapFrom.ItemsSource = items;
 		SnapTo.ItemsSource = items;
 		SnapTo.SelectedItem = items.FirstOrDefault();

@@ -118,7 +118,7 @@ public static class DeviceInventory
 		var list = new List<DriverGroup>();
 		foreach (IGrouping<string, PnpDriver> g in devices
 			.Where((PnpDriver d) => d.Provider.Length > 0 && !d.Provider.Equals("Microsoft", StringComparison.OrdinalIgnoreCase) && DriverManager.IsKnownClass(d.Class))
-			.GroupBy((PnpDriver d) => (d.Class + "|" + d.Provider + (Merged.Contains(d.Class) ? "" : "|" + d.Name)).ToLowerInvariant()))
+			.GroupBy((PnpDriver d) => (d.Class + "|" + d.Provider.TrimEnd('.') + (Merged.Contains(d.Class) ? "" : "|" + d.Name)).ToLowerInvariant()))
 		{
 			PnpDriver first = g.OrderByDescending((PnpDriver d) => d.Date ?? DateTime.MinValue).ThenBy((PnpDriver d) => d.Name.Length).First();
 			// Un produttore può avere più pacchetti (chipset, audio…): versioni diverse nella stessa riga si elencano tutte.

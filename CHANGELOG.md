@@ -1,5 +1,14 @@
 # Novità di TurboPC
 
+## 2.9.0 — in collaudo
+- **Benchmark Lab** (nuova pagina): prove ripetute con condizioni, sensori e fotografia del PC; confronto prima/dopo di prestazioni, temperature e consumi; risultati non confrontabili o non verificabili segnalati con il motivo; importazione da PresentMon, OCAT, FrameView, CrystalDiskMark, CSV e risultati scritti a mano. I test di «Benchmark e salute» e le registrazioni di «Confronto FPS» ci finiscono da soli; lo storico di prima si vede ancora.
+- **Fotografie del PC prima e dopo gli aggiornamenti** di Windows e dei driver installati da TurboPC, con l'elenco di cosa è cambiato.
+- **Gestione PC** (nuova pagina, in sola lettura): hardware, driver con versione installata e ultima verificata da fonte ufficiale, stabilità dai registri di Windows, sensori con la fonte di ogni lettura, copia dei driver, rapporto di testo.
+- **Copia e ripristino dei dati di TurboPC** in un file .zip, con anteprima e copia di sicurezza automatica.
+- **Profili per gioco:** due opzioni reversibili, spente in partenza: schermo alla frequenza massima e scheda video dedicata. I nomi dei giochi con caratteri invisibili si leggono bene.
+- Anche Moonlight, come Sunshine, non viene mai chiuso dalla modalità gioco.
+- Copia di collaudo con dati separati (vedi README).
+
 ## 2.8.1 — 15/12/2026
 - **Nuova pagina «Impostazioni»** (in fondo al menu laterale, al posto di «Aspetto»): tema, trasparenza, aggiornamenti di TurboPC, Boost intelligente, icona vicino all'orologio e avvisi, tutto in un posto. **«Cronologia»** è ora una pagina a parte, solo con l'elenco delle modifiche.
 - **Cerca aggiornamenti a mano**: in «Impostazioni» c'è il riquadro «Aggiornamenti di TurboPC» con la versione installata e il pulsante «Cerca aggiornamenti». Si apre anche dal menu dell'icona vicino all'orologio e da Ctrl+K. L'esito è chiaro: versione nuova, già aggiornato, oppure controllo non riuscito e perché (niente rete, GitHub lento, troppe richieste). Un problema di rete non nasconde più una versione nuova già trovata.

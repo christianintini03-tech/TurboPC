@@ -83,7 +83,7 @@ Si attiva dalla pagina, dall'icona vicino all'orologio o da Ctrl+K; mentre è at
 
 Prima di ogni modifica TurboPC salva cosa sta per cambiare; se non riesce a salvarlo, quella modifica non la fa. Se alla fine qualcosa non torna com'era (per esempio il piano energetico, quando mancano i permessi), la pagina mostra «Ripristino incompleto» e il pulsante «Riprova ripristino», che rifà solo le parti mancanti; i programmi chiusi si riaprono una volta sola.
 
-I programmi vengono chiusi con prudenza: un attimo prima TurboPC ricontrolla ogni singolo processo, chiede la chiusura normale e non forza mai un'app che mostra una richiesta come «Salvare le modifiche?». Sunshine, Tailscale, Elgato Wave Link e Stream Deck non vengono mai chiusi, anche se scelti con versioni precedenti.
+I programmi vengono chiusi con prudenza: un attimo prima TurboPC ricontrolla ogni singolo processo, chiede la chiusura normale e non forza mai un'app che mostra una richiesta come «Salvare le modifiche?». Sunshine, Moonlight, Tailscale, Elgato Wave Link e Stream Deck non vengono mai chiusi, anche se scelti con versioni precedenti.
 
 ### Profili per gioco
 Un profilo per ogni gioco (per esempio `RainbowSix`) con le sue scelte: piano energetico, pausa degli aggiornamenti, Boost RAM, programmi da chiudere e se riaprirli. Un profilo nuovo ha tutto spento; le scelte già salvate non vengono mai sovrascritte. I profili stanno in un file a parte e non cambiano le impostazioni generali della modalità gioco.
@@ -91,6 +91,7 @@ La pagina va per passi: **1** se non ci sono dubbi il gioco è già scelto (puoi
 - **Cosa rileva** (in sola lettura): la scheda video che il gioco sta usando, la preferenza grafica di Windows per il gioco, il monitor, la risoluzione, la frequenza impostata e quella massima, la frequenza misurata da Windows e l'opzione VRR di Windows. Il VRR del monitor (G-SYNC / FreeSync) e tutto quello che non si può verificare (per esempio la scheda video con il gioco chiuso) è indicato come «non verificato».
 - **Consigli** solo da dati misurati: un programma chiudibile che ha usato molta CPU nell'ultima misura di «Cosa rallenta il PC», il monitor sotto la sua frequenza massima, il gioco sulla scheda integrata, il piano «Risparmio di energia». Se non c'è un problema misurato: «Nessun intervento consigliato».
 - **Anteprima**: prima di applicare un profilo vedi l'elenco delle modifiche, i programmi che verrebbero chiusi e quelli che non lo saranno (protetti o non aperti), poi confermi. Il profilo si applica con la modalità gioco, con le stesse protezioni e lo stesso ripristino.
+- **Opzioni reversibili per il gioco**, spente in partenza: «Schermo alla frequenza massima» (temporanea: torna com'era alla fine o al riavvio) e «Usa la scheda video dedicata» (impostazione grafica di Windows per quel gioco, dal suo prossimo avvio). TurboPC salva il valore di prima; alla fine lo rimette solo se nel frattempo non l'hai cambiato tu.
 - Un profilo non tocca mai Microsoft Defender, il firewall o l'Integrità della memoria: non esiste un'opzione per farlo.
 
 ### Confronto FPS
@@ -109,6 +110,13 @@ Per registrare a mano (la pagina prepara il comando), a gioco aperto, da un Term
 
 ### Cosa rallenta il PC
 Misura in sola lettura, per 15, 30 o 60 secondi, quali programmi usano più CPU e più letture e scritture, con l'orario e la durata della misura. Distingue i programmi configurati per l'avvio automatico da quelli misurati davvero (un programma di avvio non aperto non ha consumi inventati). Se la misura è troppo breve, se il PC era poco carico o se gran parte della CPU viene da processi che TurboPC non può leggere, lo dice invece di dare la colpa a un'app. Anche quando indica il programma che ha consumato di più, ricorda che è un consumo misurato, non la prova della causa.
+
+### Gestione PC
+Inventario del PC in sola lettura.
+- **Driver installati** dei produttori, con versione e data. «Controlla le ultime versioni» chiede solo a due fonti ufficiali, e solo quando lo premi: il sito NVIDIA (per le sue schede video) e Windows Update (per gli altri). L'esito riporta fonte e data, e vale solo per la versione controllata. «Windows Update non propone altro» non vuol dire «ultima versione»: per quello c'è il collegamento al sito del produttore. BIOS, chipset AMD e driver audio o di rete non hanno una fonte ufficiale che TurboPC possa interrogare.
+- **Stabilità** negli ultimi 7, 30 o 90 giorni: schermate blu, spegnimenti improvvisi, errori hardware (WHEA), errori del driver video, programmi chiusi per errore o bloccati, errori dei dischi. Dice da quando partono davvero i registri di Windows: un registro illeggibile è «n.d.», non zero.
+- **Sensori** ogni 2 secondi, solo con la pagina aperta, con la fonte di ogni lettura: contatori di Windows, MSI Afterburner (temperatura e consumo della CPU, se è aperto), driver NVIDIA, controller dell'SSD. Se un sensore manca, c'è scritto perché.
+- **Copie:** i dati di TurboPC in un file `.zip` con ripristino in anteprima (quelli di adesso vengono prima salvati da parte), la copia dei driver installati in una cartella con `pnputil`, un rapporto di testo senza nome del PC, utente o numeri di serie.
 
 ### Diagnosi problemi
 Legge il registro eventi di Windows e spiega in parole semplici:
@@ -141,6 +149,14 @@ Si possono eliminare i problemi già risolti e svuotare il registro, dopo averne
   - vita residua e TB scritti;
   - ore di accensione e temperatura;
   - spegnimenti non sicuri ed errori.
+
+### Benchmark Lab
+Dice se un aggiornamento o una modifica ha cambiato davvero qualcosa, con prove ripetute e condizioni registrate. Tutto resta sul PC, nella cartella dei dati di TurboPC (`lab`).
+- **Serie di prove:** ripete 1, 3 o 5 volte i test di «Benchmark e salute» (CPU, RAM, scheda video, disco), con una pausa tra una prova e l'altra. Per ogni prova registra CPU già occupata, alimentazione, piano energetico, modalità gioco e i sensori (media, minimo e massimo). Anche i test avviati da «Benchmark e salute» e le registrazioni di «Confronto FPS» (FPS medi, 1% low, 0,1% low, frametime mediano e 99° percentile) finiscono qui.
+- **Confronto prima/dopo:** mostra la differenza di ogni misura, di temperature e consumi, e cosa è cambiato nel PC tra le due serie. Una differenza conta solo se supera la variabilità misurata (almeno il 3%). Con meno di 3 prove per parte il risultato è «provvisorio».
+- **Risultati incomparabili:** se cambiano test, metodo, risoluzione, preset o alimentazione, o se il PC era occupato solo da una parte, l'esito è «non confrontabili» con il motivo. Se mancano le condizioni o la fotografia del PC è «non verificabile»: i numeri si vedono, ma senza giudizio. Vale anche per i test fatti prima di questa versione.
+- **Fotografie del PC:** hardware, BIOS, build di Windows, driver, HAGS, modalità gioco di Windows, Integrità della memoria e schermo, senza numeri di serie. Se ne scatta una con ogni prova, a mano, e una prima e una dopo gli aggiornamenti installati da «Driver e aggiornamenti» (quella «dopo» aspetta il riavvio, se serve).
+- **Importazione:** file `.json` di «Benchmark e salute», CSV di PresentMon, OCAT e FrameView, testo di CrystalDiskMark 7 o successivo, un CSV generico (`data;test;metodo;misura;unita;valore;meglio`). Il resto si scrive a mano. Ogni risultato è segnato come misurato, importato o scritto a mano.
 
 ### Stress test
 - Processore e scheda video al massimo per 5, 10 o 15 minuti, con grafici di temperature e prestazioni in tempo reale.
@@ -214,7 +230,7 @@ Si apre con «Impostazioni» in fondo al menu laterale.
 
 - Windows 10 (1809) o Windows 11, a 64 bit.
 - Permessi di amministratore.
-- Facoltativo: MSI Afterburner, per la temperatura del processore.
+- Facoltativo: MSI Afterburner, per temperatura e consumo del processore.
 
 ---
 
@@ -235,6 +251,10 @@ dotnet test tests\TurboPC.Tests -c Release
 ```
 
 I test simulano registro, powercfg, chiusura delle app e sostituzione dell'exe: non cambiano niente sul PC e usano solo cartelle temporanee. La diagnosi usa fotografie dei processi finte; il confronto FPS usa CSV con dati noti, incompleti e malformati.
+
+### Copia di collaudo
+
+Se accanto all'exe c'è il file `TurboPC-collaudo.txt`, TurboPC gira come copia di collaudo: tiene i dati in `dati-collaudo` accanto all'exe (al primo avvio copia benchmark, confronti e profili della versione normale, senza modificarli), non tocca l'avvio con Windows e si riconosce dalla scritta «COLLAUDO». Le funzioni che agiscono su Windows (modalità gioco, pulizia, ottimizzazioni, aggiornamenti) sono però quelle vere.
 
 ## Cartelle
 

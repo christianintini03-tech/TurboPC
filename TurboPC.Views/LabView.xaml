@@ -34,7 +34,7 @@
               <ColumnDefinition Width="340" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Etichetta (facoltativa)" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <TextBox Grid.Column="1" Name="LabelBox" AutomationProperties.Name="Etichetta della serie" MaxLength="80" ToolTip="Per esempio: prima del driver nuovo" />
+            <TextBox Grid.Column="1" Name="LabelBox" Padding="8,5" AutomationProperties.Name="Etichetta della serie" MaxLength="80" ToolTip="Per esempio: prima del driver nuovo" />
           </Grid>
           <WrapPanel Margin="0,14,0,0">
             <Button Name="StartBtn" Style="{StaticResource Primary}" Padding="16,7" Margin="0,0,8,6" Content="Avvia le prove" Click="Start_Click" />
@@ -66,11 +66,11 @@
                 <TextBlock Grid.Column="2" Text="Misura (es. Multi Core)" Style="{StaticResource Head}" Margin="8,0,0,2" />
                 <TextBlock Grid.Column="3" Text="Valore" Style="{StaticResource Head}" Margin="8,0,0,2" />
                 <TextBlock Grid.Column="4" Text="Unità" Style="{StaticResource Head}" Margin="8,0,0,2" />
-                <TextBox Grid.Row="1" Name="ManTest" AutomationProperties.Name="Nome del test" />
-                <TextBox Grid.Row="1" Grid.Column="1" Name="ManMethod" AutomationProperties.Name="Versione del test" Margin="8,0,0,0" />
-                <TextBox Grid.Row="1" Grid.Column="2" Name="ManMetric" AutomationProperties.Name="Misura" Margin="8,0,0,0" />
-                <TextBox Grid.Row="1" Grid.Column="3" Name="ManValue" AutomationProperties.Name="Valore" Margin="8,0,0,0" />
-                <TextBox Grid.Row="1" Grid.Column="4" Name="ManUnit" AutomationProperties.Name="Unità" Margin="8,0,0,0" />
+                <TextBox Grid.Row="1" Name="ManTest" Padding="8,5" AutomationProperties.Name="Nome del test" />
+                <TextBox Grid.Row="1" Grid.Column="1" Name="ManMethod" Padding="8,5" AutomationProperties.Name="Versione del test" Margin="8,0,0,0" />
+                <TextBox Grid.Row="1" Grid.Column="2" Name="ManMetric" Padding="8,5" AutomationProperties.Name="Misura" Margin="8,0,0,0" />
+                <TextBox Grid.Row="1" Grid.Column="3" Name="ManValue" Padding="8,5" AutomationProperties.Name="Valore" Margin="8,0,0,0" />
+                <TextBox Grid.Row="1" Grid.Column="4" Name="ManUnit" Padding="8,5" AutomationProperties.Name="Unità" Margin="8,0,0,0" />
               </Grid>
               <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <CheckBox Name="ManHigher" Content="Più alto è meglio" IsChecked="True" VerticalAlignment="Center" />
@@ -171,7 +171,7 @@
                           <Border Style="{StaticResource Badge}"><TextBlock Text="{Binding OriginText}" FontSize="10.5" /></Border>
                         </WrapPanel>
                         <TextBlock Text="{Binding MetricsText}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                        <TextBlock Text="{Binding SensorsText}" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding SensorsText}" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding SensorsVisibility}" />
                         <TextBlock Text="{Binding ConditionsText}" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
@@ -188,9 +188,9 @@
                 <TextBlock Name="EditTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,8" TextWrapping="Wrap" Text="Per i giochi indica risoluzione e preset grafico: TurboPC non può leggerli dal gioco, e prove con valori diversi non si possono confrontare." />
                 <WrapPanel>
-                  <StackPanel Margin="0,0,10,6"><TextBlock Text="Etichetta" Style="{StaticResource Head}" /><TextBox Name="EditLabel" AutomationProperties.Name="Etichetta" Width="230" MaxLength="80" /></StackPanel>
-                  <StackPanel Margin="0,0,10,6"><TextBlock Text="Risoluzione" Style="{StaticResource Head}" /><TextBox Name="EditResolution" AutomationProperties.Name="Risoluzione" Width="130" MaxLength="40" /></StackPanel>
-                  <StackPanel Margin="0,0,10,6"><TextBlock Text="Preset grafico" Style="{StaticResource Head}" /><TextBox Name="EditPreset" AutomationProperties.Name="Preset grafico" Width="160" MaxLength="60" /></StackPanel>
+                  <StackPanel Margin="0,0,10,6"><TextBlock Text="Etichetta" Style="{StaticResource Head}" /><TextBox Name="EditLabel" Padding="8,5" AutomationProperties.Name="Etichetta" Width="230" MaxLength="80" /></StackPanel>
+                  <StackPanel Margin="0,0,10,6"><TextBlock Text="Risoluzione" Style="{StaticResource Head}" /><TextBox Name="EditResolution" Padding="8,5" AutomationProperties.Name="Risoluzione" Width="130" MaxLength="40" /></StackPanel>
+                  <StackPanel Margin="0,0,10,6"><TextBlock Text="Preset grafico" Style="{StaticResource Head}" /><TextBox Name="EditPreset" Padding="8,5" AutomationProperties.Name="Preset grafico" Width="160" MaxLength="60" /></StackPanel>
                 </WrapPanel>
                 <StackPanel Orientation="Horizontal">
                   <Button Style="{StaticResource Primary}" Padding="14,6" Content="Salva" Click="EditSave_Click" />
@@ -208,7 +208,8 @@
           <TextBlock Text="Fotografie del PC" Style="{StaticResource H2}" />
           <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Text="Hardware, BIOS, versione di Windows, driver e impostazioni che contano per le prestazioni. TurboPC ne scatta una con ogni prova e, quando aggiorni Windows o i driver da «Driver e aggiornamenti», una prima e una dopo. Restano solo su questo PC e non contengono numeri di serie." />
           <WrapPanel Margin="0,10,0,0">
-            <TextBox Name="SnapLabel" AutomationProperties.Name="Etichetta della fotografia" Width="280" MaxLength="80" Margin="0,0,8,6" ToolTip="Etichetta, per esempio: prima dell'aggiornamento" />
+            <TextBlock Text="Etichetta (facoltativa)" VerticalAlignment="Center" Margin="0,0,10,6" />
+            <TextBox Name="SnapLabel" Padding="8,5" AutomationProperties.Name="Etichetta della fotografia" Width="280" MaxLength="80" Margin="0,0,8,6" ToolTip="Etichetta, per esempio: prima dell'aggiornamento" />
             <Button Name="SnapBtn" Style="{StaticResource Ghost}" Padding="14,6" Margin="0,0,0,6" Content="Scatta una fotografia adesso" Click="Snap_Click" />
           </WrapPanel>
           <TextBlock Name="SnapStatus" Style="{StaticResource Sub}" TextWrapping="Wrap" />
@@ -218,7 +219,7 @@
               <ColumnDefinition Width="14" />
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <StackPanel>
+            <StackPanel Name="SnapFromPanel">
               <TextBlock Text="Da" Style="{StaticResource Head}" />
               <ComboBox Name="SnapFrom" AutomationProperties.Name="Fotografia di partenza" SelectionChanged="SnapPick_Changed" />
             </StackPanel>
