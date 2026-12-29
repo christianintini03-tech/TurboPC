@@ -272,8 +272,10 @@ public partial class GameProfilesView : UserControl, IPage
 	{
 		bool known = !string.IsNullOrEmpty(_profile?.ExePath);
 		bool two = env == null || env.HasDedicatedGpu;
-		GpuSwitch.IsEnabled = known && two || GpuSwitch.IsChecked == true;
-		GpuHint.Text = !two ? "Su questo PC non c'è una scelta da fare: TurboPC non ha trovato una scheda video dedicata."
+		bool locked = _profile?.Protected == true;
+		GpuSwitch.IsEnabled = known && two && !locked || GpuSwitch.IsChecked == true;
+		GpuHint.Text = locked ? "Programma protetto (streaming, periferiche o sistema): TurboPC non cambia le sue impostazioni."
+			: !two ? "Su questo PC non c'è una scelta da fare: TurboPC non ha trovato una scheda video dedicata."
 			: !known ? "Apri il gioco almeno una volta e premi «Controlla di nuovo»: TurboPC deve sapere dove si trova."
 			: "Dice a Windows di usare la scheda dedicata per questo gioco, dal suo prossimo avvio. Di solito Windows la sceglie già da solo: serve se nel passo 2 il gioco risulta sulla scheda integrata.";
 	}

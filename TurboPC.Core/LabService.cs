@@ -202,9 +202,13 @@ public static class LabService
 
 	// ---------- Prima e dopo un aggiornamento ----------
 
+	/// <summary>Un aggiornamento è in corso: la fotografia «dopo» non si scatta finché non finisce.</summary>
+	private static volatile bool _installing;
+
 	/// <summary>Da chiamare prima di installare qualcosa: salva com'era il PC. Non blocca mai l'aggiornamento.</summary>
 	public static async Task<PendingUpdate?> BeforeUpdateAsync(string what)
 	{
+		_installing = true;
 		try
 		{
 			MachineSnapshot s = await SnapshotAsync("Prima di: " + what);
@@ -214,6 +218,7 @@ public static class LabService
 		}
 		catch
 		{
+			_installing = false;
 			return null;
 		}
 	}
@@ -221,6 +226,7 @@ public static class LabService
 	/// <summary>Dopo l'installazione: se non serve riavviare scatta subito la fotografia «dopo», altrimenti la rimanda al riavvio.</summary>
 	public static async Task AfterUpdateAsync(PendingUpdate p, bool needsReboot, bool anythingInstalled)
 	{
+		_installing = false;
 		try
 		{
 			if (!anythingInstalled && !needsReboot)
@@ -245,6 +251,10 @@ public static class LabService
 	/// <summary>Scatta la fotografia «dopo» rimasta in sospeso, se è il momento. Restituisce cosa è cambiato, o null.</summary>
 	public static async Task<List<SnapshotChange>?> CompletePendingAsync()
 	{
+		if (_installing)
+		{
+			return null;
+		}
 		try
 		{
 			LabStore store = Store;

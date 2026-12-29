@@ -40,9 +40,13 @@ public sealed class GameProfile
 
 	public DateTime Created { get; set; }
 
+	/// <summary>Sunshine, Moonlight e gli altri programmi protetti: TurboPC non cambia nessuna loro impostazione.</summary>
+	[System.Text.Json.Serialization.JsonIgnore]
+	public bool Protected => GameCandidates.IsProtectedName(Exe) || ExePath != null && GameCandidates.IsProtectedName(Path.GetFileNameWithoutExtension(ExePath));
+
 	public GameModeOptions ToOptions() => new GameModeOptions(Power, PauseUpdates, BoostRam, Reopen)
 	{
-		HighPerformanceGpuFor = HighPerformanceGpu ? ExePath : null,
+		HighPerformanceGpuFor = HighPerformanceGpu && !Protected ? ExePath : null,
 		MaxRefresh = MaxRefresh
 	};
 }
@@ -195,7 +199,7 @@ public sealed class ProfilePlan
 		{
 			changes.Add(new PlannedChange(ProfileAction.BoostRam, "Liberata la memoria non usata dai programmi aperti."));
 		}
-		if (profile.HighPerformanceGpu && !string.IsNullOrEmpty(profile.ExePath))
+		if (profile.HighPerformanceGpu && !profile.Protected && !string.IsNullOrEmpty(profile.ExePath))
 		{
 			changes.Add(new PlannedChange(ProfileAction.GpuPreference, "Scheda video dedicata per questo gioco nelle impostazioni grafiche di Windows (vale dal prossimo avvio del gioco); alla fine torna la scelta di prima."));
 		}

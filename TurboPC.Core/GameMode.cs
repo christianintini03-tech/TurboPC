@@ -421,6 +421,11 @@ public static class GameMode
 
 	private static void ApplyGpuPreference(string exePath, List<string> done, List<string> failed)
 	{
+		if (GameCandidates.IsProtectedName(Path.GetFileNameWithoutExtension(exePath)))
+		{
+			failed.Add("scheda video (programma protetto: le sue impostazioni non si toccano)");
+			return;
+		}
 		GameModeState st = State!;
 		try
 		{

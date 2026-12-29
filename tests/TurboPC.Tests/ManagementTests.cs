@@ -136,6 +136,20 @@ public class ReversibleProfileTests : IDisposable
 	}
 
 	[Theory]
+	[InlineData("sunshine", "C:\\Program Files\\Sunshine\\sunshine.exe")]
+	[InlineData("Moonlight", "C:\\Program Files\\Moonlight Game Streaming\\Moonlight.exe")]
+	[InlineData("gioco", "C:\\Program Files\\Sunshine\\sunshine.exe")]
+	public void Un_profilo_non_cambia_la_scheda_video_di_Sunshine_e_Moonlight(string exe, string path)
+	{
+		var p = new GameProfile { Exe = exe, ExePath = path, HighPerformanceGpu = true };
+		Assert.Null(p.ToOptions().HighPerformanceGpuFor);
+		Assert.True(ProfilePlan.Build(p, new List<GameCandidate>(), new HashSet<string>()).IsEmpty);
+		// Anche chiamando direttamente la modalità gioco.
+		GameMode.Activate(new GameModeOptions(false, false, false, true) { HighPerformanceGpuFor = path });
+		Assert.Empty(_sys.GpuPreferences);
+	}
+
+	[Theory]
 	[InlineData("Sunshine")]
 	[InlineData("sunshinesvc")]
 	[InlineData("Moonlight")]
