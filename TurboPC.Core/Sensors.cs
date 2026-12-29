@@ -12,6 +12,9 @@ public sealed class CpuSensorSample
 	// Frequenza effettiva media di tutti i core (MHz), 0 se non disponibile.
 	public double FreqMhz { get; init; }
 
+	// Vero se il contatore ha dato un valore vero: 0 può essere sia «fermo» sia «non letto».
+	public bool LoadOk { get; init; }
+
 	// Sensore termico ACPI di Windows: spesso è la scheda madre, non il processore. Null se assente.
 	public double? AcpiTempC { get; init; }
 }
@@ -49,9 +52,10 @@ public sealed class CpuSensors : IDisposable
 		{
 			return new CpuSensorSample();
 		}
-		double load = ReadOne(_load);
-		double baseMhz = ReadOne(_freq);
-		double perf = ReadOne(_perf);
+		double? loadRead = ReadOne(_load);
+		double load = loadRead ?? 0;
+		double baseMhz = ReadOne(_freq) ?? 0;
+		double perf = ReadOne(_perf) ?? 0;
 		double? temp = null;
 		if (_thermal != IntPtr.Zero)
 		{
@@ -64,6 +68,7 @@ public sealed class CpuSensors : IDisposable
 		}
 		return new CpuSensorSample
 		{
+			LoadOk = loadRead.HasValue,
 			LoadPct = Math.Clamp(load, 0, 100),
 			FreqMhz = (baseMhz > 0 && perf > 0) ? (baseMhz * perf / 100.0) : 0,
 			AcpiTempC = temp
@@ -79,13 +84,13 @@ public sealed class CpuSensors : IDisposable
 		}
 	}
 
-	private static double ReadOne(IntPtr counter)
+	private static double? ReadOne(IntPtr counter)
 	{
 		if (counter == IntPtr.Zero)
 		{
-			return 0;
+			return null;
 		}
-		return (PdhGetFormattedCounterValue(counter, PDH_FMT_DOUBLE | PDH_FMT_NOCAP100, out uint _, out PdhFmtCounterValue v) == 0 && (v.CStatus == 0 || v.CStatus == 1)) ? v.DoubleValue : 0;
+		return (PdhGetFormattedCounterValue(counter, PDH_FMT_DOUBLE | PDH_FMT_NOCAP100, out uint _, out PdhFmtCounterValue v) == 0 && (v.CStatus == 0 || v.CStatus == 1)) ? v.DoubleValue : null;
 	}
 
 	private static List<(string Name, double Value)> ReadArray(IntPtr counter)

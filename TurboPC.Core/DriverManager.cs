@@ -110,6 +110,8 @@ public static class DriverManager
 		["MOTHERBOARD"] = "Chipset e scheda madre"
 	};
 
+	public static bool IsKnownClass(string cls) => Classes.ContainsKey(cls);
+
 	public static string ClassLabel(string cls)
 	{
 		return Classes.GetValueOrDefault(cls ?? "", cls ?? "Altro");
