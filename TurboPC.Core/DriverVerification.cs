@@ -118,8 +118,9 @@ public static class DriverVerification
 		{
 			return ("Intel", "https://www.intel.it/content/www/it/it/support/detect.html");
 		}
-		// Audio, rete e simili: la versione giusta è quella pubblicata da chi ha fatto la scheda madre o il PC.
-		return DriverManager.OemSupport(pcManufacturer);
+		// Chip saldati sulla scheda madre (audio, rete): la versione giusta la pubblica chi ha fatto la scheda o il PC.
+		// Per gli altri produttori (mouse, cuffie, stampanti) non si indovina un sito.
+		return Regex.IsMatch(p, @"\b(realtek|mediatek|qualcomm|broadcom|marvell|aquantia|asmedia|killer)\b") ? DriverManager.OemSupport(pcManufacturer) : null;
 	}
 }
 

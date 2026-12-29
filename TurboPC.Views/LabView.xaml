@@ -104,7 +104,7 @@
             </Grid>
             <local:LineChart x:Name="Chart" Height="170" Margin="0,8,0,0" />
 
-            <Grid Margin="0,14,0,0">
+            <Grid Name="ComparePanel" Margin="0,14,0,0">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="14" />

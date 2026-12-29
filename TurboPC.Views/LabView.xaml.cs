@@ -151,6 +151,7 @@ public partial class LabView : UserControl, IPage
 		_loading = true;
 		MetricPick.ItemsSource = series.SelectMany((LabSeries s) => s.Last.Metrics).GroupBy((LabMetric m) => (m.Key, m.Unit)).Select((IGrouping<(string Key, string Unit), LabMetric> g) => new MetricItem(g.Key.Key, g.Key.Unit, g.First().Name)).ToList();
 		MetricPick.SelectedIndex = 0;
+		ComparePanel.Visibility = series.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 		BeforePick.ItemsSource = series;
 		AfterPick.ItemsSource = series;
 		// Di solito interessa l'ultima serie rispetto a quella precedente.
@@ -187,8 +188,9 @@ public partial class LabView : UserControl, IPage
 				}
 			}
 			Chart.Series.Add(s);
+			Chart.Visibility = s.Points.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 			Chart.YFormat = s.Points.Count > 0 && s.Points.Max((Point p) => p.Y) >= 100 ? "N0" : "0.##";
-			ChartNote.Text = "Solo prove misurate" + (method.Length > 0 ? " (" + method + ")" : "") + (all.Count > s.Points.Count ? "; " + (all.Count - s.Points.Count) + " escluse perché importate, scritte a mano o di metodo diverso." : ".");
+			ChartNote.Text = s.Points.Count == 0 ? "Il grafico mostra solo le prove misurate da TurboPC: qui non ce ne sono." : "Solo prove misurate" + (method.Length > 0 ? " (" + method + ")" : "") + (all.Count > s.Points.Count ? "; " + (all.Count - s.Points.Count == 1 ? "1 esclusa perché importata, scritta a mano o di metodo diverso." : (all.Count - s.Points.Count) + " escluse perché importate, scritte a mano o di metodo diverso.") : ".");
 		}
 		Chart.Refresh();
 	}

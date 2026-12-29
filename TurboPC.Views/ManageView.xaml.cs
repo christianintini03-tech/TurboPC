@@ -36,7 +36,7 @@ public sealed class DriverRow
 
 	public string Name => _g.Name;
 
-	public string Info => _g.ClassLabel + "  •  " + _g.Provider + (_g.Count > 1 ? "  •  " + _g.Count + " componenti" : "");
+	public string Info => _g.ClassLabel + "  •  " + _g.Provider;
 
 	public string Version => SnapshotReader.FriendlyVersion(_g);
 

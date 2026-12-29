@@ -241,6 +241,7 @@ public class DriverVerificationTests
 		Assert.Equal("AMD", DriverVerification.OfficialSite("Advanced Micro Devices, Inc.", "ASUS")!.Value.Name);
 		Assert.Equal("ASUS", DriverVerification.OfficialSite("Realtek", "ASUSTeK COMPUTER INC.")!.Value.Name);
 		Assert.Null(DriverVerification.OfficialSite("Realtek", "Sconosciuto"));
+		Assert.Null(DriverVerification.OfficialSite("Logitech", "ASUSTeK COMPUTER INC."));
 	}
 }
 
