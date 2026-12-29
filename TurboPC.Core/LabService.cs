@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 
 namespace TurboPC.Core;
 
-/// <summary>Risultato di un test di TurboPC pronto per il Lab.</summary>
-public sealed record LabTestResult(Dictionary<string, double> Metrics, double Spread, string Note = "");
+/// <summary>Risultato di un test di TurboPC: misure (la prima è quella principale) e spiegazione. Senza misure = test non riuscito.</summary>
+public sealed record LabTestResult(Dictionary<string, double> Metrics, double Spread, string Note = "", string Text = "");
 
 /// <summary>Prova in corso: tiene le condizioni iniziali e raccoglie i sensori finché non finisce.</summary>
 public sealed class LabCapture : IDisposable
@@ -42,12 +42,14 @@ public sealed class LabCapture : IDisposable
 		return s;
 	}
 
-	public LabConditions Conditions() => new LabConditions
+	public LabConditions Conditions() => ConditionsOf(_before);
+
+	public static LabConditions ConditionsOf(BenchConditions? before) => new LabConditions
 	{
-		Recorded = _before != null,
-		CpuLoadBefore = _before?.CpuLoad,
-		OnBattery = _before?.OnBattery,
-		PowerPlan = string.IsNullOrEmpty(_before?.PowerPlan) ? null : _before!.PowerPlan,
+		Recorded = before != null,
+		CpuLoadBefore = before?.CpuLoad,
+		OnBattery = before?.OnBattery,
+		PowerPlan = string.IsNullOrEmpty(before?.PowerPlan) ? null : before!.PowerPlan,
 		GameMode = GameMode.IsActive
 	};
 
@@ -137,36 +139,71 @@ public static class LabService
 	/// <summary>Prova di un gioco dalla registrazione dei fotogrammi.</summary>
 	public static LabRun FromFrames(FrameCapture c, DataOrigin origin, List<SensorStat> sensors, LabConditions conditions, DateTime date)
 	{
-		string game = c.Application.Length > 0 ? c.Application : c.Info.Game;
+		LabRun r = FromStats(c.Application, c.Info, c.Stats, c.Format, c.SourceFile, origin, conditions, date);
+		r.Sensors = sensors;
+		r.Note = string.Join(" ", c.Warnings);
+		return r;
+	}
+
+	private static LabRun FromStats(string application, CaptureInfo info, FrameStats stats, string format, string file, DataOrigin origin, LabConditions conditions, DateTime date)
+	{
+		string game = application.Length > 0 ? application : info.Game;
 		string id = game.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? game.Substring(0, game.Length - 4) : game;
-		conditions.Resolution = string.IsNullOrWhiteSpace(c.Info.Resolution) ? conditions.Resolution : c.Info.Resolution;
-		conditions.Preset = string.IsNullOrWhiteSpace(c.Info.Preset) ? conditions.Preset : c.Info.Preset;
-		conditions.DurationSeconds = c.Stats.DurationSeconds;
+		conditions.Resolution = string.IsNullOrWhiteSpace(info.Resolution) ? conditions.Resolution : info.Resolution;
+		conditions.Preset = string.IsNullOrWhiteSpace(info.Preset) ? conditions.Preset : info.Preset;
+		conditions.DurationSeconds = stats.DurationSeconds;
 		var m = new List<LabMetric>
 		{
-			new LabMetric { Key = "avg", Name = "FPS medi", Unit = "FPS", Value = c.Stats.AverageFps },
-			new LabMetric { Key = "low1", Name = "1% low", Unit = "FPS", Value = c.Stats.OnePercentLowFps }
+			new LabMetric { Key = "avg", Name = "FPS medi", Unit = "FPS", Value = stats.AverageFps },
+			new LabMetric { Key = "low1", Name = "1% low", Unit = "FPS", Value = stats.OnePercentLowFps }
 		};
-		if (c.Stats.PointOnePercentLowFps is double p)
+		if (stats.PointOnePercentLowFps is double p)
 		{
 			m.Add(new LabMetric { Key = "low01", Name = "0,1% low", Unit = "FPS", Value = p });
 		}
-		m.Add(new LabMetric { Key = "ftmed", Name = "Frametime mediano", Unit = "ms", Value = c.Stats.MedianFrameMs, HigherIsBetter = false });
-		m.Add(new LabMetric { Key = "ft99", Name = "Frametime 99° percentile", Unit = "ms", Value = c.Stats.P99FrameMs, HigherIsBetter = false });
+		m.Add(new LabMetric { Key = "ftmed", Name = "Frametime mediano", Unit = "ms", Value = stats.MedianFrameMs, HigherIsBetter = false });
+		m.Add(new LabMetric { Key = "ft99", Name = "Frametime 99° percentile", Unit = "ms", Value = stats.P99FrameMs, HigherIsBetter = false });
 		return new LabRun
 		{
 			Date = date,
 			TestId = "fps:" + id.ToLowerInvariant(),
 			TestName = "FPS: " + (id.Length > 0 ? id : "gioco non indicato"),
-			Method = c.Format,
+			Method = format,
 			Origin = origin,
-			Source = origin == DataOrigin.Measured ? "PresentMon avviato da TurboPC" : c.SourceFile,
+			Source = origin == DataOrigin.Measured ? "PresentMon avviato da TurboPC" : file,
 			Metrics = m,
-			Sensors = sensors,
-			Conditions = conditions,
-			Note = string.Join(" ", c.Warnings)
+			Conditions = conditions
 		};
 	}
+
+	/// <summary>Inizio dell'identificativo delle prove che non stanno nell'archivio del Lab: si vedono ma non si modificano.</summary>
+	public const string HistoryId = "storico:";
+
+	/// <summary>Le registrazioni dei confronti FPS salvati, solo da mostrare. Quelle già presenti nel Lab si saltano.</summary>
+	public static List<LabRun> FromComparisons(IEnumerable<SavedComparison> saved, IReadOnlyList<LabRun> lab)
+	{
+		var list = new List<LabRun>();
+		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		foreach (SavedComparison c in saved)
+		{
+			foreach ((SavedCapture s, string label) in new[] { (c.Before, "prima"), (c.After, "dopo") })
+			{
+				LabRun r = FromStats(s.Application, s.Info, s.Stats, s.Format, s.File, DataOrigin.Imported, new LabConditions(), c.Date);
+				r.Id = HistoryId + "fps:" + c.Date.Ticks + ":" + label;
+				r.Label = label == "dopo" && s.Info.Note.Length > 0 ? s.Info.Note : label;
+				r.Note = "Registrazione di un confronto salvato: condizioni e stato del PC non registrati.";
+				// La stessa registrazione può stare in più confronti, o già nel Lab: i numeri dei fotogrammi la riconoscono.
+				bool known = lab.Any((LabRun l) => l.TestId == r.TestId && SameValues(l, r));
+				if (s.Stats.AverageFps > 0 && !known && seen.Add(r.TestId + "|" + string.Join("|", r.Metrics.Select((LabMetric m) => m.Value))))
+				{
+					list.Add(r);
+				}
+			}
+		}
+		return list;
+	}
+
+	private static bool SameValues(LabRun a, LabRun b) => b.Metrics.All((LabMetric m) => a.Metrics.Any((LabMetric x) => x.Key == m.Key && x.Value == m.Value));
 
 	/// <summary>
 	/// Le prove dello storico precedente (senza condizioni né fotografia), solo da mostrare: si possono guardare ma non danno un giudizio.
@@ -186,15 +223,15 @@ public static class LabService
 			}
 			list.Add(new LabRun
 			{
-				Id = "storico:" + h.Key + ":" + h.Date.Ticks,
+				Id = HistoryId + h.Key + ":" + h.Date.Ticks,
 				Date = h.Date,
 				TestId = test,
 				TestName = BenchMetrics.TestName(test),
 				Method = MethodName,
 				Origin = DataOrigin.Measured,
-				Source = "storico di «Benchmark e salute»",
+				Source = h.Key == BenchStore.ScoreKey ? "calcolato dai test" : "storico delle versioni precedenti",
 				Metrics = m,
-				Note = "Fatta prima del Benchmark Lab: condizioni e stato del PC non registrati."
+				Note = h.Key == BenchStore.ScoreKey ? "Media pesata dell'ultimo risultato di ogni test." : "Fatta prima del Benchmark Lab: condizioni e stato del PC non registrati."
 			});
 		}
 		return list;
@@ -286,6 +323,12 @@ public sealed class LabRunner
 
 	private readonly Func<LabRun, Task<LabRun?>> _save;
 
+	/// <summary>Chiamata appena una prova finisce, prima di salvarla nel Lab (anche se non è riuscita: in quel caso è senza misure).</summary>
+	public Action<string, LabTestResult, BenchConditions>? OnResult { get; init; }
+
+	/// <summary>Perché l'ultima prova non è entrata nel Lab, o null. Il test resta comunque valido.</summary>
+	public string? SaveError { get; private set; }
+
 	/// <summary>Pausa tra una prova e l'altra, perché le temperature non si sommino.</summary>
 	public TimeSpan Pause { get; init; } = TimeSpan.FromSeconds(10);
 
@@ -301,21 +344,21 @@ public sealed class LabRunner
 		BenchMetrics.CpuKey => (Action<string> p, CancellationToken ct) =>
 		{
 			CpuResult r = Benchmark.RunCpu(p, ct);
-			return new LabTestResult(new Dictionary<string, double> { ["single"] = r.Single, ["multi"] = r.Multi }, r.Spread);
+			return new LabTestResult(new Dictionary<string, double> { ["single"] = r.Single, ["multi"] = r.Multi }, r.Spread, Text: BenchText.Cpu(r, HardwareInfo.Cached?.CpuShortName));
 		},
 		BenchMetrics.RamKey => (Action<string> p, CancellationToken ct) =>
 		{
 			RamResult r = Benchmark.RunRam(p, ct);
-			return new LabTestResult(new Dictionary<string, double> { ["read"] = r.ReadGBs, ["write"] = r.WriteGBs, ["copy"] = r.CopyGBs, ["latency"] = r.LatencyNs }, r.Spread);
+			return new LabTestResult(new Dictionary<string, double> { ["read"] = r.ReadGBs, ["write"] = r.WriteGBs, ["copy"] = r.CopyGBs, ["latency"] = r.LatencyNs }, r.Spread, Text: BenchText.Ram(r));
 		},
 		BenchMetrics.GpuKey => (Action<string> p, CancellationToken ct) => Gpu(Benchmark.RunGpus(p, ct)),
 		_ => (Action<string> p, CancellationToken ct) => Disk(Benchmark.RunDisk(key.Substring(BenchMetrics.DiskPrefix.Length), p, ct))
 	};
 
-	public static LabTestResult? Gpu(IEnumerable<GpuResult> list)
+	public static LabTestResult Gpu(IReadOnlyCollection<GpuResult> list)
 	{
 		GpuResult? g = list.Where((GpuResult x) => x.Error == null).OrderByDescending((GpuResult x) => x.Tflops).FirstOrDefault();
-		return g == null ? null : new LabTestResult(new Dictionary<string, double> { ["tflops"] = g.Tflops, ["bandwidth"] = g.BandwidthGBs }, g.Spread, "Scheda provata: " + g.Name);
+		return g == null ? new LabTestResult(new Dictionary<string, double>(), 0, Text: BenchText.Gpus(list)) : new LabTestResult(new Dictionary<string, double> { ["tflops"] = g.Tflops, ["bandwidth"] = g.BandwidthGBs }, g.Spread, "Scheda provata: " + g.Name, BenchText.Gpus(list));
 	}
 
 	public static LabTestResult Disk(DiskBenchResult r) => new LabTestResult(new Dictionary<string, double>
@@ -325,7 +368,7 @@ public sealed class LabRunner
 		["rnd1"] = r.Rnd4kReadIops,
 		["rndq16"] = r.Rnd4kQdReadIops,
 		["rndw"] = r.Rnd4kWriteIops
-	}, r.Spread);
+	}, r.Spread, Text: BenchText.Disk(r));
 
 	/// <summary>Restituisce le prove salvate. Se si annulla, la prova interrotta non viene salvata.</summary>
 	public async Task<List<LabRun>> RunAsync(IReadOnlyList<(string Key, TestBody Body)> tests, int repeats, string label, Action<string> progress, CancellationToken ct)
@@ -360,11 +403,12 @@ public sealed class LabRunner
 				LabTestResult? result;
 				List<SensorStat> sensors;
 				LabConditions lc;
-				using (LabCapture cap = await Task.Run(() => _capture(cond)))
+				// Se i sensori non partono il test si fa lo stesso: mancheranno solo le loro letture.
+				using (LabCapture? cap = await Task.Run(() => TryCapture(cond)))
 				{
 					result = await Task.Run(() => body((string m) => progress(head + m), ct));
-					sensors = cap.Stop();
-					lc = cap.Conditions();
+					sensors = cap?.Stop() ?? new List<SensorStat>();
+					lc = LabCapture.ConditionsOf(cond);
 				}
 				if (ct.IsCancellationRequested)
 				{
@@ -374,14 +418,34 @@ public sealed class LabRunner
 				{
 					continue;
 				}
+				OnResult?.Invoke(key, result, cond);
 				LabRun run = LabService.FromTest(key, result, sensors, lc);
 				run.Label = label;
-				if (await _save(run) is LabRun ok)
+				try
 				{
-					saved.Add(ok);
+					if (await _save(run) is LabRun ok)
+					{
+						saved.Add(ok);
+					}
+				}
+				catch (Exception ex)
+				{
+					SaveError = ex.Message;
 				}
 			}
 		}
 		return saved;
+	}
+
+	private LabCapture? TryCapture(BenchConditions c)
+	{
+		try
+		{
+			return _capture(c);
+		}
+		catch
+		{
+			return null;
+		}
 	}
 }

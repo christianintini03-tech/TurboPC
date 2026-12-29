@@ -281,7 +281,7 @@ public class LabTests
 	{
 		var h = new BenchHistoryEntry { Date = new DateTime(2026, 11, 25), Key = "cpu3", Metrics = { ["single"] = 1000, ["multi"] = 12000 } };
 		var score = new BenchHistoryEntry { Date = h.Date, Key = "score", Metrics = { ["score"] = 1000 } };
-		LabRun r = Assert.Single(LabService.FromHistory(new[] { h, score }, Array.Empty<LabRun>()));
+		LabRun r = LabService.FromHistory(new[] { h, score }, Array.Empty<LabRun>())[0];
 		Assert.False(r.Conditions.Recorded);
 		Assert.Null(r.SnapshotId);
 		// Già presente nel Lab: non si mostra due volte.
@@ -346,6 +346,8 @@ public class LabTests
 		byte[] d = Afterburner(now, (0, 0x80, 50), (uint.MaxValue, 0x80, 61.5f), (uint.MaxValue, 0x100, 88), (0, 0x61, 65));
 		IReadOnlyList<SensorReading> r = AfterburnerSource.Parse(d, now);
 		Assert.Equal(new[] { ("cpu_temp", 61.5), ("cpu_power", 88.0) }, r.Select((SensorReading x) => (x.Key, x.Value)));
+		// Senza la voce del processore intero vale il core più caldo, dichiarato come tale.
+		Assert.Equal(new[] { ("cpu_temp_core", 57.0) }, AfterburnerSource.Parse(Afterburner(now, (0, 0x80, 50), (1, 0x80, 57), (2, 0x80, 300)), now).Select((SensorReading x) => (x.Key, x.Value)));
 		Assert.Empty(AfterburnerSource.Parse(d, now.AddMinutes(5)));
 		Assert.Empty(AfterburnerSource.Parse(new byte[100], now));
 		Assert.Empty(AfterburnerSource.Parse(Afterburner(now, (uint.MaxValue, 0x80, float.MaxValue), (uint.MaxValue, 0x100, 0)), now));

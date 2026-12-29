@@ -14,15 +14,15 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using TurboPC.Core;
 using ExportFile = TurboPC.Core.BenchExportFile;
-using HistoryEntry = TurboPC.Core.BenchHistoryEntry;
 using Metric = TurboPC.Core.BenchMetric;
 using Saved = TurboPC.Core.BenchSaved;
 
 namespace TurboPC.Views;
 
+/// <summary>Scheda «Prove»: avvia i test di TurboPC (una volta o in serie), tiene gli ultimi risultati e il punteggio, confronta con altri PC.</summary>
 public partial class BenchmarkView : UserControl, IPage
 {
-	private const string PageTitle = "Benchmark e salute";
+	private const string PageTitle = "Benchmark Lab";
 
 	public class CompareRow
 	{
@@ -41,7 +41,6 @@ public partial class BenchmarkView : UserControl, IPage
 	private const string CpuKey = BenchMetrics.CpuKey;
 	private const string RamKey = BenchMetrics.RamKey;
 	private const string GpuKey = BenchMetrics.GpuKey;
-	private const string SysDiskKey = BenchMetrics.SysDiskKey;
 
 	private static readonly Metric[] Metrics = BenchMetrics.All;
 
@@ -51,17 +50,20 @@ public partial class BenchmarkView : UserControl, IPage
 
 	private bool _shown;
 
-	private Dictionary<string, Saved> _saved = new Dictionary<string, Saved>();
+	private BenchStore? _store;
 
-	private BenchConditions? _conditions;
+	private BenchStore Store => _store ??= new BenchStore();
 
-	private static string StoreFile => Path.Combine(History.DataDir, "benchmark.json");
+	private Dictionary<string, Saved> _saved => Store.Saved;
 
 	private static string AppVersion => Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "";
 
 	public BenchmarkView()
 	{
 		InitializeComponent();
+		RepeatPick.ItemsSource = new[] { 1, 3, 5 };
+		RepeatPick.SelectedItem = 1;
+		UpdateChoice();
 	}
 
 	public async void OnShown()
@@ -73,20 +75,19 @@ public partial class BenchmarkView : UserControl, IPage
 		_shown = true;
 		try
 		{
-			if (File.Exists(StoreFile))
-			{
-				_saved = JsonSerializer.Deserialize<Dictionary<string, Saved>>(File.ReadAllText(StoreFile)) ?? new Dictionary<string, Saved>();
-			}
+			_ = Store;
 		}
-		catch
+		catch (Exception ex)
 		{
+			_shown = false;
+			StatusLine.Text = "I risultati salvati non si possono leggere adesso: " + ex.Message;
+			StatusLine.Visibility = Visibility.Visible;
+			return;
 		}
 		ShowSaved(CpuKey, CpuResult);
 		ShowSaved(RamKey, RamResult);
 		ShowSaved(GpuKey, GpuResult);
-		LoadHistory();
 		UpdateScore();
-		InitHistoryUi();
 		try
 		{
 			HardwareSpecs h = await HardwareInfo.LoadAsync();
@@ -99,11 +100,17 @@ public partial class BenchmarkView : UserControl, IPage
 		catch
 		{
 		}
-		DiskCombo.SelectionChanged += (object _, SelectionChangedEventArgs _) => ShowSaved(DiskKey, DiskResult);
-		ShowSaved(DiskKey, DiskResult);
+		DiskCombo.SelectionChanged += (object _, SelectionChangedEventArgs _) => ShowDisk();
+		ShowDisk();
 	}
 
-	private string DiskKey => "disk3_" + ((DiskCombo.SelectedItem as string) ?? "").TrimEnd(':');
+	private void ShowDisk()
+	{
+		ShowSaved(DiskKey, DiskResult);
+		DiskCheck.Content = DiskCombo.SelectedItem is string d ? "Disco (" + d + ")" : "Disco";
+	}
+
+	private string DiskKey => BenchMetrics.DiskPrefix + ((DiskCombo.SelectedItem as string) ?? "").TrimEnd(':');
 
 	private void ShowSaved(string key, TextBlock target)
 	{
@@ -117,104 +124,7 @@ public partial class BenchmarkView : UserControl, IPage
 		}
 	}
 
-	private string Compare(string key, double value, bool higherIsBetter = true)
-	{
-		if (!_saved.TryGetValue(key, out var s) || s.Value <= 0)
-		{
-			return "";
-		}
-		double delta = (value - s.Value) / s.Value * 100.0;
-		// Differenze entro la variazione normale delle misure non sono significative.
-		if (Math.Abs(delta) < Math.Max(3, s.Spread * 2))
-		{
-			return "\nRispetto al test del " + s.Date.ToString("dd/MM") + ": praticamente uguale.";
-		}
-		bool better = higherIsBetter ? (delta > 0) : (delta < 0);
-		return $"\nRispetto al test del {s.Date:dd/MM}: {(delta > 0 ? "+" : "")}{delta:0}% ({(better ? "meglio" : "peggio")}).";
-	}
-
-	private static string Reliability(double spread)
-	{
-		if (spread < 3)
-		{
-			return $"\nAffidabilità della misura: ottima (±{spread:0.0}%)";
-		}
-		if (spread < 6)
-		{
-			return $"\nAffidabilità della misura: buona (±{spread:0.0}%)";
-		}
-		return $"\nAffidabilità della misura: bassa (±{spread:0}%): chiudi gli altri programmi e ripeti il test.";
-	}
-
-	private string ConditionsNote()
-	{
-		if (_conditions == null || _conditions.Warnings.Count == 0)
-		{
-			return "";
-		}
-		return "\n⚠ Misurato in condizioni non ideali: " + string.Join(" ", _conditions.Warnings);
-	}
-
-	private void Save(string key, string text, double value, Dictionary<string, double> metrics, double spread)
-	{
-		_saved[key] = new Saved
-		{
-			Text = text,
-			Value = value,
-			Date = DateTime.Now,
-			Metrics = metrics,
-			Spread = spread,
-			Warnings = _conditions?.Warnings.ToList() ?? new List<string>()
-		};
-		try
-		{
-			File.WriteAllText(StoreFile, JsonSerializer.Serialize(_saved));
-		}
-		catch
-		{
-		}
-		AppendHistory(key, metrics);
-	}
-
-	/// <summary>Esegue un test leggendo intanto i sensori, per l'archivio del Benchmark Lab. Se i sensori non partono il test si fa lo stesso.</summary>
-	private async Task<(T Result, List<SensorStat> Sensors, LabConditions Conditions)> MeasureAsync<T>(Func<T> test)
-	{
-		BenchConditions? before = _conditions;
-		using LabCapture? cap = await Task.Run(() =>
-		{
-			try
-			{
-				return LabCapture.Start(before);
-			}
-			catch
-			{
-				return null;
-			}
-		});
-		T result = await Task.Run(test);
-		return (result, cap?.Stop() ?? new List<SensorStat>(), cap?.Conditions() ?? new LabConditions());
-	}
-
-	/// <summary>Aggiunge la prova al Benchmark Lab. Un errore qui non deve far fallire il test.</summary>
-	private async Task AddToLabAsync(string key, LabTestResult? result, List<SensorStat> sensors, LabConditions conditions)
-	{
-		if (result == null)
-		{
-			return;
-		}
-		try
-		{
-			Progress("Salvataggio nel Benchmark Lab…");
-			await LabService.SaveAsync(LabService.FromTest(key, result, sensors, conditions));
-		}
-		catch (Exception ex)
-		{
-			LabNote.Text = "La prova non è stata salvata nel Benchmark Lab: " + ex.Message;
-			LabNote.Visibility = Visibility.Visible;
-		}
-	}
-
-	private void OpenLab_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.Navigate("lab");
+	private void OpenLab_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.Navigate("results");
 
 	private void SetBusy(bool busy)
 	{
@@ -226,9 +136,24 @@ public partial class BenchmarkView : UserControl, IPage
 		RamBtn.IsEnabled = !busy;
 		GpuBtn.IsEnabled = !busy;
 		DiskBtn.IsEnabled = !busy;
+		DiskCombo.IsEnabled = !busy;
+		ChoicePanel.IsEnabled = !busy;
 		ExportBtn.IsEnabled = !busy;
 		CompareBtn.IsEnabled = !busy;
 		CopyBtn.IsEnabled = !busy;
+		if (!busy)
+		{
+			UpdateChoice();
+		}
+	}
+
+	private void Choice_Changed(object sender, RoutedEventArgs e) => UpdateChoice();
+
+	private void UpdateChoice()
+	{
+		int n = new[] { CpuCheck, RamCheck, GpuCheck, DiskCheck }.Count((CheckBox c) => c.IsChecked == true);
+		AllBtn.Content = n == 4 ? "Avvia tutti i test" : "Avvia i test scelti";
+		AllBtn.IsEnabled = n > 0 && !_busy;
 	}
 
 	private void Progress(string msg)
@@ -236,24 +161,42 @@ public partial class BenchmarkView : UserControl, IPage
 		Dispatcher.InvokeAsync(() => StatusText.Text = msg);
 	}
 
-	private async Task RunAsync(Func<CancellationToken, Task> work, bool checkConditions = true)
+	/// <summary>Esegue i test scelti, una volta o in serie. Ogni prova finita entra negli ultimi risultati e nello storico del Lab.</summary>
+	private async Task RunAsync(params string[] keys)
 	{
-		if (_busy)
+		if (_busy || keys.Length == 0)
 		{
 			return;
 		}
 		SetBusy(busy: true);
+		LabNote.Visibility = Visibility.Collapsed;
+		DoneText.Visibility = Visibility.Collapsed;
 		_cts = new CancellationTokenSource();
 		try
 		{
-			if (checkConditions)
+			_ = Store;
+			Progress("Preparazione…");
+			try
 			{
-				StatusText.Text = "Controllo che il PC sia pronto per misure affidabili…";
-				_conditions = await Task.Run(Benchmark.CheckConditions);
-				ConditionsText.Text = (_conditions.Warnings.Count > 0) ? ("⚠ " + string.Join("\n⚠ ", _conditions.Warnings)) : "";
-				ConditionsText.Visibility = (_conditions.Warnings.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+				// Il nome del processore si legge prima: durante le prove non deve girare altro.
+				await HardwareInfo.LoadAsync();
 			}
-			await work(_cts.Token);
+			catch
+			{
+			}
+			int repeats = RepeatPick.SelectedItem is int n ? n : 1;
+			var runner = new LabRunner { OnResult = ShowResult };
+			List<LabRun> done = await runner.RunAsync(keys.Select((string k) => (k, LabRunner.Body(k))).ToList(), repeats, LabelBox.Text.Trim(), Progress, _cts.Token);
+			foreach (LabSeries s in LabSeries.Group(done))
+			{
+				History.Add(PageTitle, s.Last.TestName + ": " + s.MetricsText + (s.Runs.Count > 1 ? " (mediana di " + s.Runs.Count + " prove)" : ""));
+			}
+			if (runner.SaveError != null)
+			{
+				Warn("Una o più prove non sono entrate nello storico: " + runner.SaveError);
+			}
+			DoneText.Text = (_cts.IsCancellationRequested ? "Annullato: la prova interrotta è stata scartata. " : "") + (done.Count == 1 ? "1 prova salvata nello storico." : done.Count + " prove salvate nello storico.");
+			DoneText.Visibility = Visibility.Visible;
 		}
 		catch (Exception ex)
 		{
@@ -261,114 +204,34 @@ public partial class BenchmarkView : UserControl, IPage
 		}
 		finally
 		{
+			_cts.Dispose();
+			_cts = null;
 			SetBusy(busy: false);
 		}
 	}
 
-	private async Task CpuAsync(CancellationToken ct)
+	private void ShowResult(string key, LabTestResult r, BenchConditions conditions)
 	{
-		(CpuResult r, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunCpu(Progress, ct));
-		if (ct.IsCancellationRequested)
-		{
-			return;
-		}
-		string name = "questo processore";
+		ConditionsText.Text = conditions.Warnings.Count > 0 ? "⚠ " + string.Join("\n⚠ ", conditions.Warnings) : "";
+		ConditionsText.Visibility = conditions.Warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+		r = r with { Text = r.Text + BenchText.Conditions(conditions) };
+		TextBlock target = key switch { CpuKey => CpuResult, RamKey => RamResult, GpuKey => GpuResult, _ => DiskResult };
+		target.Text = r.Text + Store.CompareWithLast(key, r);
 		try
 		{
-			name = (await HardwareInfo.LoadAsync()).CpuShortName;
+			Store.Record(key, r, conditions);
 		}
-		catch
+		catch (Exception ex)
 		{
+			Warn("L'ultimo risultato non è stato salvato: " + ex.Message);
 		}
-		string text = $"Processore testato: {name}\nSingle-core: {r.Single:N0} punti ({r.Single / 1000.0 * 100.0:0}% del {Benchmark.CpuRefName})\nMulti-core: {r.Multi:N0} punti ({r.Multi / Benchmark.CpuRefMulti * 100.0:0}% del {Benchmark.CpuRefName}, {r.Threads} thread)\nFascia: {Benchmark.CpuTier(r.Single)}  •  i core insieme rendono {r.Multi / Math.Max(1, r.Single):0.0}× un core solo" + Reliability(r.Spread) + ConditionsNote();
-		string cmp = Compare(CpuKey, r.Single);
-		Save(CpuKey, text, r.Single, new Dictionary<string, double>
-		{
-			["single"] = r.Single,
-			["multi"] = r.Multi
-		}, r.Spread);
-		CpuResult.Text = text + cmp;
-		History.Add(PageTitle, $"Benchmark CPU: {r.Single:N0} single-core, {r.Multi:N0} multi-core");
-		await AddToLabAsync(CpuKey, new LabTestResult(new Dictionary<string, double> { ["single"] = r.Single, ["multi"] = r.Multi }, r.Spread), sensors, conditions);
+		UpdateScore();
 	}
 
-	private async Task RamAsync(CancellationToken ct)
+	private void Warn(string text)
 	{
-		(RamResult r, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunRam(Progress, ct));
-		if (ct.IsCancellationRequested)
-		{
-			return;
-		}
-		string text = $"Lettura: {r.ReadGBs:0.0} GB/s\nScrittura: {r.WriteGBs:0.0} GB/s\nCopia: {r.CopyGBs:0.0} GB/s\nLatenza: {r.LatencyNs:0.0} ns" + Reliability(r.Spread) + ConditionsNote();
-		string cmp = Compare(RamKey, r.ReadGBs);
-		Save(RamKey, text, r.ReadGBs, new Dictionary<string, double>
-		{
-			["read"] = r.ReadGBs,
-			["write"] = r.WriteGBs,
-			["copy"] = r.CopyGBs,
-			["latency"] = r.LatencyNs
-		}, r.Spread);
-		RamResult.Text = text + cmp;
-		History.Add(PageTitle, $"Benchmark RAM: lettura {r.ReadGBs:0.0} GB/s, latenza {r.LatencyNs:0.0} ns");
-		await AddToLabAsync(RamKey, new LabTestResult(new Dictionary<string, double> { ["read"] = r.ReadGBs, ["write"] = r.WriteGBs, ["copy"] = r.CopyGBs, ["latency"] = r.LatencyNs }, r.Spread), sensors, conditions);
-	}
-
-	private async Task GpuAsync(CancellationToken ct)
-	{
-		(List<GpuResult> list, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunGpus(Progress, ct));
-		if (ct.IsCancellationRequested)
-		{
-			return;
-		}
-		string text = (list.Count == 0) ? "Nessuna scheda video trovata." : string.Join("\n\n", list.Select((GpuResult g) => (g.Error != null) ? (g.Name + ": test non riuscito (" + g.Error + ")") : ($"{g.Name}\nCalcolo: {g.Tflops:0.00} TFLOPS  •  memoria video: {g.BandwidthGBs:N0} GB/s" + Reliability(g.Spread))));
-		text += ConditionsNote();
-		GpuResult? main = list.Where((GpuResult g) => g.Error == null).OrderByDescending((GpuResult g) => g.Tflops).FirstOrDefault();
-		double tflops = main?.Tflops ?? 0;
-		string cmp = Compare(GpuKey, tflops);
-		Dictionary<string, double> metrics = new Dictionary<string, double>();
-		if (main != null)
-		{
-			metrics["tflops"] = main.Tflops;
-			metrics["bandwidth"] = main.BandwidthGBs;
-		}
-		Save(GpuKey, text, tflops, metrics, main?.Spread ?? 0);
-		GpuResult.Text = text + cmp;
-		History.Add(PageTitle, $"Benchmark GPU: {tflops:0.00} TFLOPS");
-		await AddToLabAsync(GpuKey, LabRunner.Gpu(list), sensors, conditions);
-	}
-
-	private async Task DiskAsync(CancellationToken ct)
-	{
-		string? letter = (DiskCombo.SelectedItem as string)?.TrimEnd(':');
-		if (string.IsNullOrEmpty(letter))
-		{
-			return;
-		}
-		string key = DiskKey;
-		(DiskBenchResult r, List<SensorStat> sensors, LabConditions conditions) = await MeasureAsync(() => Benchmark.RunDisk(letter, Progress, ct));
-		if (ct.IsCancellationRequested)
-		{
-			return;
-		}
-		string text = $"Sequenziale: lettura {r.SeqReadMBs:N0} MB/s  •  scrittura {r.SeqWriteMBs:N0} MB/s\nCasuale 4K, 1 richiesta: lettura {r.Rnd4kReadMBs:0.0} MB/s ({r.Rnd4kReadIops:N0} IOPS)\nCasuale 4K, 16 richieste: lettura {r.Rnd4kQdReadMBs:N0} MB/s ({r.Rnd4kQdReadIops:N0} IOPS)\nCasuale 4K: scrittura {r.Rnd4kWriteMBs:0.0} MB/s ({r.Rnd4kWriteIops:N0} IOPS)" + Reliability(r.Spread) + ConditionsNote();
-		string cmp = Compare(key, r.SeqReadMBs);
-		Dictionary<string, double> metrics = new Dictionary<string, double>
-		{
-			["seqread"] = r.SeqReadMBs,
-			["seqwrite"] = r.SeqWriteMBs,
-			["rnd1"] = r.Rnd4kReadIops,
-			["rndq16"] = r.Rnd4kQdReadIops,
-			["rndw"] = r.Rnd4kWriteIops
-		};
-		Save(key, text, r.SeqReadMBs, metrics, r.Spread);
-		// Il disco di Windows c'è su ogni PC: è quello usato per il confronto tra PC.
-		if (letter.Equals(SystemInfo.SystemDrive.TrimEnd(':', '\\'), StringComparison.OrdinalIgnoreCase))
-		{
-			Save(SysDiskKey, text, r.SeqReadMBs, new Dictionary<string, double>(metrics), r.Spread);
-		}
-		DiskResult.Text = text + cmp;
-		History.Add(PageTitle, $"Benchmark disco {letter}: lettura {r.SeqReadMBs:N0} MB/s, scrittura {r.SeqWriteMBs:N0} MB/s");
-		await AddToLabAsync(key, LabRunner.Disk(r), sensors, conditions);
+		LabNote.Text = text;
+		LabNote.Visibility = Visibility.Visible;
 	}
 
 	// ---------------- Esporta / confronta ----------------
@@ -732,47 +595,47 @@ public partial class BenchmarkView : UserControl, IPage
 
 	private async void Cpu_Click(object sender, RoutedEventArgs e)
 	{
-		await RunAsync(CpuAsync);
+		await RunAsync(CpuKey);
 	}
 
 	private async void Ram_Click(object sender, RoutedEventArgs e)
 	{
-		await RunAsync(RamAsync);
+		await RunAsync(RamKey);
 	}
 
 	private async void Gpu_Click(object sender, RoutedEventArgs e)
 	{
-		await RunAsync(GpuAsync);
+		await RunAsync(GpuKey);
 	}
 
 	private async void Disk_Click(object sender, RoutedEventArgs e)
 	{
-		await RunAsync(DiskAsync);
+		if (DiskCombo.SelectedItem != null)
+		{
+			await RunAsync(DiskKey);
+		}
 	}
 
 	private async void All_Click(object sender, RoutedEventArgs e)
 	{
-		await RunAsync(async (CancellationToken ct) =>
+		var keys = new List<string>();
+		if (CpuCheck.IsChecked == true)
 		{
-			await CpuAsync(ct);
-			if (!ct.IsCancellationRequested)
-			{
-				await RamAsync(ct);
-			}
-			if (!ct.IsCancellationRequested)
-			{
-				await GpuAsync(ct);
-			}
-			if (!ct.IsCancellationRequested)
-			{
-				string sys = SystemInfo.SystemDrive.TrimEnd('\\');
-				if (DiskCombo.ItemsSource is List<string> letters && letters.Contains(sys, StringComparer.OrdinalIgnoreCase))
-				{
-					DiskCombo.SelectedItem = letters.First((string l) => l.Equals(sys, StringComparison.OrdinalIgnoreCase));
-				}
-				await DiskAsync(ct);
-			}
-		});
+			keys.Add(CpuKey);
+		}
+		if (RamCheck.IsChecked == true)
+		{
+			keys.Add(RamKey);
+		}
+		if (GpuCheck.IsChecked == true)
+		{
+			keys.Add(GpuKey);
+		}
+		if (DiskCheck.IsChecked == true && DiskCombo.SelectedItem != null)
+		{
+			keys.Add(DiskKey);
+		}
+		await RunAsync(keys.ToArray());
 	}
 
 	private void Cancel_Click(object sender, RoutedEventArgs e)
@@ -781,63 +644,7 @@ public partial class BenchmarkView : UserControl, IPage
 		StatusText.Text = "Annullamento…";
 	}
 
-	// ---------------- Punteggio e cronologia ----------------
-
-	private const string ScoreKey = "score";
-
-	private List<HistoryEntry> _history = new List<HistoryEntry>();
-
-	private static string HistoryFile => Path.Combine(History.DataDir, "benchmark-storico.json");
-
-	private void LoadHistory()
-	{
-		try
-		{
-			if (File.Exists(HistoryFile))
-			{
-				_history = JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(HistoryFile)) ?? new List<HistoryEntry>();
-			}
-		}
-		catch
-		{
-			_history = new List<HistoryEntry>();
-		}
-	}
-
-	// Ogni test salvato finisce nello storico; quando ci sono tutti i test anche il punteggio complessivo.
-	private void AppendHistory(string key, Dictionary<string, double> metrics)
-	{
-		if (!Metrics.Any((Metric m) => m.Key == key))
-		{
-			return;
-		}
-		DateTime now = DateTime.Now;
-		_history.Add(new HistoryEntry { Date = now, Key = key, Metrics = new Dictionary<string, double>(metrics) });
-		BenchScoreResult? score = BenchScore.Compute(_saved);
-		if (score != null && score.Missing.Count == 0)
-		{
-			// Un solo punto per sessione di test: se l'ultimo punteggio è di meno di 30 minuti fa, lo aggiorna.
-			HistoryEntry? lastScore = _history.LastOrDefault((HistoryEntry h) => h.Key == ScoreKey);
-			if (lastScore != null && now - lastScore.Date < TimeSpan.FromMinutes(30))
-			{
-				_history.Remove(lastScore);
-			}
-			_history.Add(new HistoryEntry { Date = now, Key = ScoreKey, Metrics = new Dictionary<string, double> { ["score"] = score.Score } });
-		}
-		if (_history.Count > 1000)
-		{
-			_history.RemoveRange(0, _history.Count - 1000);
-		}
-		try
-		{
-			File.WriteAllText(HistoryFile, JsonSerializer.Serialize(_history));
-		}
-		catch
-		{
-		}
-		UpdateScore();
-		RefreshHistoryChart();
-	}
+	// ---------------- Punteggio ----------------
 
 	private void UpdateScore()
 	{
@@ -851,74 +658,4 @@ public partial class BenchmarkView : UserControl, IPage
 		ScoreValue.Text = s.Score.ToString("N0", CultureInfo.CurrentCulture);
 		ScoreNote.Text = (s.Missing.Count > 0) ? ("Parziale: mancano " + string.Join(", ", s.Missing) + ". Fai «Avvia tutti i test» per il punteggio completo.") : "Media pesata di tutti i test: processore 30%, scheda video 30%, dischi 25%, RAM 15%.";
 	}
-
-	private void InitHistoryUi()
-	{
-		List<string> items = new List<string> { "Punteggio complessivo" };
-		items.AddRange(Metrics.Select((Metric m) => m.Label));
-		HistoryMetric.ItemsSource = items;
-		HistoryMetric.SelectedIndex = 0;
-		HistoryMetric.SelectionChanged += (object _, SelectionChangedEventArgs _) => RefreshHistoryChart();
-		HistoryChart.XFormat = (double x) => DateTime.FromOADate(x).ToString("dd/MM", CultureInfo.CurrentCulture);
-		HistoryChart.EmptyText = "Nessun test ancora: lo storico si riempie ogni volta che fai un test";
-		RefreshHistoryChart();
-	}
-
-	private void RefreshHistoryChart()
-	{
-		int idx = HistoryMetric.SelectedIndex;
-		if (idx < 0)
-		{
-			return;
-		}
-		string key;
-		string name;
-		string unit;
-		string format;
-		bool higherBetter = true;
-		if (idx == 0)
-		{
-			key = ScoreKey;
-			name = "score";
-			unit = "punti";
-			format = "N0";
-		}
-		else
-		{
-			Metric m = Metrics[idx - 1];
-			key = m.Key;
-			name = m.Name;
-			unit = m.Unit;
-			format = m.Format;
-			higherBetter = m.HigherBetter;
-		}
-		List<(DateTime Date, double Value)> pts = _history.Where((HistoryEntry h) => h.Key == key && h.Metrics.ContainsKey(name)).Select((HistoryEntry h) => (h.Date, h.Metrics[name])).ToList();
-		ChartSeries series = new ChartSeries { Name = (string)HistoryMetric.SelectedItem, Brush = Palette.Accent, Unit = unit, Format = format };
-		foreach (var p in pts)
-		{
-			series.Points.Add(new Point(p.Date.ToOADate(), p.Value));
-		}
-		HistoryChart.Series.Clear();
-		HistoryChart.Series.Add(series);
-		HistoryChart.YFormat = format;
-		HistoryChart.Refresh();
-		if (pts.Count == 0)
-		{
-			HistoryInfo.Text = "";
-		}
-		else if (pts.Count == 1)
-		{
-			HistoryInfo.Text = $"Un solo test, del {pts[0].Date:dd/MM/yyyy}. Ripeti i test nel tempo (ad esempio dopo aggiornamenti o pulizie) per vedere l'andamento.";
-		}
-		else
-		{
-			double first = pts[0].Value;
-			double last = pts[^1].Value;
-			double pct = (first > 0) ? ((last - first) / first * 100) : 0;
-			bool better = higherBetter ? (pct > 0) : (pct < 0);
-			string trend = (Math.Abs(pct) < 3) ? "stabile" : ($"{(pct > 0 ? "+" : "")}{pct:0}% ({(better ? "migliorato" : "peggiorato")})");
-			HistoryInfo.Text = $"{pts.Count} test dal {pts[0].Date:dd/MM/yyyy} al {pts[^1].Date:dd/MM/yyyy}: dal primo all'ultimo {trend}.";
-		}
-	}
 }
-

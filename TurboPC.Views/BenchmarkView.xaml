@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<UserControl x:Class="TurboPC.Views.BenchmarkView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:TurboPC.Views">
+<UserControl x:Class="TurboPC.Views.BenchmarkView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <UserControl.Resources>
     <Style x:Key="BenchCard" TargetType="Border" BasedOn="{StaticResource Card}">
       <Setter Property="Margin" Value="6" />
@@ -33,12 +33,28 @@
               <Run Text="chiudi giochi e programmi pesanti, così i risultati sono affidabili. Durante i test il PC lavora al massimo per alcuni secondi e le ventole possono accelerare: è normale. Il test dei dischi scrive un file temporaneo di 1 GB che viene subito eliminato. Ogni misura viene ripetuta più volte e si tiene il valore centrale, così i risultati sono confrontabili tra PC diversi." />
             </TextBlock>
             <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" TextWrapping="Wrap">
-              <Run Text="Ogni prova finisce anche nel " /><Hyperlink Click="OpenLab_Click" Foreground="{DynamicResource AccentBrush}">Benchmark Lab</Hyperlink><Run Text=", con sensori e stato del PC: lì puoi ripeterla in serie e confrontare prima e dopo." />
+              <Run Text="Ogni prova viene salvata con sensori, condizioni e stato del PC in " /><Hyperlink Click="OpenLab_Click" Foreground="{DynamicResource AccentBrush}">Storico e confronto</Hyperlink><Run Text=". Per sapere se una modifica ha aiutato davvero fai 3 prove prima e 3 dopo, con un'etichetta diversa." />
             </TextBlock>
             <TextBlock Name="LabNote" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
             <TextBlock Name="ConditionsText" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
+            <StackPanel Name="ChoicePanel" Margin="0,12,0,0">
+              <WrapPanel>
+                <CheckBox Name="CpuCheck" Content="Processore" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" />
+                <CheckBox Name="RamCheck" Content="RAM" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" />
+                <CheckBox Name="GpuCheck" Content="Scheda video" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" />
+                <CheckBox Name="DiskCheck" Content="Disco" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" ToolTip="Il disco scelto nel riquadro «Dischi» qui sotto" />
+              </WrapPanel>
+              <WrapPanel Margin="0,6,0,0">
+                <TextBlock Text="Prove per ogni test" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox Name="RepeatPick" AutomationProperties.Name="Numero di prove per ogni test" MinWidth="70" Margin="0,2,18,2" VerticalAlignment="Center" />
+                <TextBlock Text="Etichetta (facoltativa)" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Name="LabelBox" Padding="8,5" Width="240" Margin="0,2,0,2" AutomationProperties.Name="Etichetta delle prove" MaxLength="80" ToolTip="Per esempio: prima del driver nuovo" />
+              </WrapPanel>
+              <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Text="Numero di prove ed etichetta valgono anche per i pulsanti «Avvia» dei singoli test. Tra una prova e l'altra TurboPC aspetta 10 secondi." />
+            </StackPanel>
+            <TextBlock Name="DoneText" Margin="0,10,0,0" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}" Visibility="Collapsed" />
             <StackPanel Name="BusyPanel" Margin="0,10,0,0" Visibility="Collapsed">
-              <TextBlock Name="StatusText" FontWeight="SemiBold" />
+              <TextBlock Name="StatusText" FontWeight="SemiBold" TextWrapping="Wrap" />
               <ProgressBar IsIndeterminate="True" Height="4" Margin="0,8,0,0" />
             </StackPanel>
           </StackPanel>
@@ -146,23 +162,6 @@
           </StackPanel>
         </Border>
       </UniformGrid>
-      <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,10,0,0">
-        <StackPanel>
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-              <TextBlock Text="Andamento nel tempo" Style="{StaticResource H2}" />
-              <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" TextWrapping="Wrap" Text="Ogni test viene salvato: così vedi se il PC peggiora (polvere, calore, disco pieno) o migliora dopo aggiornamenti e ottimizzazioni." />
-            </StackPanel>
-            <ComboBox Name="HistoryMetric" Grid.Column="1" MinWidth="260" VerticalAlignment="Center" />
-          </Grid>
-          <local:LineChart x:Name="HistoryChart" Height="200" Margin="0,10,0,0" />
-          <TextBlock Name="HistoryInfo" Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
 
     </StackPanel>
   </ScrollViewer>

@@ -37,7 +37,7 @@ public sealed class LabComparison
 	/// <summary>Sotto questa variazione due prove sono considerate uguali anche se le misure sembrano molto stabili.</summary>
 	public const double MinNoisePercent = 3.0;
 
-	/// <summary>Oltre questo carico degli altri programmi il risultato è disturbato (stessa soglia di «Benchmark e salute»).</summary>
+	/// <summary>Oltre questo carico degli altri programmi il risultato è disturbato (stessa soglia degli avvisi delle prove).</summary>
 	public const double BusyCpuPercent = 12.0;
 
 	/// <summary>Con meno prove per gruppo il risultato è provvisorio.</summary>

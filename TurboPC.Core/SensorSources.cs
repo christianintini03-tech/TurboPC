@@ -79,9 +79,8 @@ public sealed class AfterburnerSource : ISensorSource
 		try
 		{
 			using MemoryMappedFile mmf = MemoryMappedFile.OpenExisting("MAHMSharedMemory", MemoryMappedFileRights.Read);
-			using MemoryMappedViewStream v = mmf.CreateViewStream(0, 0, MemoryMappedFileAccess.Read);
-			using var r = new BinaryReader(v);
-			return Parse(r.ReadBytes((int)Math.Min(v.Length, 4 << 20)), DateTimeOffset.UtcNow);
+			using MemoryMappedViewAccessor v = mmf.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+			return Parse(v.ReadUInt32, v.Capacity, DateTimeOffset.UtcNow);
 		}
 		catch
 		{
@@ -89,34 +88,51 @@ public sealed class AfterburnerSource : ISensorSource
 		}
 	}
 
-	/// <summary>Legge la struttura di Afterburner (versione 2). Separata dalla memoria condivisa per poterla provare.</summary>
-	public static IReadOnlyList<SensorReading> Parse(byte[] d, DateTimeOffset now)
+	public static IReadOnlyList<SensorReading> Parse(byte[] d, DateTimeOffset now) => Parse((long o) => BitConverter.ToUInt32(d, (int)o), d.Length, now);
+
+	/// <summary>
+	/// Legge la struttura di Afterburner (versione 2), solo i numeri che servono e senza copiarla: si fa ogni pochi secondi.
+	/// Se manca la temperatura di tutto il processore si usa il core più caldo, con un nome e una chiave diversi.
+	/// </summary>
+	private static IReadOnlyList<SensorReading> Parse(Func<long, uint> at4, long length, DateTimeOffset now)
 	{
 		var list = new List<SensorReading>();
-		if (d.Length < 32 || BitConverter.ToUInt32(d, 0) != Signature)
+		if (length < 32 || at4(0) != Signature)
 		{
 			return list;
 		}
-		uint header = BitConverter.ToUInt32(d, 8);
-		uint count = BitConverter.ToUInt32(d, 12);
-		uint size = BitConverter.ToUInt32(d, 16);
-		DateTimeOffset at = DateTimeOffset.FromUnixTimeSeconds(BitConverter.ToUInt32(d, 20));
+		uint header = at4(8);
+		uint count = at4(12);
+		uint size = at4(16);
+		DateTimeOffset at = DateTimeOffset.FromUnixTimeSeconds(at4(20));
 		if (count == 0 || count > 1024 || size < 1324 || size > 65536 || (now - at).Duration() > MaxAge)
 		{
 			return list;
 		}
+		float? hottest = null;
 		for (uint i = 0; i < count; i++)
 		{
 			long o = header + (long)i * size;
-			if (o + 1324 > d.Length)
+			if (o + 1324 > length)
 			{
 				break;
 			}
-			float value = BitConverter.ToSingle(d, (int)o + 1300);
-			uint device = BitConverter.ToUInt32(d, (int)o + 1316);
-			uint id = BitConverter.ToUInt32(d, (int)o + 1320);
-			if (device != Package || !float.IsFinite(value))
+			uint id = at4(o + 1320);
+			if (id != CpuTemperature && id != CpuPower)
 			{
+				continue;
+			}
+			float value = BitConverter.UInt32BitsToSingle(at4(o + 1300));
+			if (!float.IsFinite(value))
+			{
+				continue;
+			}
+			if (at4(o + 1316) != Package)
+			{
+				if (id == CpuTemperature && value > 5 && value < 125)
+				{
+					hottest = Math.Max(hottest ?? 0, value);
+				}
 				continue;
 			}
 			if (id == CpuTemperature && value > 5 && value < 125)
@@ -127,6 +143,10 @@ public sealed class AfterburnerSource : ISensorSource
 			{
 				list.Add(new SensorReading("cpu_power", "Consumo CPU (dichiarato dal processore)", "W", Source, value));
 			}
+		}
+		if (hottest is float h && !list.Any((SensorReading r) => r.Key == "cpu_temp"))
+		{
+			list.Insert(0, new SensorReading("cpu_temp_core", "Temperatura CPU (core più caldo)", "°C", Source, h));
 		}
 		return list;
 	}
@@ -363,7 +383,7 @@ public sealed class SensorHub : IDisposable
 		var list = new List<(string, string)>();
 		bool Has(string k) => got.Any((SensorReading r) => r.Key == k);
 		bool HasEnd(string k) => got.Any((SensorReading r) => r.Key.StartsWith("gpu", StringComparison.Ordinal) && r.Key.EndsWith(k, StringComparison.Ordinal));
-		if (!Has("cpu_temp"))
+		if (!Has("cpu_temp") && !Has("cpu_temp_core"))
 		{
 			list.Add(("Temperatura CPU", "Windows non la fornisce: apri MSI Afterburner (con il monitoraggio della CPU acceso) e TurboPC la legge da lì"));
 		}

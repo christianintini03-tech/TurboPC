@@ -274,6 +274,9 @@ public static class HardwareInfo
 {
 	private static HardwareSpecs? _cache;
 
+	/// <summary>L'ultima lettura, se c'è già stata: non avvia niente.</summary>
+	public static HardwareSpecs? Cached => _cache;
+
 	public static async Task<HardwareSpecs> LoadAsync(bool refresh = false)
 	{
 		if (_cache != null && !refresh)

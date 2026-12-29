@@ -17,7 +17,7 @@ public sealed record MetricRow(string Name, string Before, string After, string 
 public sealed record SavedRow(string Title, string Detail);
 
 /// <summary>
-/// Pagina «Confronto FPS»: TurboPC registra il gioco con PresentMon (scaricato dall'utente, avviato solo con «Registra»),
+/// Scheda «FPS dei giochi»: TurboPC registra il gioco con PresentMon (scaricato dall'utente, avviato solo con «Registra»),
 /// poi confronta da solo «prima» e «dopo». Si possono ancora usare file CSV registrati a mano.
 /// </summary>
 public partial class FpsCompareView : UserControl, IPage
@@ -40,6 +40,9 @@ public partial class FpsCompareView : UserControl, IPage
 
 	/// <summary>Le due registrazioni dell'ultimo confronto salvato: se non cambiano, il salvataggio aggiorna quello invece di aggiungerne uno.</summary>
 	private (FrameCapture? Before, FrameCapture? After) _savedPair;
+
+	/// <summary>Le registrazioni di questa sessione già nello storico: se si correggono risoluzione o preset si aggiornano anche lì.</summary>
+	private readonly Dictionary<FrameCapture, LabRun> _labRuns = new Dictionary<FrameCapture, LabRun>();
 
 	public FpsCompareView()
 	{
@@ -301,7 +304,7 @@ public partial class FpsCompareView : UserControl, IPage
 			(before ? BeforePanel : AfterPanel).Show(result.Capture);
 			SetStatus("Registrazione «" + label + "» pronta: " + s.AverageFps.ToString("0", It) + " FPS medi, 1% low " + s.OnePercentLowFps.ToString("0", It) + " FPS. "
 				+ (AfterPanel.Capture == null ? "Ora fai la modifica (una sola), poi premi «Registra dopo»." : BeforePanel.Capture == null ? "Ora premi «Registra prima»." : "Il risultato è qui sotto."), "OkBrush");
-			await AddToLabAsync(result.Capture, readings, conditions, label);
+			await AddToLabAsync(result.Capture, readings, conditions, before);
 		}
 		else
 		{
@@ -311,23 +314,58 @@ public partial class FpsCompareView : UserControl, IPage
 	}
 
 	/// <summary>Aggiunge la registrazione al Benchmark Lab, con i sensori letti nello stesso momento.</summary>
-	private async Task AddToLabAsync(FrameCapture capture, List<SensorStat> readings, LabConditions? conditions, string label)
+	private async Task AddToLabAsync(FrameCapture capture, List<SensorStat> readings, LabConditions? conditions, bool before)
 	{
 		try
 		{
+			capture.Info = Info(before);
 			LabConditions c = conditions ?? new LabConditions();
 			// Qui la CPU è occupata dal gioco: non è un disturbo da segnalare.
 			c.CpuLoadBefore = null;
 			LabRun run = LabService.FromFrames(capture, DataOrigin.Measured, readings, c, DateTime.Now);
-			run.Label = label;
-			await LabService.SaveAsync(run);
-			LabNote.Text = "Salvata anche nel Benchmark Lab" + (readings.Count > 0 ? ", con i sensori letti durante la registrazione." : ".") + " Lì puoi indicare risoluzione e preset grafico, e confrontare più registrazioni.";
+			run.Label = before ? "prima" : NoteBox.Text.Trim().Length > 0 ? NoteBox.Text.Trim() : "dopo";
+			if (await LabService.SaveAsync(run) != null)
+			{
+				_labRuns[capture] = run;
+			}
+			LabNote.Text = "Salvata anche in «Storico e confronto»" + (readings.Count > 0 ? ", con i sensori letti durante la registrazione." : ".") + " Risoluzione e preset grafico sono quelli scritti nei dettagli qui sotto: se li correggi e premi «Confronta di nuovo» si aggiornano anche lì.";
 		}
 		catch (Exception ex)
 		{
-			LabNote.Text = "Non sono riuscito a salvarla nel Benchmark Lab: " + ex.Message;
+			LabNote.Text = "Non sono riuscito a salvarla in «Storico e confronto»: " + ex.Message;
 		}
 		LabNote.Visibility = Visibility.Visible;
+	}
+
+	/// <summary>Riporta nello storico i dettagli corretti a mano dopo la registrazione.</summary>
+	private async Task UpdateLabAsync(params FrameCapture[] captures)
+	{
+		foreach (FrameCapture c in captures)
+		{
+			if (!_labRuns.TryGetValue(c, out LabRun? run))
+			{
+				continue;
+			}
+			string? resolution = c.Info.Resolution.Length > 0 ? c.Info.Resolution : null;
+			string? preset = c.Info.Preset.Length > 0 ? c.Info.Preset : null;
+			string label = c.Info.Note.Length > 0 ? c.Info.Note : run.Label;
+			if (run.Conditions.Resolution == resolution && run.Conditions.Preset == preset && run.Label == label)
+			{
+				continue;
+			}
+			run.Conditions.Resolution = resolution;
+			run.Conditions.Preset = preset;
+			run.Label = label;
+			try
+			{
+				await Task.Run(() => LabService.Store.Update(run));
+			}
+			catch (Exception ex)
+			{
+				LabNote.Text = "Dettagli non aggiornati in «Storico e confronto»: " + ex.Message;
+				LabNote.Visibility = Visibility.Visible;
+			}
+		}
 	}
 
 	private void SetStatus(string text, string brush)
@@ -469,6 +507,7 @@ public partial class FpsCompareView : UserControl, IPage
 		{
 		}
 		ShowHistory(_store.Load());
+		_ = UpdateLabAsync(b, a);
 		ResultCard.BringIntoView();
 	}
 

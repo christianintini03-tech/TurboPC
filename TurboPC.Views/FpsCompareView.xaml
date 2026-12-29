@@ -23,7 +23,7 @@
   </UserControl.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="32,28,32,24">
-      <TextBlock Text="Confronto FPS" Style="{StaticResource H1}" />
+      <TextBlock Text="FPS dei giochi" Style="{StaticResource H1}" />
       <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Scopri se una modifica fa andare davvero meglio un gioco. Registri il gioco prima e dopo la modifica, TurboPC confronta i numeri e ti dice se è cambiato qualcosa." />
 
       <!-- Come funziona -->

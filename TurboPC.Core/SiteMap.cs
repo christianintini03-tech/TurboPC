@@ -44,7 +44,8 @@ public static class SiteMap
 
 		new SitePage("bench", "Prove", "\uEC4A", "lab", "benchmark e salute test velocità punteggio confronto altri pc esporta"),
 		new SitePage("fps", "FPS dei giochi", "\uE9D2", "lab", "confronto fps presentmon frametime 1% low registra partita csv"),
-		new SitePage("results", "Storico e confronto", "\uE9D5", "lab", "benchmark lab prove ripetute confronto prima dopo snapshot fotografia importa cinebench crystaldiskmark presentmon frametime andamento nel tempo"),
+		new SitePage("results", "Storico e confronto", "\uE9D5", "lab", "benchmark lab prove ripetute confronto prima dopo importa cinebench crystaldiskmark presentmon frametime andamento nel tempo punteggio"),
+		new SitePage("snapshots", "Fotografie del PC", "\uE722", "lab", "snapshot stato del pc cosa è cambiato versioni driver windows prima dopo aggiornamento"),
 		new SitePage("stress", "Stress test", "\uE945", "lab", "temperatura stabilità alimentatore surriscaldamento"),
 
 		new SitePage("hardware", "Hardware e sensori", "\uE977", "pc", "gestione pc inventario hardware versioni bios sensori temperature consumi rapporto"),

@@ -17,7 +17,7 @@ public sealed class LabSeries
 	public string Key => Last.Session.Length > 0 ? Last.Session : Last.Id;
 
 	/// <summary>Le prove dello storico precedente non stanno nell'archivio del Lab: si vedono ma non si modificano.</summary>
-	public bool ReadOnly => Last.Id.StartsWith("storico:", StringComparison.Ordinal);
+	public bool ReadOnly => Last.Id.StartsWith(LabService.HistoryId, StringComparison.Ordinal);
 
 	private LabSeries(IReadOnlyList<LabRun> runs)
 	{

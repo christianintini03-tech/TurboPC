@@ -11,42 +11,24 @@
   </UserControl.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="32,28,32,24">
-      <TextBlock Text="Benchmark Lab" Style="{StaticResource H1}" />
-      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Prove ripetute con le condizioni registrate, per sapere se un aggiornamento o una modifica ha cambiato davvero qualcosa. Ogni risultato dice da dove viene; se due prove non si possono confrontare, TurboPC lo dice invece di dare un giudizio." />
+      <TextBlock Text="Storico e confronto" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,16" TextWrapping="Wrap" Text="Tutte le prove in un posto solo: test di TurboPC, FPS dei giochi, punteggio e risultati di altri programmi. Ogni risultato dice da dove viene; se due prove non si possono confrontare, TurboPC lo dice invece di dare un giudizio." />
 
-      <!-- Nuova serie -->
-      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,18">
+      <!-- Importazione -->
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14,20,14">
         <StackPanel>
-          <TextBlock Text="Nuova serie di prove" Style="{StaticResource H2}" />
-          <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Text="Usa i test di «Benchmark e salute». Chiudi giochi e programmi pesanti, non usare il PC durante le prove e fai almeno 3 prove prima e 3 dopo la modifica." />
-          <WrapPanel Margin="0,12,0,0">
-            <CheckBox Name="CpuCheck" Content="Processore" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" />
-            <CheckBox Name="RamCheck" Content="RAM" Margin="0,4,18,4" VerticalAlignment="Center" />
-            <CheckBox Name="GpuCheck" Content="Scheda video" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" />
-            <CheckBox Name="DiskCheck" Content="Disco" Margin="0,4,8,4" VerticalAlignment="Center" />
-            <ComboBox Name="DiskPick" AutomationProperties.Name="Disco da provare" MinWidth="80" Margin="0,0,18,0" VerticalAlignment="Center" />
-            <TextBlock Text="Prove per ogni test" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <ComboBox Name="RepeatPick" AutomationProperties.Name="Numero di prove" MinWidth="70" VerticalAlignment="Center" />
-          </WrapPanel>
-          <Grid Margin="0,10,0,0" MaxWidth="560" HorizontalAlignment="Left">
+          <Grid>
             <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="340" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Etichetta (facoltativa)" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <TextBox Grid.Column="1" Name="LabelBox" Padding="8,5" AutomationProperties.Name="Etichetta della serie" MaxLength="80" ToolTip="Per esempio: prima del driver nuovo" />
+            <TextBlock Style="{StaticResource Sub}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" Text="Le prove nuove si fanno in «Prove» e «FPS dei giochi». Hai già risultati di altri programmi? Importali." />
+            <Button Grid.Column="1" Name="ImportBtn" Style="{StaticResource Ghost}" Padding="14,7" Content="Importa risultati…" Click="Import_Click" />
           </Grid>
-          <WrapPanel Margin="0,14,0,0">
-            <Button Name="StartBtn" Style="{StaticResource Primary}" Padding="16,7" Margin="0,0,8,6" Content="Avvia le prove" Click="Start_Click" />
-            <Button Name="CancelBtn" Style="{StaticResource Ghost}" Padding="14,7" Margin="0,0,8,6" Content="Annulla" Visibility="Collapsed" Click="Cancel_Click" />
-            <Button Name="FpsBtn" Style="{StaticResource Ghost}" Padding="14,7" Margin="0,0,8,6" Content="Registra gli FPS di un gioco" Click="Fps_Click" />
-            <Button Name="ImportBtn" Style="{StaticResource Ghost}" Padding="14,7" Margin="0,0,8,6" Content="Importa risultati…" Click="Import_Click" />
-          </WrapPanel>
-          <ProgressBar Name="Busy" Height="4" IsIndeterminate="True" Margin="0,4,0,0" Visibility="Collapsed" />
           <TextBlock Name="RunStatus" Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" />
           <Expander Margin="0,8,0,0" Header="Risultati di altri programmi: cosa si può importare o scrivere a mano">
             <StackPanel Margin="4,4,0,4">
-              <TextBlock Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" Text="«Importa risultati» legge: i file .json esportati da «Benchmark e salute», i CSV di PresentMon, OCAT e FrameView, il testo salvato da CrystalDiskMark 7 o successivo e un CSV generico. I risultati importati o scritti a mano restano segnati come tali e non entrano nel punteggio di TurboPC." />
+              <TextBlock Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" Text="«Importa risultati» legge: i file .json esportati da «Prove», i CSV di PresentMon, OCAT e FrameView, il testo salvato da CrystalDiskMark 7 o successivo e un CSV generico. I risultati importati o scritti a mano restano segnati come tali e non entrano nel punteggio di TurboPC." />
               <Button HorizontalAlignment="Left" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,8,0,0" Content="Copia un esempio del CSV generico" Click="CsvExample_Click" />
               <TextBlock Text="Scrivi a mano un risultato" FontWeight="SemiBold" Margin="0,14,0,6" />
               <Grid MaxWidth="720" HorizontalAlignment="Left">
@@ -89,10 +71,10 @@
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Storico e confronto" Style="{StaticResource H2}" VerticalAlignment="Center" />
+            <TextBlock Text="Quale test vuoi vedere?" Style="{StaticResource H2}" VerticalAlignment="Center" />
             <ComboBox Grid.Column="1" Name="TestPick" AutomationProperties.Name="Test da vedere" MinWidth="280" SelectionChanged="Test_Changed" />
           </Grid>
-          <TextBlock Name="EmptyText" Style="{StaticResource Sub}" Margin="0,10,0,0" TextWrapping="Wrap" Text="Ancora nessuna prova: avvia una serie qui sopra o importa dei risultati." />
+          <TextBlock Name="EmptyText" Style="{StaticResource Sub}" Margin="0,10,0,0" TextWrapping="Wrap" Text="Ancora nessuna prova: avvia un test in «Prove», registra un gioco in «FPS dei giochi» o importa dei risultati." />
           <StackPanel Name="TestPanel" Visibility="Collapsed">
             <Grid Margin="0,12,0,0">
               <Grid.ColumnDefinitions>
@@ -103,6 +85,7 @@
               <ComboBox Grid.Column="1" Name="MetricPick" AutomationProperties.Name="Misura del grafico" MinWidth="220" SelectionChanged="Metric_Changed" />
             </Grid>
             <local:LineChart x:Name="Chart" Height="170" Margin="0,8,0,0" />
+            <TextBlock Name="TrendText" Margin="0,6,0,0" TextWrapping="Wrap" />
 
             <Grid Name="ComparePanel" Margin="0,14,0,0">
               <Grid.ColumnDefinitions>
@@ -202,51 +185,6 @@
         </StackPanel>
       </Border>
 
-      <!-- Fotografie -->
-      <Border Style="{StaticResource Card}" Padding="20,16,20,18">
-        <StackPanel>
-          <TextBlock Text="Fotografie del PC" Style="{StaticResource H2}" />
-          <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Text="Hardware, BIOS, versione di Windows, driver e impostazioni che contano per le prestazioni. TurboPC ne scatta una con ogni prova e, quando aggiorni Windows o i driver da «Driver e aggiornamenti», una prima e una dopo. Restano solo su questo PC e non contengono numeri di serie." />
-          <WrapPanel Margin="0,10,0,0">
-            <TextBlock Text="Etichetta (facoltativa)" VerticalAlignment="Center" Margin="0,0,10,6" />
-            <TextBox Name="SnapLabel" Padding="8,5" AutomationProperties.Name="Etichetta della fotografia" Width="280" MaxLength="80" Margin="0,0,8,6" ToolTip="Etichetta, per esempio: prima dell'aggiornamento" />
-            <Button Name="SnapBtn" Style="{StaticResource Ghost}" Padding="14,6" Margin="0,0,0,6" Content="Scatta una fotografia adesso" Click="Snap_Click" />
-          </WrapPanel>
-          <TextBlock Name="SnapStatus" Style="{StaticResource Sub}" TextWrapping="Wrap" />
-          <Grid Name="SnapGrid" Margin="0,8,0,0" Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="14" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Name="SnapFromPanel">
-              <TextBlock Text="Da" Style="{StaticResource Head}" />
-              <ComboBox Name="SnapFrom" AutomationProperties.Name="Fotografia di partenza" SelectionChanged="SnapPick_Changed" />
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Text="A" Style="{StaticResource Head}" />
-              <ComboBox Name="SnapTo" AutomationProperties.Name="Fotografia di arrivo" SelectionChanged="SnapPick_Changed" />
-            </StackPanel>
-          </Grid>
-          <ItemsControl Name="SnapChanges" ItemTemplate="{StaticResource Bullet}" Margin="0,6,0,0" />
-          <Expander Name="SnapDetails" Margin="0,8,0,0" Header="Cosa c'è nella fotografia di arrivo" Visibility="Collapsed">
-            <ItemsControl Name="SnapFacts" Margin="4,4,0,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Grid Margin="0,2,0,2">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="300" />
-                      <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource SubBrush}" TextWrapping="Wrap" Margin="0,0,10,0" />
-                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Expander>
-        </StackPanel>
-      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

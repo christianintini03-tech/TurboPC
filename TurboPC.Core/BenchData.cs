@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
 
 namespace TurboPC.Core;
 
@@ -65,6 +63,9 @@ public static class BenchMetrics
 
 	public const string DiskPrefix = "disk3_";
 
+	/// <summary>Il punteggio complessivo: si calcola dagli altri test, non è un test a sé.</summary>
+	public static readonly BenchMetric Score = new BenchMetric(BenchStore.ScoreKey, BenchStore.ScoreKey, "Punteggio complessivo", "punti", true, "N0");
+
 	public static readonly BenchMetric[] All =
 	{
 		new BenchMetric(CpuKey, "single", "CPU single-core", "punti", true, "N0"),
@@ -85,6 +86,10 @@ public static class BenchMetrics
 	/// <summary>Le misure di un test; quelle di un disco qualsiasi hanno gli stessi nomi del disco di Windows.</summary>
 	public static BenchMetric? Find(string key, string name)
 	{
+		if (key == Score.Key)
+		{
+			return name == Score.Name ? Score : null;
+		}
 		string k = key.StartsWith(DiskPrefix, StringComparison.Ordinal) ? SysDiskKey : key;
 		return All.FirstOrDefault((BenchMetric m) => m.Key == k && m.Name == name);
 	}
@@ -96,28 +101,10 @@ public static class BenchMetrics
 		RamKey => "RAM",
 		GpuKey => "Scheda video",
 		SysDiskKey => "Disco di Windows",
+		BenchStore.ScoreKey => "Punteggio complessivo",
 		_ when key.StartsWith(DiskPrefix, StringComparison.Ordinal) => "Disco " + key.Substring(DiskPrefix.Length) + ":",
 		_ => key
 	};
-}
-
-/// <summary>Legge lo storico dei benchmark scritto dalla pagina «Benchmark e salute» (sola lettura).</summary>
-public static class BenchHistoryFile
-{
-	public static string DefaultPath => Path.Combine(History.DataDir, "benchmark-storico.json");
-
-	public static List<BenchHistoryEntry> Load(string? file = null)
-	{
-		try
-		{
-			string f = file ?? DefaultPath;
-			return File.Exists(f) ? JsonSerializer.Deserialize<List<BenchHistoryEntry>>(File.ReadAllText(f)) ?? new List<BenchHistoryEntry>() : new List<BenchHistoryEntry>();
-		}
-		catch
-		{
-			return new List<BenchHistoryEntry>();
-		}
-	}
 }
 
 public record BenchScoreResult(double Score, List<string> Missing);
