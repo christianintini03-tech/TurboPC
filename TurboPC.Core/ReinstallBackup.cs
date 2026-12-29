@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
@@ -267,8 +268,35 @@ public static class ReinstallBackup
 	}
 
 	/// <summary>Avvia la reinstallazione da una cartella di backup in una finestra visibile.</summary>
+	/// <summary>
+	/// L'elenco senza Sunshine e Moonlight, da usare se sul PC ci sono già: «winget import» li aggiornerebbe.
+	/// Null se nell'elenco non ci sono.
+	/// </summary>
+	public static string? WithoutStreaming(string json)
+	{
+		JsonNode? root = JsonNode.Parse(json);
+		int removed = 0;
+		foreach (JsonNode? src in root?["Sources"] as JsonArray ?? new JsonArray())
+		{
+			if (src?["Packages"] is JsonArray pkgs)
+			{
+				foreach (JsonNode? p in pkgs.Where((JsonNode? p) => StreamingApps.Is((string?)p?["PackageIdentifier"])).ToList())
+				{
+					pkgs.Remove(p);
+					removed++;
+				}
+			}
+		}
+		return removed == 0 ? null : root!.ToJsonString();
+	}
+
 	public static void RunImport(string jsonPath)
 	{
+		if (WithoutStreaming(File.ReadAllText(jsonPath)) is string filtered && AppManager.Load().Any((InstalledApp a) => !a.CanUninstall))
+		{
+			jsonPath = Path.Combine(Path.GetTempPath(), "turbopc-reinstalla.json");
+			File.WriteAllText(jsonPath, filtered);
+		}
 		string args = "/k winget import -i \"" + jsonPath + "\" --ignore-unavailable --ignore-versions --accept-package-agreements --accept-source-agreements";
 		Process.Start(new ProcessStartInfo("cmd.exe", args)
 		{

@@ -19,6 +19,11 @@ public class StartupItem : INotifyPropertyChanged
 
 	public string ApprovedName { get; init; } = "";
 
+	/// <summary>Falso per le voci che TurboPC non tocca mai.</summary>
+	public bool CanChange => !StreamingApps.Is(Name, Command, ApprovedName);
+
+	public string? LockReason => CanChange ? null : StreamingApps.Reason;
+
 	public bool IsEnabled
 	{
 		get

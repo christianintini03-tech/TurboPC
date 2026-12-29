@@ -90,6 +90,9 @@ public class FolderReport
 
 	public bool Cancelled { get; set; }
 
+	/// <summary>Falso se la ricerca dei duplicati non è stata chiesta (o è stata interrotta): «nessun duplicato» non si può dire.</summary>
+	public bool DuplicatesSearched { get; set; }
+
 	public List<CategoryStat> Categories { get; } = new List<CategoryStat>();
 
 	public List<FolderStat> Subfolders { get; } = new List<FolderStat>();
@@ -176,7 +179,14 @@ public static class FolderAnalyzer
 		return full.Equals(profile, StringComparison.OrdinalIgnoreCase);
 	}
 
-	public static FolderReport Analyze(string root, CancellationToken ct, Action<string>? progress = null)
+	/// <summary>Quanti file grandi tenere: bastano per filtrarli poi per dimensione senza rileggere il disco.</summary>
+	public const int MaxLargest = 200;
+
+	/// <summary>I file più grandi già trovati, da una certa dimensione in su.</summary>
+	public static List<FileItem> LargestOver(FolderReport r, long minBytes) => r.Largest.Where((FileItem f) => f.Size >= minBytes).ToList();
+
+	/// <param name="duplicates">Falso per saltare la ricerca dei duplicati, che deve leggere il contenuto dei file.</param>
+	public static FolderReport Analyze(string root, CancellationToken ct, Action<string>? progress = null, bool duplicates = true)
 	{
 		root = Path.GetFullPath(root);
 		FolderReport report = new FolderReport { Root = root };
@@ -261,11 +271,11 @@ public static class FolderAnalyzer
 			}
 
 			top.Enqueue(f, len);
-			if (top.Count > 30)
+			if (top.Count > MaxLargest)
 			{
 				top.Dequeue();
 			}
-			if (len >= DupMinBytes)
+			if (duplicates && len >= DupMinBytes)
 			{
 				if (!bySize.TryGetValue(len, out var list))
 				{
@@ -314,15 +324,20 @@ public static class FolderAnalyzer
 		{
 			largest.Add(top.Dequeue());
 		}
-		foreach (FileInfo f in largest.AsEnumerable().Reverse().Take(25))
+		foreach (FileInfo f in largest.AsEnumerable().Reverse())
 		{
 			report.Largest.Add(ToItem(f));
 		}
 
-		if (!ct.IsCancellationRequested)
+		if (duplicates && !ct.IsCancellationRequested)
 		{
 			progress?.Invoke("Ricerca dei file duplicati…");
 			FindDuplicates(bySize, report, ct);
+			report.DuplicatesSearched = !ct.IsCancellationRequested;
+		}
+		if (ct.IsCancellationRequested)
+		{
+			report.Cancelled = true;
 		}
 		if (!ct.IsCancellationRequested)
 		{

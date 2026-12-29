@@ -43,7 +43,7 @@
                   <TextBlock Foreground="{DynamicResource FaintBrush}" FontSize="11" Margin="0,2,0,0" Text="{Binding Source}" />
                 </StackPanel>
                 <TextBlock Grid.Column="1" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Margin="16,0,12,0" Text="{Binding StateText}" />
-                <ToggleButton Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="Toggle_Click" />
+                <ToggleButton Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="Toggle_Click" IsEnabled="{Binding CanChange}" ToolTip="{Binding LockReason}" ToolTipService.ShowOnDisabled="True" />
               </Grid>
             </Border>
           </DataTemplate>

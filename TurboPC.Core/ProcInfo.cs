@@ -14,6 +14,11 @@ public class ProcInfo
 
 	public List<int> Pids { get; init; } = new List<int>();
 
+	/// <summary>Falso per i programmi che TurboPC non tocca mai.</summary>
+	public bool CanClose => !StreamingApps.Is(Name, Description);
+
+	public string? LockReason => CanClose ? null : StreamingApps.Reason;
+
 	public string MemoryText => Fmt.Bytes(Memory);
 
 	public string CountText

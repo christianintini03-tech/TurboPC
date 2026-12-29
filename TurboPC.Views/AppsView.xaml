@@ -72,7 +72,7 @@
                   <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Details}" />
                 </StackPanel>
                 <TextBlock Grid.Column="1" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,16,0" Text="{Binding SizeText}" />
-                <Button Grid.Column="2" Content="Disinstalla" Style="{StaticResource Ghost}" Padding="12,6" VerticalAlignment="Center" Click="Uninstall_Click" />
+                <Button Grid.Column="2" Content="Disinstalla" Style="{StaticResource Ghost}" Padding="12,6" VerticalAlignment="Center" Click="Uninstall_Click" IsEnabled="{Binding CanUninstall}" ToolTip="{Binding LockReason}" ToolTipService.ShowOnDisabled="True" />
               </Grid>
             </Border>
           </DataTemplate>

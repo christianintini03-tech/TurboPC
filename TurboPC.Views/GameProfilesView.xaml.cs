@@ -12,29 +12,6 @@ namespace TurboPC.Views;
 
 public sealed record EnvRow(string Label, string Value);
 
-public sealed class CloseChoice : INotifyPropertyChanged
-{
-	public GameCandidate Candidate { get; init; } = new GameCandidate();
-
-	public string DisplayName => Candidate.DisplayName;
-
-	public string Detail => "  " + Candidate.MemoryText;
-
-	private bool _chosen;
-
-	public bool Chosen
-	{
-		get => _chosen;
-		set
-		{
-			_chosen = value;
-			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Chosen)));
-		}
-	}
-
-	public event PropertyChangedEventHandler? PropertyChanged;
-}
-
 /// <summary>
 /// Pagina «Profili per gioco», a passi: scegli il gioco, cosa trova TurboPC (sola lettura), scelte, anteprima e applica.
 /// Un profilo nuovo non viene salvato finché l'utente non cambia una scelta; le scelte si salvano da sole.
@@ -261,7 +238,7 @@ public partial class GameProfilesView : UserControl, IPage
 		MeasureButton.Visibility = PerfSampler.Last == null || DateTime.Now - PerfSampler.Last.Start > ProfileAdvisor.FreshReport ? Visibility.Visible : Visibility.Collapsed;
 
 		var chosen = new HashSet<string>(_profile.CloseList, StringComparer.OrdinalIgnoreCase);
-		_choices = closeable.Select((GameCandidate c) => new CloseChoice { Candidate = c, Chosen = chosen.Contains(c.Name) }).ToList();
+		_choices = closeable.Select((GameCandidate c) => new CloseChoice(c, chosen.Contains(c.Name))).ToList();
 		CloseList.ItemsSource = _choices;
 		CloseEmpty.Visibility = _choices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 		UpdatePlan();
@@ -295,9 +272,9 @@ public partial class GameProfilesView : UserControl, IPage
 		_profile.Reopen = ReopenSwitch.IsChecked == true;
 		_profile.MaxRefresh = RefreshSwitch.IsChecked == true;
 		_profile.HighPerformanceGpu = GpuSwitch.IsChecked == true;
-		var shown = new HashSet<string>(_choices.Select((CloseChoice c) => c.Candidate.Name), StringComparer.OrdinalIgnoreCase);
+		var shown = new HashSet<string>(_choices.Select((CloseChoice c) => c.Name), StringComparer.OrdinalIgnoreCase);
 		_profile.CloseList = _profile.CloseList.Where((string n) => !shown.Contains(n))
-			.Concat(_choices.Where((CloseChoice c) => c.Chosen).Select((CloseChoice c) => c.Candidate.Name))
+			.Concat(_choices.Where((CloseChoice c) => c.Chosen).Select((CloseChoice c) => c.Name))
 			.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 	}
 

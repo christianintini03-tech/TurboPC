@@ -78,6 +78,10 @@ public static class AppManager
 
 	public static void Uninstall(InstalledApp app)
 	{
+		if (!app.CanUninstall)
+		{
+			throw new InvalidOperationException(StreamingApps.Reason + ".");
+		}
 		string text = app.UninstallString.Trim();
 		if (text.StartsWith("MsiExec", StringComparison.OrdinalIgnoreCase))
 		{

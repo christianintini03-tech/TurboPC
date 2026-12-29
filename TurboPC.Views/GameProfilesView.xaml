@@ -195,8 +195,8 @@
                   <DataTemplate>
                     <CheckBox Margin="0,4,0,0" IsChecked="{Binding Chosen, Mode=TwoWay}" Click="CloseChoice_Click">
                       <TextBlock>
-                        <Run Text="{Binding DisplayName, Mode=OneWay}" />
-                        <Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubBrush}" />
+                        <Run Text="{Binding Title, Mode=OneWay}" />
+                        <Run Text="{Binding MemoryText, Mode=OneWay}" Foreground="{DynamicResource SubBrush}" />
                       </TextBlock>
                     </CheckBox>
                   </DataTemplate>

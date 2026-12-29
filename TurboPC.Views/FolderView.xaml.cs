@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -12,6 +13,7 @@ using TurboPC.Core;
 
 namespace TurboPC.Views;
 
+/// <summary>Scheda «Spazio e cartelle»: dischi, file grandi, duplicati, sottocartelle e riordino, con una sola scansione.</summary>
 public partial class FolderView : UserControl, IPage
 {
 	private readonly ObservableCollection<FileItem> _large = new ObservableCollection<FileItem>();
@@ -21,6 +23,8 @@ public partial class FolderView : UserControl, IPage
 	private CancellationTokenSource? _cts;
 
 	private bool _busy;
+
+	private FolderReport? _report;
 
 	public FolderView()
 	{
@@ -32,7 +36,72 @@ public partial class FolderView : UserControl, IPage
 
 	public void OnShown()
 	{
+		LoadDrives();
 		UndoBtn.Visibility = (FolderAnalyzer.CanUndo && !_busy) ? Visibility.Visible : Visibility.Collapsed;
+	}
+
+	private void LoadDrives()
+	{
+		List<DriveItem> list = new List<DriveItem>();
+		DriveInfo[] drives = DriveInfo.GetDrives();
+		foreach (DriveInfo driveInfo in drives)
+		{
+			try
+			{
+				if (driveInfo.IsReady && driveInfo.TotalSize > 0 && (driveInfo.DriveType == DriveType.Fixed || driveInfo.DriveType == DriveType.Removable))
+				{
+					double num = 100.0 * (double)(driveInfo.TotalSize - driveInfo.AvailableFreeSpace) / (double)driveInfo.TotalSize;
+					string text = (string.IsNullOrWhiteSpace(driveInfo.VolumeLabel) ? "Disco locale" : driveInfo.VolumeLabel);
+					string text2 = driveInfo.Name.TrimEnd(Path.DirectorySeparatorChar);
+					list.Add(new DriveItem
+					{
+						Root = driveInfo.RootDirectory.FullName,
+						Title = text + " (" + text2 + ")",
+						PercentText = num.ToString("0") + "% occupato",
+						Detail = Fmt.Bytes(driveInfo.AvailableFreeSpace) + " liberi di " + Fmt.Bytes(driveInfo.TotalSize),
+						UsedPercent = num,
+						BarBrush = ((num >= 90.0) ? Palette.Danger : ((num >= 75.0) ? Palette.Warn : Palette.Accent))
+					});
+				}
+			}
+			catch
+			{
+			}
+		}
+		DrivesList.ItemsSource = list;
+	}
+
+	private void Drive_Click(object sender, RoutedEventArgs e)
+	{
+		if (!_busy && sender is Button { DataContext: DriveItem d })
+		{
+			FolderBox.Text = d.Root;
+			_ = AnalyzeAsync();
+		}
+	}
+
+	private long MinBytes() => Min50.IsChecked == true ? 50L << 20 : Min100.IsChecked == true ? 100L << 20 : Min500.IsChecked == true ? 500L << 20 : Min1000.IsChecked == true ? 1L << 30 : 0;
+
+	/// <summary>La soglia filtra i file già trovati: non serve un'altra scansione.</summary>
+	private void MinSize_Click(object sender, RoutedEventArgs e) => ShowLargest();
+
+	private void ShowLargest()
+	{
+		if (_report == null)
+		{
+			return;
+		}
+		long min = MinBytes();
+		List<FileItem> all = FolderAnalyzer.LargestOver(_report, min);
+		_large.Clear();
+		// Senza soglia bastano i primi 25: gli altri si vedono scegliendo una dimensione.
+		foreach (FileItem f in min > 0 ? all : all.Take(25))
+		{
+			_large.Add(f);
+		}
+		LargeInfo.Text = all.Count == 0
+			? "Nessun file" + (min > 0 ? " da " + Fmt.Bytes(min) + " in su." : ".")
+			: min == 0 ? "I " + _large.Count + " file più grandi." : all.Count + (all.Count == 1 ? " file" : " file") + " da " + Fmt.Bytes(min) + " in su, " + Fmt.Bytes(all.Sum((FileItem f) => f.Size)) + " in tutto" + (all.Count >= FolderAnalyzer.MaxLargest ? " (solo i primi " + FolderAnalyzer.MaxLargest + ")." : ".");
 	}
 
 	private void Browse_Click(object sender, RoutedEventArgs e)
@@ -61,6 +130,7 @@ public partial class FolderView : UserControl, IPage
 			"Documents" => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
 			"Desktop" => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
 			"Pictures" => Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+			"Profile" => profile,
 			"Videos" => Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
 			_ => Path.Combine(profile, "Downloads"),
 		};
@@ -112,9 +182,10 @@ public partial class FolderView : UserControl, IPage
 		StatusText.Text = "Analisi in corso…";
 		_cts = new CancellationTokenSource();
 		CancellationToken token = _cts.Token;
+		bool duplicates = DupCheck.IsChecked == true;
 		try
 		{
-			FolderReport r = await Task.Run(() => FolderAnalyzer.Analyze(root, token, (string msg) => Dispatcher.InvokeAsync(() => StatusText.Text = msg)));
+			FolderReport r = await Task.Run(() => FolderAnalyzer.Analyze(root, token, (string msg) => Dispatcher.InvokeAsync(() => StatusText.Text = msg), duplicates));
 			Show(r);
 			StatusText.Text = $"Analizzati {r.FileCount:N0} file in {r.Root}" + (r.Cancelled ? " (analisi interrotta: risultati parziali)." : ".");
 		}
@@ -130,23 +201,20 @@ public partial class FolderView : UserControl, IPage
 		Results.Visibility = Visibility.Visible;
 		TotalText.Text = Fmt.Bytes(r.TotalBytes);
 		FilesText.Text = r.FileCount.ToString("N0");
-		DupText.Text = (r.Duplicates.Count == 0) ? "0 B" : Fmt.Bytes(r.DuplicateWaste);
+		DupText.Text = r.Duplicates.Count > 0 ? Fmt.Bytes(r.DuplicateWaste) : r.DuplicatesSearched ? "0 B" : "Non cercati";
 		FoldersText.Text = r.FolderCount.ToString("N0");
 		SuggestionList.ItemsSource = r.Suggestions;
 		CategoryList.ItemsSource = r.Categories;
 		FolderList.ItemsSource = r.Subfolders;
 		NoSubText.Visibility = (r.Subfolders.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
-		_large.Clear();
-		foreach (FileItem f in r.Largest)
-		{
-			_large.Add(f);
-		}
+		_report = r;
+		ShowLargest();
 		_dups.Clear();
 		foreach (DupGroup g in r.Duplicates)
 		{
 			_dups.Add(g);
 		}
-		DupHeader.Text = (r.Duplicates.Count == 0) ? "Duplicati: nessuno trovato (file sopra 100 KB)" : $"Duplicati ({r.Duplicates.Count:N0} gruppi)";
+		DupHeader.Text = (r.Duplicates.Count == 0) ? (r.DuplicatesSearched ? "Duplicati: nessuno trovato (file sopra 100 KB)" : "Duplicati: non cercati in questa analisi") : $"Duplicati ({r.Duplicates.Count:N0} gruppi)";
 		DupHint.Visibility = (r.Duplicates.Count == 0) ? Visibility.Collapsed : Visibility.Visible;
 	}
 
@@ -197,7 +265,7 @@ public partial class FolderView : UserControl, IPage
 		SetBusy(busy: true);
 		StatusText.Text = "Operazione in corso…";
 		var (ok, failed) = await Task.Run(work);
-		History.Add("Analisi cartella", $"{s.Title}: {ok:N0} {done} in {FolderBox.Text}");
+		History.Add("Spazio e cartelle", $"{s.Title}: {ok:N0} {done} in {FolderBox.Text}");
 		SetBusy(busy: false);
 		await AnalyzeAsync();
 		StatusText.Text = $"Fatto: {ok:N0} {done}" + ((failed > 0) ? $", {failed:N0} non riusciti (file in uso o protetti)." : ".") + " " + StatusText.Text;
@@ -221,7 +289,7 @@ public partial class FolderView : UserControl, IPage
 		}
 		SetBusy(busy: true);
 		var (ok, failed) = await Task.Run(FolderAnalyzer.UndoOrganize);
-		History.Add("Analisi cartella", $"Annullata la riorganizzazione: {ok:N0} file riportati al loro posto");
+		History.Add("Spazio e cartelle", $"Annullata la riorganizzazione: {ok:N0} file riportati al loro posto");
 		SetBusy(busy: false);
 		if (Results.Visibility == Visibility.Visible)
 		{
@@ -253,12 +321,10 @@ public partial class FolderView : UserControl, IPage
 		try
 		{
 			FileScanner.SendToRecycleBin(f.FullPath);
-			History.Add("Analisi cartella", $"Spostato nel Cestino: {f.FullPath} ({f.SizeText})");
-			FileItem? big = _large.FirstOrDefault((FileItem x) => string.Equals(x.FullPath, f.FullPath, StringComparison.OrdinalIgnoreCase));
-			if (big != null)
-			{
-				_large.Remove(big);
-			}
+			History.Add("Spazio e cartelle", $"Spostato nel Cestino: {f.FullPath} ({f.SizeText})");
+			_report?.Largest.RemoveAll((FileItem x) => string.Equals(x.FullPath, f.FullPath, StringComparison.OrdinalIgnoreCase));
+			ShowLargest();
+			LoadDrives();
 			foreach (DupGroup g in _dups.ToList())
 			{
 				FileItem? item = g.Files.FirstOrDefault((FileItem x) => string.Equals(x.FullPath, f.FullPath, StringComparison.OrdinalIgnoreCase));
@@ -274,7 +340,7 @@ public partial class FolderView : UserControl, IPage
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("Non è stato possibile spostare il file:\n\n" + ex.Message, "Analisi cartella", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+			MessageBox.Show("Non è stato possibile spostare il file:\n\n" + ex.Message, "Spazio e cartelle", MessageBoxButton.OK, MessageBoxImage.Exclamation);
 		}
 	}
 }

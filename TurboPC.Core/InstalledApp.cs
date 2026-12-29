@@ -14,6 +14,11 @@ public class InstalledApp
 
 	public string UninstallString { get; init; } = "";
 
+	/// <summary>Falso per i programmi che TurboPC non tocca mai.</summary>
+	public bool CanUninstall => !StreamingApps.Is(Name, Publisher, UninstallString);
+
+	public string? LockReason => CanUninstall ? null : StreamingApps.Reason;
+
 	public string SizeText
 	{
 		get

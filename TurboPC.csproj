@@ -30,7 +30,6 @@
     <Page Remove="TurboPC.Views\HomeView.xaml" />
     <Page Remove="TurboPC.Views\ProcessesView.xaml" />
     <Page Remove="TurboPC.Views\StartupView.xaml" />
-    <Page Remove="TurboPC.Views\StorageView.xaml" />
     <Page Remove="TurboPC.Views\TweaksView.xaml" />
     <Page Remove="TurboPC\MainWindow.xaml" />
     <Page Include="themes\theme.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="themes/theme.xaml" />
@@ -41,7 +40,6 @@
     <Page Include="TurboPC.Views\HomeView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/homeview.xaml" />
     <Page Include="TurboPC.Views\ProcessesView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/processesview.xaml" />
     <Page Include="TurboPC.Views\StartupView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/startupview.xaml" />
-    <Page Include="TurboPC.Views\StorageView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/storageview.xaml" />
     <Page Include="TurboPC.Views\TweaksView.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="views/tweaksview.xaml" />
     <Page Include="TurboPC\MainWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="mainwindow.xaml" />
   </ItemGroup>

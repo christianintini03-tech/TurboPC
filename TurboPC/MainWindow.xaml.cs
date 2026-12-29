@@ -66,8 +66,6 @@ public partial class MainWindow : Window, IComponentConnector
 			return new ProcessesView();
 		case "apps":
 			return new AppsView();
-		case "storage":
-			return new StorageView();
 		case "folder":
 			return new FolderView();
 		case "diagnosis":
@@ -88,8 +86,6 @@ public partial class MainWindow : Window, IComponentConnector
 			return new BackupView();
 		case "stress":
 			return new StressView();
-		case "slow":
-			return new SlowdownView();
 		case "fps":
 			return new FpsCompareView();
 		case "gameprofiles":

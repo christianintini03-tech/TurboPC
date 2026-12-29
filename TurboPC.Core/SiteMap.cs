@@ -33,14 +33,12 @@ public static class SiteMap
 		new SitePage("home", "Home", "\uE80F", "home", "stato boost panoramica riepilogo ram cpu gpu"),
 
 		new SitePage("clean", "File inutili", "\uEA99", "pulizia", "pulizia file temporanei cache cestino spazio log pulire"),
-		new SitePage("storage", "Archiviazione", "\uEDA2", "pulizia", "dischi spazio ssd partizioni"),
-		new SitePage("folder", "Analisi cartella", "\uE8B7", "pulizia", "file grandi duplicati riorganizza cartelle"),
+		new SitePage("folder", "Spazio e cartelle", "\uE8B7", "pulizia", "archiviazione analisi cartella dischi spazio libero partizioni file grandi duplicati riorganizza"),
 		new SitePage("apps", "App installate", "\uE71D", "pulizia", "programmi installati disinstalla winget reinstallare formattazione"),
 
 		new SitePage("tweaks", "Ottimizzazioni", "\uEC4A", "prestazioni", "ottimizzazioni registro servizi privacy gaming prestazioni impostazioni windows"),
 		new SitePage("startup", "Avvio automatico", "\uE7E8", "prestazioni", "esecuzione automatica programmi all'avvio accensione lenta"),
-		new SitePage("processes", "Programmi aperti", "\uE9D9", "prestazioni", "processi task manager programmi aperti chiudi termina memoria"),
-		new SitePage("slow", "Cosa rallenta il PC", "\uE9D9", "prestazioni", "misura cpu disco letture scritture lento"),
+		new SitePage("processes", "Programmi aperti", "\uE9D9", "prestazioni", "processi task manager chiudi termina memoria cosa rallenta il pc misura cpu disco letture scritture lento"),
 
 		new SitePage("bench", "Prove", "\uEC4A", "lab", "benchmark e salute test velocità punteggio confronto altri pc esporta"),
 		new SitePage("fps", "FPS dei giochi", "\uE9D2", "lab", "confronto fps presentmon frametime 1% low registra partita csv"),
@@ -65,7 +63,11 @@ public static class SiteMap
 	};
 
 	/// <summary>Chiavi usate dalle versioni precedenti (avvisi, collegamenti) e scheda che le sostituisce.</summary>
-	public static readonly IReadOnlyDictionary<string, string> OldKeys = new Dictionary<string, string>();
+	public static readonly IReadOnlyDictionary<string, string> OldKeys = new Dictionary<string, string>
+	{
+		["storage"] = "folder",
+		["slow"] = "processes"
+	};
 
 	public static IReadOnlyList<SitePage> Tabs(string section) => Pages.Where((SitePage p) => p.Section == section).ToList();
 

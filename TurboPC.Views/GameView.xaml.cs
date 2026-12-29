@@ -10,32 +10,6 @@ using TurboPC.Core;
 
 namespace TurboPC.Views;
 
-/// <summary>Un programma nell'elenco «Programmi da chiudere».</summary>
-public sealed class GameProgram : INotifyPropertyChanged
-{
-	private bool _selected;
-
-	public string Name { get; init; } = "";
-
-	public string Title { get; init; } = "";
-
-	public string Detail { get; init; } = "";
-
-	public string MemoryText { get; init; } = "";
-
-	public bool IsSelected
-	{
-		get => _selected;
-		set
-		{
-			_selected = value;
-			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
-		}
-	}
-
-	public event PropertyChangedEventHandler? PropertyChanged;
-}
-
 public partial class GameView : UserControl, IPage
 {
 	private bool _busy;
@@ -136,20 +110,13 @@ public partial class GameView : UserControl, IPage
 			return c;
 		});
 		HashSet<string> chosen = new HashSet<string>(AppSettings.Current.GameCloseList, StringComparer.OrdinalIgnoreCase);
-		List<GameProgram> list = running.Select((GameCandidate p) => new GameProgram
-		{
-			Name = p.Name,
-			Title = p.DisplayName,
-			Detail = (p.Kind == GameCloseKind.Suggested ? "Consigliato: gira in background e si chiude senza problemi" : "Programma aperto: salva prima il lavoro") + "  •  " + p.Name + ".exe",
-			MemoryText = p.MemoryText,
-			IsSelected = chosen.Contains(p.Name)
-		}).ToList();
+		List<CloseChoice> list = running.Select((GameCandidate p) => new CloseChoice(p, chosen.Contains(p.Name))).ToList();
 		// Programmi scelti ma chiusi in questo momento: restano in elenco per poterli togliere.
 		foreach (string name in chosen.Where((string n) => !running.Any((GameCandidate p) => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase))))
 		{
-			list.Add(new GameProgram { Name = name, Title = name, Detail = name + ".exe  •  non aperto ora", MemoryText = "", IsSelected = true });
+			list.Add(new CloseChoice(name));
 		}
-		foreach (GameProgram p in list)
+		foreach (CloseChoice p in list)
 		{
 			p.PropertyChanged += (object? _, PropertyChangedEventArgs _) => SaveChoice(p);
 		}
@@ -157,12 +124,12 @@ public partial class GameView : UserControl, IPage
 		EmptyList.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 	}
 
-	private static void SaveChoice(GameProgram p)
+	private static void SaveChoice(CloseChoice p)
 	{
 		{
 			List<string> l = AppSettings.Current.GameCloseList;
 			l.RemoveAll((string n) => n.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
-			if (p.IsSelected)
+			if (p.Chosen)
 			{
 				l.Add(p.Name);
 			}

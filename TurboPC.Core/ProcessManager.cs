@@ -67,6 +67,10 @@ public static class ProcessManager
 
 	public static int Kill(ProcInfo info)
 	{
+		if (!info.CanClose)
+		{
+			return 0;
+		}
 		int num = 0;
 		foreach (int pid in info.Pids)
 		{

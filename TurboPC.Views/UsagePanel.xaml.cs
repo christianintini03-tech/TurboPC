@@ -12,22 +12,22 @@ namespace TurboPC.Views;
 /// <summary>Una riga dell'elenco consumi.</summary>
 public sealed record UsageRowItem(string Title, string Detail, string Cpu, string Io);
 
-/// <summary>Pagina «Cosa rallenta il PC»: misura in sola lettura dei consumi di CPU e disco.</summary>
-public partial class SlowdownView : UserControl, IPage
+/// <summary>Riquadro «Cosa rallenta il PC» della scheda «Programmi aperti»: misura in sola lettura dei consumi di CPU e disco.</summary>
+public partial class UsagePanel : UserControl
 {
 	private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
 
 	private CancellationTokenSource? _cts;
 
-	/// <summary>L'ultima misura resta visibile tornando sulla pagina.</summary>
+	/// <summary>L'ultima misura resta visibile tornando sulla scheda.</summary>
 	private static PerfReport? _last;
 
-	public SlowdownView()
+	public UsagePanel()
 	{
 		InitializeComponent();
 	}
 
-	public void OnShown()
+	public void ShowLast()
 	{
 		if (_last != null && Results.Visibility != Visibility.Visible)
 		{

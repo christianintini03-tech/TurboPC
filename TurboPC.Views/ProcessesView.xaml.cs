@@ -17,6 +17,7 @@ public partial class ProcessesView : UserControl, IPage, IComponentConnector, IS
 
 	public async void OnShown()
 	{
+		Usage.ShowLast();
 		await LoadAsync();
 	}
 
@@ -44,7 +45,7 @@ public partial class ProcessesView : UserControl, IPage, IComponentConnector, IS
 			button.IsEnabled = false;
 			if (await Task.Run(() => ProcessManager.Kill(info)) > 0)
 			{
-				History.Add("Processi", $"Terminato {info.DisplayName} (liberati circa {info.MemoryText})");
+				History.Add("Programmi aperti", $"Terminato {info.DisplayName} (liberati circa {info.MemoryText})");
 			}
 			else
 			{

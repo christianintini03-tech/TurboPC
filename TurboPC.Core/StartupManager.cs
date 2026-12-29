@@ -109,6 +109,10 @@ public static class StartupManager
 
 	public static void SetEnabled(StartupItem item, bool enabled)
 	{
+		if (!item.CanChange)
+		{
+			throw new InvalidOperationException(StreamingApps.Reason + ".");
+		}
 		byte[] array = new byte[12]
 		{
 			(byte)(enabled ? 2 : 3),

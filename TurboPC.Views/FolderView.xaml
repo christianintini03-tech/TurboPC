@@ -4,13 +4,33 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
       <StackPanel>
-      <TextBlock Text="Analisi cartella" Style="{StaticResource H1}" />
+      <TextBlock Text="Spazio e cartelle" Style="{StaticResource H1}" />
       <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"
-                 Text="Scegli una cartella: TurboPC trova duplicati, file più pesanti e disordine, e ti suggerisce come riorganizzarla." />
+                 Text="Quanto spazio hai e cosa lo occupa. Scegli un disco o una cartella: TurboPC trova file grandi, duplicati e disordine e ti suggerisce come rimediare." />
       </StackPanel>
     </Border>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="32,20,32,32">
+      <ItemsControl Name="DrivesList" Margin="-6,0,-6,8">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Card}" Margin="6" Width="270">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H2}" Text="{Binding Title}" />
+                <TextBlock FontSize="24" FontWeight="SemiBold" Margin="0,6,0,8" Text="{Binding PercentText}" />
+                <ProgressBar Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" Foreground="{Binding BarBrush}" />
+                <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,8,0,0" Text="{Binding Detail}" />
+                <Button Content="Analizza questo disco" Style="{StaticResource Ghost}" Padding="10,4" Margin="0,8,0,0" HorizontalAlignment="Left" Click="Drive_Click" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
 
       <Border Style="{StaticResource Card}">
         <StackPanel>
@@ -37,7 +57,9 @@
             <Button Content="Desktop" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Desktop" Click="Quick_Click" />
             <Button Content="Immagini" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Pictures" Click="Quick_Click" />
             <Button Content="Video" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Videos" Click="Quick_Click" />
+            <Button Content="Tutta la cartella utente" Style="{StaticResource Ghost}" Padding="12,5" Margin="0,0,8,8" Tag="Profile" Click="Quick_Click" />
           </WrapPanel>
+          <CheckBox Name="DupCheck" Content="Cerca anche i duplicati (legge il contenuto dei file: su un disco intero può volerci molto)" IsChecked="True" Margin="0,2,0,6" />
           <WrapPanel Margin="0,6,0,0">
             <Button Name="AnalyzeBtn" Content="Analizza cartella" Style="{StaticResource Primary}" Margin="0,0,10,0" Click="Analyze_Click" />
             <Button Name="CancelBtn" Content="Annulla" Style="{StaticResource Ghost}" Visibility="Collapsed" Margin="0,0,10,0" Click="Cancel_Click" />
@@ -168,6 +190,15 @@
 
         <!-- File più grandi -->
         <TextBlock Text="File più grandi" Style="{StaticResource H2}" FontSize="17" Margin="0,18,0,8" />
+        <WrapPanel>
+          <TextBlock Text="Dimensione minima:" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Margin="0,0,12,8" />
+          <RadioButton Content="I più grandi" Style="{StaticResource Chip}" GroupName="MinSize" IsChecked="True" Click="MinSize_Click" />
+          <RadioButton Name="Min50" Content="50 MB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
+          <RadioButton Name="Min100" Content="100 MB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
+          <RadioButton Name="Min500" Content="500 MB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
+          <RadioButton Name="Min1000" Content="1 GB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
+        </WrapPanel>
+        <TextBlock Name="LargeInfo" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap" />
         <ItemsControl Name="LargeList">
           <ItemsControl.ItemTemplate>
             <DataTemplate>

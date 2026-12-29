@@ -101,7 +101,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding Title}" />
+                  <CheckBox VerticalAlignment="Center" IsChecked="{Binding Chosen, Mode=TwoWay}" AutomationProperties.Name="{Binding Title}" />
                   <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource FaintBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
