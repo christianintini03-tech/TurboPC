@@ -31,6 +31,10 @@ public static class Autostart
 	/// <summary>Crea (o aggiorna) l'attività. Restituisce null se riuscito, altrimenti il motivo.</summary>
 	public static string? Enable()
 	{
+		if (TestMode.Active)
+		{
+			return "la versione di collaudo non tocca l'avvio con Windows";
+		}
 		string? exe = Environment.ProcessPath;
 		if (string.IsNullOrEmpty(exe))
 		{
@@ -82,6 +86,10 @@ public static class Autostart
 
 	public static string? Disable()
 	{
+		if (TestMode.Active)
+		{
+			return "la versione di collaudo non tocca l'avvio con Windows";
+		}
 		if (RegisteredPath() == null)
 		{
 			return null;
@@ -93,7 +101,7 @@ public static class Autostart
 	/// <summary>Se l'avvio automatico è acceso ma TurboPC è stato spostato, aggiorna il percorso nell'attività.</summary>
 	public static void Refresh()
 	{
-		if (!AppSettings.Current.StartWithWindows)
+		if (TestMode.Active || !AppSettings.Current.StartWithWindows)
 		{
 			return;
 		}

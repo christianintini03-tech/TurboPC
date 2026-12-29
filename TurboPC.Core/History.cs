@@ -11,11 +11,14 @@ public static class History
 {
 	public static ObservableCollection<HistoryEntry> Entries { get; } = new ObservableCollection<HistoryEntry>();
 
+	/// <summary>Cartella dei dati della versione normale (anche quando gira quella di collaudo).</summary>
+	public static string RealDataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TurboPC");
+
 	public static string DataDir
 	{
 		get
 		{
-			string text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TurboPC");
+			string text = TestMode.DataDir ?? RealDataDir;
 			try
 			{
 				Directory.CreateDirectory(text);

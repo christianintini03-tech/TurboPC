@@ -13,44 +13,16 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using TurboPC.Core;
+using ExportFile = TurboPC.Core.BenchExportFile;
+using HistoryEntry = TurboPC.Core.BenchHistoryEntry;
+using Metric = TurboPC.Core.BenchMetric;
+using Saved = TurboPC.Core.BenchSaved;
 
 namespace TurboPC.Views;
 
 public partial class BenchmarkView : UserControl, IPage
 {
 	private const string PageTitle = "Benchmark e salute";
-
-	public class Saved
-	{
-		public string Text { get; set; } = "";
-
-		public double Value { get; set; }
-
-		public DateTime Date { get; set; }
-
-		public Dictionary<string, double> Metrics { get; set; } = new Dictionary<string, double>();
-
-		public double Spread { get; set; }
-
-		// Avvisi sulle condizioni del PC durante il test (programmi aperti, batteria…).
-		public List<string> Warnings { get; set; } = new List<string>();
-	}
-
-	// File scambiabile tra PC: risultati + descrizione del PC su cui sono stati misurati.
-	public class ExportFile
-	{
-		public string App { get; set; } = "TurboPC";
-
-		public string Version { get; set; } = "";
-
-		public int Method { get; set; }
-
-		public DateTime Date { get; set; }
-
-		public Dictionary<string, string> Pc { get; set; } = new Dictionary<string, string>();
-
-		public Dictionary<string, Saved> Results { get; set; } = new Dictionary<string, Saved>();
-	}
 
 	public class CompareRow
 	{
@@ -65,30 +37,13 @@ public partial class BenchmarkView : UserControl, IPage
 		public Brush DiffBrush { get; init; } = Palette.Accent;
 	}
 
-	private record Metric(string Key, string Name, string Label, string Unit, bool HigherBetter, string Format);
-
 	// Chiavi con il numero del metodo di misura: i risultati dei test vecchi non vengono mescolati.
-	private const string CpuKey = "cpu3";
-	private const string RamKey = "ram3";
-	private const string GpuKey = "gpu3";
-	private const string SysDiskKey = "disk3_sys";
+	private const string CpuKey = BenchMetrics.CpuKey;
+	private const string RamKey = BenchMetrics.RamKey;
+	private const string GpuKey = BenchMetrics.GpuKey;
+	private const string SysDiskKey = BenchMetrics.SysDiskKey;
 
-	private static readonly Metric[] Metrics =
-	{
-		new Metric(CpuKey, "single", "CPU single-core", "punti", true, "N0"),
-		new Metric(CpuKey, "multi", "CPU multi-core", "punti", true, "N0"),
-		new Metric(RamKey, "read", "RAM lettura", "GB/s", true, "0.0"),
-		new Metric(RamKey, "write", "RAM scrittura", "GB/s", true, "0.0"),
-		new Metric(RamKey, "copy", "RAM copia", "GB/s", true, "0.0"),
-		new Metric(RamKey, "latency", "RAM latenza", "ns", false, "0.0"),
-		new Metric(GpuKey, "tflops", "GPU calcolo", "TFLOPS", true, "0.00"),
-		new Metric(GpuKey, "bandwidth", "GPU memoria video", "GB/s", true, "N0"),
-		new Metric(SysDiskKey, "seqread", "Disco di Windows: lettura sequenziale", "MB/s", true, "N0"),
-		new Metric(SysDiskKey, "seqwrite", "Disco di Windows: scrittura sequenziale", "MB/s", true, "N0"),
-		new Metric(SysDiskKey, "rnd1", "Disco di Windows: lettura casuale 4K", "IOPS", true, "N0"),
-		new Metric(SysDiskKey, "rndq16", "Disco di Windows: lettura 4K, 16 richieste", "IOPS", true, "N0"),
-		new Metric(SysDiskKey, "rndw", "Disco di Windows: scrittura casuale 4K", "IOPS", true, "N0")
-	};
+	private static readonly Metric[] Metrics = BenchMetrics.All;
 
 	private CancellationTokenSource? _cts;
 
@@ -806,15 +761,6 @@ public partial class BenchmarkView : UserControl, IPage
 
 	// ---------------- Punteggio e cronologia ----------------
 
-	public class HistoryEntry
-	{
-		public DateTime Date { get; set; }
-
-		public string Key { get; set; } = "";
-
-		public Dictionary<string, double> Metrics { get; set; } = new Dictionary<string, double>();
-	}
-
 	private const string ScoreKey = "score";
 
 	private List<HistoryEntry> _history = new List<HistoryEntry>();
@@ -954,63 +900,3 @@ public partial class BenchmarkView : UserControl, IPage
 	}
 }
 
-public record BenchScoreResult(double Score, List<string> Missing);
-
-// Punteggio complessivo: media geometrica pesata dei test, rispetto al PC di riferimento (= 1000):
-// Ryzen 9 9900X, DDR5-6000, RTX 5070 Ti, SSD NVMe PCIe 4.0.
-public static class BenchScore
-{
-	private record Part(string Key, string Name, string Group, double Ref, double Weight, bool HigherBetter);
-
-	private static readonly Part[] Parts =
-	{
-		new Part("cpu3", "single", "processore", 1000, 0.15, true),
-		new Part("cpu3", "multi", "processore", 12300, 0.15, true),
-		new Part("ram3", "read", "RAM", 76, 0.075, true),
-		new Part("ram3", "latency", "RAM", 70, 0.075, false),
-		new Part("gpu3", "tflops", "scheda video", 28.2, 0.2, true),
-		new Part("gpu3", "bandwidth", "scheda video", 745, 0.1, true),
-		new Part("disk3_sys", "seqread", "disco di Windows", 7400, 0.05, true),
-		new Part("disk3_sys", "seqwrite", "disco di Windows", 6600, 0.05, true),
-		new Part("disk3_sys", "rnd1", "disco di Windows", 19000, 0.1, true),
-		new Part("disk3_sys", "rndq16", "disco di Windows", 280000, 0.025, true),
-		new Part("disk3_sys", "rndw", "disco di Windows", 64000, 0.025, true)
-	};
-
-	// Test presenti in un insieme di risultati (chiave + nome della misura).
-	public static HashSet<string> Present(Dictionary<string, BenchmarkView.Saved> results)
-	{
-		return Parts.Where((Part p) => results.TryGetValue(p.Key, out var s) && s.Metrics.TryGetValue(p.Name, out double v) && v > 0).Select((Part p) => p.Key + "/" + p.Name).ToHashSet();
-	}
-
-	// only: se indicato, usa solo questi test (per confrontare PC con test diversi in modo equo).
-	public static BenchScoreResult? Compute(Dictionary<string, BenchmarkView.Saved> results, HashSet<string>? only = null)
-	{
-		double sumW = 0;
-		double sumLog = 0;
-		HashSet<string> missing = new HashSet<string>();
-		foreach (Part p in Parts)
-		{
-			if (only != null && !only.Contains(p.Key + "/" + p.Name))
-			{
-				missing.Add(p.Group);
-				continue;
-			}
-			if (results.TryGetValue(p.Key, out var s) && s.Metrics.TryGetValue(p.Name, out double v) && v > 0)
-			{
-				double ratio = p.HigherBetter ? (v / p.Ref) : (p.Ref / v);
-				sumLog += p.Weight * Math.Log(Math.Max(ratio, 0.001));
-				sumW += p.Weight;
-			}
-			else
-			{
-				missing.Add(p.Group);
-			}
-		}
-		if (sumW <= 0)
-		{
-			return null;
-		}
-		return new BenchScoreResult(Math.Exp(sumLog / sumW) * 1000, missing.ToList());
-	}
-}

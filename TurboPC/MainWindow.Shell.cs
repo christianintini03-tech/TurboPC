@@ -124,7 +124,11 @@ public partial class MainWindow
 		{
 			version = version.Substring(0, plus);
 		}
-		StVersion.Text = "TurboPC " + version;
+		StVersion.Text = "TurboPC " + version + (TestMode.Active ? "  •  COLLAUDO" : "");
+		if (TestMode.Active)
+		{
+			Title = "TurboPC (collaudo)";
+		}
 		StDiskLabel.Text = "Disco " + SystemInfo.SystemDrive;
 		BuildSideItems();
 		ApplyThemeLayout();

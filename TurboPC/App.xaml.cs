@@ -52,12 +52,16 @@ public partial class App : Application
 			Shutdown();
 			return;
 		}
+		if (TestMode.DataDir is string testDir)
+		{
+			TestMode.Seed(History.RealDataDir, testDir);
+		}
 		AppSettings.Load();
 		ThemeManager.Init();
 		History.Load();
 		base.OnStartup(e);
 
-		Tray = new TrayIcon("TurboPC");
+		Tray = new TrayIcon(TestMode.Active ? "TurboPC (collaudo)" : "TurboPC");
 		Tray.Open += () => ShowMain();
 		Tray.NotificationClicked += () => ShowMain(Monitor?.PendingPage);
 		Tray.Command += OnTrayCommand;
@@ -312,7 +316,7 @@ public partial class App : Application
 	{
 		if (Tray != null)
 		{
-			Tray.Tooltip = GameMode.RestorePending ? "TurboPC • ripristino della modalità gioco incompleto" : GameMode.IsActive ? "TurboPC • modalità gioco attiva" : "TurboPC";
+			Tray.Tooltip = GameMode.RestorePending ? "TurboPC • ripristino della modalità gioco incompleto" : GameMode.IsActive ? "TurboPC • modalità gioco attiva" : TestMode.Active ? "TurboPC (collaudo)" : "TurboPC";
 		}
 	}
 
