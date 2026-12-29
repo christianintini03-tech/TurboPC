@@ -37,7 +37,7 @@ public partial class MainWindow : Window, IComponentConnector
 	{
 		if (!_pages.TryGetValue(key, out UserControl value))
 		{
-			value = Create(key);
+			value = Create(key, Navigate);
 			_pages[key] = value;
 		}
 		Host.Content = value;
@@ -45,14 +45,15 @@ public partial class MainWindow : Window, IComponentConnector
 		(value as IPage)?.OnShown();
 	}
 
-	private UserControl Create(string key)
+	/// <summary>Costruisce la scheda, la prima volta che viene aperta. Ogni chiave di SiteMap deve avere la sua.</summary>
+	public static UserControl Create(string key, Action<string>? navigate = null)
 	{
 		switch (key)
 		{
 		case "home":
 		{
 			HomeView homeView = new HomeView();
-			homeView.NavigateRequested += Navigate;
+			homeView.NavigateRequested += navigate;
 			return homeView;
 		}
 		case "clean":
@@ -75,9 +76,9 @@ public partial class MainWindow : Window, IComponentConnector
 			return new DriversView();
 		case "bench":
 			return new BenchmarkView();
-		case "lab":
+		case "results":
 			return new LabView();
-		case "pc":
+		case "hardware":
 			return new ManageView();
 		case "stress":
 			return new StressView();
@@ -94,11 +95,13 @@ public partial class MainWindow : Window, IComponentConnector
 		case "network":
 			return new ActionsView("Rete", "Diagnostica e ripara la connessione a Internet. Le azioni sono ordinate dalla più leggera alla più drastica.", ActionCatalog.Network());
 		case "tools":
-			return new ActionsView("Strumenti", "Scorciatoie agli strumenti di Windows più utili per manutenzione e diagnostica.", ActionCatalog.Tools());
+			return new ActionsView("Scorciatoie", "Collegamenti agli strumenti di Windows più utili per manutenzione e diagnostica.", ActionCatalog.Tools());
 		case "settings":
 			return new SettingsView();
-		default:
+		case "history":
 			return new HistoryView();
+		default:
+			throw new ArgumentException("Pagina sconosciuta: " + key, nameof(key));
 		}
 	}
 

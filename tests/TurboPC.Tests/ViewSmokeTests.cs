@@ -2,6 +2,7 @@ using System;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows;
+using TurboPC.Core;
 using TurboPC.Views;
 using Xunit;
 
@@ -39,19 +40,14 @@ public class ViewSmokeTests
 	}
 
 	[Fact]
-	public void Le_pagine_nuove_si_costruiscono_con_il_tema()
+	public void Ogni_scheda_si_costruisce_con_il_tema()
 	{
 		RunSta(() =>
 		{
-			Assert.NotNull(new SlowdownView());
-			Assert.NotNull(new FpsCompareView());
-			Assert.NotNull(new GameProfilesView());
-			Assert.NotNull(new SettingsView());
-			Assert.NotNull(new HistoryView());
-			Assert.NotNull(new LabView());
-			Assert.NotNull(new ManageView());
-			Assert.NotNull(new BenchmarkView());
-			Assert.NotNull(new DriversView());
+			foreach (SitePage p in SiteMap.Pages)
+			{
+				Assert.NotNull(MainWindow.Create(p.Key));
+			}
 			var panel = new CapturePanel { Title = "Prima", Hint = "file prima" };
 			Assert.Equal("file prima", panel.Hint);
 			Assert.Equal("Prima", panel.Title);

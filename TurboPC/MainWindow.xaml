@@ -185,6 +185,11 @@
       </DockPanel>
     </Border>
 
+    <!-- Schede della sezione aperta -->
+    <Border Name="TabBar" Grid.Column="1" Grid.Row="1" Background="{DynamicResource BgBrush}" Padding="32,14,24,0" Visibility="Collapsed">
+      <WrapPanel Name="TabItems" />
+    </Border>
+
     <ContentControl Name="Host" Grid.Column="1" Grid.Row="2" Focusable="False">
       <ContentControl.RenderTransform>
         <TranslateTransform />

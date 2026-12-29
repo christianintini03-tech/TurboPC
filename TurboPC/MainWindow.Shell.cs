@@ -37,30 +37,6 @@ public sealed class PaletteEntry
 /// <summary>Cornice della finestra: ricerca, menu richiudibile, barra di stato, animazione tra le pagine.</summary>
 public partial class MainWindow
 {
-	/// <summary>Parole in più per trovare le pagine anche con termini diversi dal titolo.</summary>
-	private static readonly Dictionary<string, string> PageKeywords = new Dictionary<string, string>
-	{
-		["home"] = "stato boost panoramica riepilogo ram cpu gpu",
-		["clean"] = "file temporanei cache cestino spazio log pulire",
-		["tweaks"] = "ottimizzazioni registro servizi privacy gaming prestazioni impostazioni windows",
-		["startup"] = "esecuzione automatica programmi all'avvio accensione lenta",
-		["processes"] = "task manager programmi aperti chiudi memoria",
-		["apps"] = "programmi installati disinstalla winget reinstallare formattazione",
-		["storage"] = "dischi spazio ssd partizioni",
-		["folder"] = "file grandi duplicati riorganizza cartelle",
-		["diagnosis"] = "errori registro eventi crash schermata blu problemi",
-		["drivers"] = "windows update aggiornamenti driver",
-		["bench"] = "benchmark test velocità salute ssd punteggio confronto",
-		["lab"] = "benchmark lab prove ripetute confronto prima dopo snapshot fotografia importa cinebench crystaldiskmark presentmon frametime",
-		["pc"] = "gestione pc inventario hardware driver versioni bios stabilità crash whea schermata blu sensori temperature consumi backup copia ripristino rapporto",
-		["stress"] = "temperatura stabilità alimentatore surriscaldamento",
-		["repair"] = "sfc dism antivirus defender ripara stampa spooler punto di ripristino",
-		["network"] = "internet wifi dns connessione ip",
-		["tools"] = "strumenti pannello di controllo gestione dispositivi",
-		["history"] = "cronologia modifiche registro storico annulla",
-		["settings"] = "impostazioni aspetto tema colori chiaro scuro vetro trasparenza aggiornamenti versione boost intelligente avvisi orologio avvio con windows"
-	};
-
 	private readonly DispatcherTimer _statusTimer = new DispatcherTimer
 	{
 		Interval = TimeSpan.FromSeconds(2.0)
@@ -74,49 +50,10 @@ public partial class MainWindow
 
 	private int _statusTick;
 
-	/// <summary>Una pagina del programma: chiave usata da Create(), titolo, icona e sezione.</summary>
-	private sealed record PageInfo(string Key, string Title, string Icon, string Hub, bool InMenu = true);
-
-	/// <summary>Una sezione: raggruppa più pagine sotto un'unica voce.</summary>
-	private sealed record HubInfo(string Key, string Title, string Icon);
-
-	private static readonly HubInfo[] Hubs =
-	{
-		new HubInfo("home", "Home", ""),
-		new HubInfo("pulizia", "Pulizia", ""),
-		new HubInfo("ottimizza", "Ottimizza", ""),
-		new HubInfo("sistema", "Sistema", ""),
-		new HubInfo("strumenti", "Strumenti", "")
-	};
-
-	private static readonly PageInfo[] Pages =
-	{
-		new PageInfo("home", "Home", "", "home"),
-		new PageInfo("clean", "Pulizia", "", "pulizia"),
-		new PageInfo("storage", "Archiviazione", "", "pulizia"),
-		new PageInfo("folder", "Analisi cartella", "", "pulizia"),
-		new PageInfo("apps", "App installate", "", "pulizia"),
-		new PageInfo("tweaks", "Ottimizzazioni", "", "ottimizza"),
-		new PageInfo("startup", "Avvio automatico", "", "ottimizza"),
-		new PageInfo("processes", "Processi", "", "ottimizza"),
-		new PageInfo("game", "Modalit\u00E0 gioco", "\uE7FC", "ottimizza"),
-		new PageInfo("gameprofiles", "Profili per gioco", "\uE713", "ottimizza"),
-		new PageInfo("fps", "Confronto FPS", "\uE9D2", "ottimizza"),
-		new PageInfo("slow", "Cosa rallenta il PC", "\uE9D9", "sistema"),
-		new PageInfo("pc", "Gestione PC", "\uE977", "sistema"),
-		new PageInfo("diagnosis", "Diagnosi problemi", "", "sistema"),
-		new PageInfo("drivers", "Driver e aggiornamenti", "", "sistema"),
-		new PageInfo("bench", "Benchmark e salute", "", "sistema"),
-		new PageInfo("lab", "Benchmark Lab", "\uE9D5", "sistema"),
-		new PageInfo("stress", "Stress test", "", "sistema"),
-		new PageInfo("repair", "Protezione e riparazione", "", "strumenti"),
-		new PageInfo("network", "Rete", "", "strumenti"),
-		new PageInfo("tools", "Strumenti", "", "strumenti"),
-		new PageInfo("history", "Cronologia", "", "strumenti"),
-		new PageInfo("settings", "Impostazioni", "\uE713", "strumenti", InMenu: false)
-	};
-
 	private string _currentKey = "";
+
+	/// <summary>Ultima scheda aperta di ogni sezione: tornando su una sezione si ritrova dov'era.</summary>
+	private readonly Dictionary<string, string> _lastTab = new Dictionary<string, string>();
 
 	private bool _syncingNav;
 
@@ -169,25 +106,39 @@ public partial class MainWindow
 
 	private const double SidebarNarrow = 64.0;
 
-	/// <summary>Riempie il menu laterale: tutte le pagine con icona e nome, raggruppate per sezione con uno spazio tra i gruppi.</summary>
+	/// <summary>Riempie il menu laterale: una voce per sezione, con icona e nome.</summary>
 	private void BuildSideItems()
 	{
 		SideItems.Children.Clear();
-		string? lastHub = null;
-		foreach (PageInfo p in Pages.Where((PageInfo x) => x.InMenu))
+		foreach (SiteSection sec in SiteMap.Sections.Where((SiteSection x) => x.InMenu))
 		{
-			if (lastHub != null && p.Hub != lastHub)
-			{
-				var line = new Border { Height = 1, Margin = new Thickness(21, 8, 21, 8) };
-				line.SetResourceReference(Border.BackgroundProperty, "LineBrush");
-				SideItems.Children.Add(line);
-			}
-			lastHub = p.Hub;
-			var rb = new RadioButton { Content = p.Title, Uid = p.Title, Tag = p.Icon, CommandParameter = p.Key, Style = (Style)FindResource("SideItem") };
+			var rb = new RadioButton { Content = sec.Title, Uid = sec.Title, Tag = sec.Icon, CommandParameter = sec.Key, Style = (Style)FindResource("SideItem") };
 			rb.Checked += SideItem_Checked;
 			SideItems.Children.Add(rb);
 		}
 		ApplySidebarState(AppSettings.Current.SidebarCollapsed, animate: false);
+	}
+
+	/// <summary>Schede della sezione aperta, in alto nella pagina. Le sezioni con una sola scheda non ne mostrano.</summary>
+	private void ShowTabs(SitePage page)
+	{
+		IReadOnlyList<SitePage> tabs = SiteMap.Tabs(page.Section);
+		if (TabItems.Tag as string != page.Section)
+		{
+			TabItems.Children.Clear();
+			TabItems.Tag = page.Section;
+			foreach (SitePage t in tabs)
+			{
+				var rb = new RadioButton { Content = t.Title, CommandParameter = t.Key, Style = (Style)FindResource("Chip"), GroupName = "SectionTabs" };
+				rb.Checked += SideItem_Checked;
+				TabItems.Children.Add(rb);
+			}
+		}
+		TabBar.Visibility = tabs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+		foreach (RadioButton rb in TabItems.Children.OfType<RadioButton>())
+		{
+			rb.IsChecked = (rb.CommandParameter as string) == page.Key;
+		}
 	}
 
 	private void SideItem_Checked(object sender, RoutedEventArgs e)
@@ -292,24 +243,27 @@ public partial class MainWindow
 		}
 	}
 
-	/// <summary>Apre una pagina per chiave (usato da menu, Home e ricerca).</summary>
+	/// <summary>Apre una scheda o una sezione per chiave (usato da menu, schede, Home, avvisi e ricerca).</summary>
 	public void Navigate(string key)
 	{
-		PageInfo page = Pages.FirstOrDefault((PageInfo p) => p.Key == key) ?? Pages[0];
+		SitePage page = SiteMap.Find(key, _lastTab) ?? SiteMap.Pages[0];
 		_currentKey = page.Key;
+		_lastTab[page.Section] = page.Key;
 		_syncingNav = true;
 		try
 		{
 			foreach (RadioButton rb in SideItems.Children.OfType<RadioButton>())
 			{
-				rb.IsChecked = (rb.CommandParameter as string) == page.Key;
+				rb.IsChecked = (rb.CommandParameter as string) == page.Section;
 			}
+			ShowTabs(page);
 		}
 		finally
 		{
 			_syncingNav = false;
 		}
-		PageTitle.Text = page.Title;
+		string section = SiteMap.SectionOf(page).Title;
+		PageTitle.Text = section == page.Title ? section : section + "  ›  " + page.Title;
 		Show(page.Key);
 		// Il nome nella barra in alto compare solo quando il titolo grande della pagina esce dalla vista.
 		_pageH1 = null;
@@ -763,11 +717,11 @@ public partial class MainWindow
 	{
 		var list = new List<PaletteEntry>();
 		var pageTitles = new Dictionary<string, string>();
-		foreach (PageInfo p in Pages)
+		foreach (SitePage p in SiteMap.Pages)
 		{
 			pageTitles[p.Key] = p.Title;
-			string hub = Hubs.First((HubInfo h) => h.Key == p.Hub).Title;
-			list.Add(Entry(p.Icon, p.Title, "Apri la pagina · sezione " + hub, "Pagina", p.Key, hub + " " + PageKeywords.GetValueOrDefault(p.Key, "")));
+			string section = SiteMap.SectionOf(p).Title;
+			list.Add(Entry(p.Icon, p.Title, section == p.Title ? "Apri la sezione" : "Apri la scheda · " + section, "Pagina", p.Key, section + " " + p.Keywords));
 		}
 		list.Add(Entry("\uE790", "Tema Chiaro", "Bianco e blu", "Tema", "theme:light", "aspetto colori luce bianco"));
 		list.Add(Entry("\uE790", "Tema Grafite", "Nero e lime", "Tema", "theme:dark", "aspetto colori scuro nero dark"));
