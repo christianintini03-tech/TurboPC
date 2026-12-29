@@ -1,18 +1,84 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
 using TurboPC.Core;
 
 namespace TurboPC.Views;
 
+/// <summary>Un driver nell'elenco della pagina.</summary>
+public sealed class DriverRow
+{
+	private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
+
+	private readonly DriverGroup _g;
+
+	private readonly DriverVerdict? _v;
+
+	private readonly (string Name, string Url)? _site;
+
+	public DriverRow(DriverGroup g, DriverVerdict? v, string pcManufacturer)
+	{
+		_g = g;
+		_v = v;
+		_site = g.Virtual ? null : DriverVerification.OfficialSite(g.Provider, pcManufacturer);
+	}
+
+	public string Name => _g.Name;
+
+	public string Info => _g.ClassLabel + "  •  " + _g.Provider;
+
+	public string Version => SnapshotReader.FriendlyVersion(_g);
+
+	public string Date => _g.Date is DateTime d ? "del " + d.ToString("dd/MM/yyyy", It) + " (" + Fmt.Ago(d) + ")" : "";
+
+	/// <summary>Oltre tre anni si fa notare: non è per forza un problema, ma vale la pena controllare.</summary>
+	public Brush DateBrush => _g.Date is DateTime d && (DateTime.Today - d).TotalDays > 1095 ? Palette.Warn : Palette.Sub;
+
+	public string Status
+	{
+		get
+		{
+			string s = _g.Virtual ? "dispositivo virtuale" : PcReport.StatusText(_v);
+			return char.ToUpper(s[0], It) + s.Substring(1);
+		}
+	}
+
+	public string Source => _g.Virtual ? "Creato da un programma: si aggiorna con quello" : _v == null ? "Premi «Cerca tutti gli aggiornamenti»" : PcReport.SourceText(_v) + (_v.LatestDate is DateTime d ? "; driver del " + d.ToString("dd/MM/yyyy", It) : "");
+
+	public Brush StatusBrush => _v?.Status switch
+	{
+		DriverStatus.UpToDate => Palette.Ok,
+		DriverStatus.UpdateAvailable => Palette.Warn,
+		_ => Palette.Sub
+	};
+
+	public string SiteName => _site?.Name ?? "";
+
+	public string SiteUrl => _site?.Url ?? "";
+
+	public Visibility SiteVisibility => _site == null ? Visibility.Collapsed : Visibility.Visible;
+}
+
+/// <summary>Gestione PC › Driver e aggiornamenti: una ricerca sola per Windows, driver e app, e lo stato di ogni driver installato.</summary>
 public partial class DriversView : UserControl, IPage
 {
 	private const string PageTitle = "Driver e aggiornamenti";
 
-	private bool _loaded;
+	private readonly DriverVerdictStore _verdictStore = new DriverVerdictStore();
+
+	private Dictionary<string, DriverVerdict> _verdicts = new Dictionary<string, DriverVerdict>();
+
+	private List<DriverGroup>? _drivers;
+
+	private string _manufacturer = "";
 
 	private bool _busy;
 
@@ -25,22 +91,26 @@ public partial class DriversView : UserControl, IPage
 
 	public async void OnShown()
 	{
-		if (_loaded)
+		if (ToolsList.ItemsSource == null)
 		{
-			return;
+			PcIdentity pc = DriverManager.Identity();
+			_manufacturer = pc.Manufacturer;
+			ToolsList.ItemsSource = DriverManager.VendorTools(pc);
 		}
-		_loaded = true;
-		PcIdentity pc = DriverManager.Identity();
-		PcTitle.Text = (pc.Manufacturer.Length > 0 || pc.Model.Length > 0) ? (DriverManager.Brand(pc.Manufacturer) + " " + pc.Model).Trim() : "Il tuo PC";
-		PcBios.Text = (pc.Bios.Length > 0) ? ("BIOS versione " + pc.Bios + (pc.BiosDate.HasValue ? (" del " + pc.BiosDate.Value.ToString("dd/MM/yyyy") + Ago(pc.BiosDate.Value)) : "")) : "";
-		PcGpus.Text = string.Join("\n", GpuMonitor.DisplayDrivers().Select((DisplayDriver d) => d.Name + ": driver " + d.FriendlyVersion + (d.Date.HasValue ? (" del " + d.Date.Value.ToString("dd/MM/yyyy") + Ago(d.Date.Value)) : "")));
-		ToolsList.ItemsSource = DriverManager.VendorTools(pc);
-		InstalledStatus.Text = "Lettura dei driver installati…";
+		await LoadDriversAsync();
+	}
+
+	/// <summary>Driver installati, dal registro: è immediato, quindi si rilegge ogni volta (possono essere cambiati fuori da TurboPC).</summary>
+	private async Task LoadDriversAsync()
+	{
 		try
 		{
-			List<InstalledDriver> list = await DriverManager.LoadInstalledAsync();
-			InstalledList.ItemsSource = list;
-			InstalledStatus.Text = $"{list.Count} driver dei produttori installati.";
+			(_drivers, _verdicts) = await Task.Run(() =>
+			{
+				List<PnpDriver>? present = DeviceInventory.Present();
+				return (present == null ? null : DeviceInventory.Group(present), _verdictStore.Load());
+			});
+			ShowDrivers();
 		}
 		catch (Exception ex)
 		{
@@ -48,11 +118,28 @@ public partial class DriversView : UserControl, IPage
 		}
 	}
 
-	private static string Ago(DateTime d)
+	private void ShowDrivers()
 	{
-		int days = (int)(DateTime.Today - d).TotalDays;
-		string text = (days < 31) ? "questo mese" : ((days < 365) ? $"{days / 30} mesi fa" : ((days < 730) ? "più di 1 anno fa" : $"{days / 365} anni fa"));
-		return " (" + text + ")";
+		if (_drivers == null)
+		{
+			InstalledStatus.Text = "L'elenco dei driver non si può leggere.";
+			return;
+		}
+		DriverList.ItemsSource = _drivers.OrderBy((DriverGroup g) => g.Virtual).ThenBy((DriverGroup g) => g.Class == "DISPLAY" ? 0 : 1).ThenBy((DriverGroup g) => g.ClassLabel, StringComparer.CurrentCultureIgnoreCase).ThenBy((DriverGroup g) => g.Name, StringComparer.CurrentCultureIgnoreCase)
+			.Select((DriverGroup g) => new DriverRow(g, DriverVerdictStore.For(g, _verdicts), _manufacturer)).ToList();
+		int news = _drivers.Count((DriverGroup g) => DriverVerdictStore.For(g, _verdicts)?.Status == DriverStatus.UpdateAvailable);
+		InstalledStatus.Text = _drivers.Count + " driver dei produttori installati" + (news == 0 ? "." : news == 1 ? ", 1 ha una versione più nuova." : ", " + news + " hanno una versione più nuova.");
+	}
+
+	/// <summary>Stato dei driver dalle stesse risposte usate per gli aggiornamenti: nessuna seconda ricerca.</summary>
+	private async Task UpdateVerdictsAsync(WindowsSearch windows, UpdateCenter.NvidiaCheck? nvidia)
+	{
+		if (_drivers is not List<DriverGroup> drivers)
+		{
+			return;
+		}
+		_verdicts = await Task.Run(() => _verdictStore.Merge(DriverVerification.Evaluate(drivers, windows.Drivers, nvidia, DateTime.Now)));
+		ShowDrivers();
 	}
 
 	private async void Search_Click(object sender, RoutedEventArgs e)
@@ -74,10 +161,11 @@ public partial class DriversView : UserControl, IPage
 		WuStatus.Text = "Ricerca in corso su Windows Update, sito NVIDIA e app installate (di solito 30-90 secondi)…";
 		try
 		{
-			Task<(List<UpdateItem> Items, string? Error)> windows = UpdateCenter.SearchWindowsAsync();
-			Task<(UpdateItem? Item, string? Note)> nvidia = UpdateCenter.SearchNvidiaAsync();
-			Task<(List<UpdateItem> Items, string? Error)> apps = UpdateCenter.SearchAppsAsync();
-			await Task.WhenAll(windows, nvidia, apps);
+			Task<WindowsSearch> windows = UpdateCenter.SearchWindowsAsync();
+			Task<UpdateCenter.NvidiaCheck?> nvidiaCheck = UpdateCenter.CheckNvidiaAsync();
+			Task<AppsSearch> apps = UpdateCenter.SearchAppsAsync();
+			await Task.WhenAll(windows, nvidiaCheck, apps);
+			(UpdateItem? nvidiaItem, string? nvidiaNote) = UpdateCenter.NvidiaItem(nvidiaCheck.Result);
 			List<UpdateItem> found = new List<UpdateItem>();
 			List<string> notes = new List<string>();
 			found.AddRange(windows.Result.Items.Where((UpdateItem u) => u.Source == UpdateSource.Windows));
@@ -86,23 +174,32 @@ public partial class DriversView : UserControl, IPage
 			{
 				notes.Add(windows.Result.Error);
 			}
-			if (nvidia.Result.Item != null)
+			if (windows.Result.NeedUser.Count > 0)
 			{
-				found.Add(nvidia.Result.Item);
+				notes.Add("Da fare a mano in Windows Update, perché chiedono una conferma: " + string.Join("; ", windows.Result.NeedUser.Select((UpdateItem u) => u.Title)) + ".");
 			}
-			if (nvidia.Result.Note != null)
+			if (nvidiaItem != null)
 			{
-				notes.Add(nvidia.Result.Note);
+				found.Add(nvidiaItem);
+			}
+			if (nvidiaNote != null)
+			{
+				notes.Add(nvidiaNote);
 			}
 			found.AddRange(apps.Result.Items);
 			if (apps.Result.Error != null)
 			{
 				notes.Add(apps.Result.Error);
 			}
+			if (apps.Result.Excluded.Count > 0)
+			{
+				notes.Add("Esclusi dall'elenco: " + string.Join(", ", apps.Result.Excluded) + ". " + StreamingApps.Reason + ".");
+			}
 			int real = found.Count;
 			found.Add(UpdateCenter.StoreItem());
 			_updates = found;
-			WuStatus.Text = (real == 0) ? "✔ Nessun aggiornamento trovato: Windows, driver e app sono aggiornati. Puoi comunque far controllare le app dello Store." : ((real == 1) ? "Trovato 1 aggiornamento:" : $"Trovati {real} aggiornamenti:");
+			bool allAnswered = windows.Result.Error == null && apps.Result.Error == null && nvidiaCheck.Result?.Error == null;
+			WuStatus.Text = (real == 0) ? (allAnswered ? "✔ Nessun aggiornamento trovato. Puoi comunque far controllare le app dello Store." : "Nessun aggiornamento trovato, ma non tutte le fonti hanno risposto.") : ((real == 1) ? "Trovato 1 aggiornamento:" : $"Trovati {real} aggiornamenti:");
 			if (notes.Count > 0)
 			{
 				SourcesStatus.Text = string.Join("\n", notes);
@@ -111,6 +208,7 @@ public partial class DriversView : UserControl, IPage
 			UpdatesList.ItemsSource = found;
 			InstallBtn.Visibility = Visibility.Visible;
 			History.Add(PageTitle, $"Ricerca aggiornamenti: {real} disponibili");
+			await UpdateVerdictsAsync(windows.Result, nvidiaCheck.Result);
 		}
 		catch (Exception ex)
 		{
@@ -272,8 +370,9 @@ public partial class DriversView : UserControl, IPage
 		_updates = _updates.Except(done).ToList();
 		UpdatesList.ItemsSource = _updates;
 		int left = _updates.Count((UpdateItem u) => u.Source != UpdateSource.Store);
-		WuStatus.Text = (left == 0) ? "✔ Tutto aggiornato." : ((left == 1) ? "Resta 1 aggiornamento:" : $"Restano {left} aggiornamenti:");
+		WuStatus.Text = (left == 0) ? "✔ Installato tutto quello che era stato trovato." : ((left == 1) ? "Resta 1 aggiornamento:" : $"Restano {left} aggiornamenti:");
 		InstallBtn.Visibility = (_updates.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+		await LoadDriversAsync();
 		if (reboot)
 		{
 			MessageBox.Show("Per completare gli aggiornamenti di Windows devi riavviare il PC.\n\nSalva il lavoro aperto e riavvia quando vuoi.", PageTitle, MessageBoxButton.OK, MessageBoxImage.Asterisk);
@@ -287,6 +386,51 @@ public partial class DriversView : UserControl, IPage
 			OutputBox.AppendText(line + Environment.NewLine);
 			OutputBox.ScrollToEnd();
 		});
+	}
+
+	private void Site_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is Button { DataContext: DriverRow { SiteUrl.Length: > 0 } row })
+		{
+			try
+			{
+				Process.Start(new ProcessStartInfo(row.SiteUrl) { UseShellExecute = true });
+			}
+			catch (Exception ex)
+			{
+				InstalledStatus.Text = "Non riesco ad aprire il sito: " + ex.Message;
+			}
+		}
+	}
+
+	private async void Export_Click(object sender, RoutedEventArgs e)
+	{
+		var dlg = new OpenFolderDialog { Title = "Dove copio i driver installati?" };
+		if (dlg.ShowDialog(Window.GetWindow(this)) != true)
+		{
+			return;
+		}
+		ExportBtn.IsEnabled = false;
+		ExportBusy.Visibility = Visibility.Visible;
+		InstalledStatus.Text = "Copia dei driver in corso: può richiedere qualche minuto e occupare più di 1 GB…";
+		try
+		{
+			string folder = Path.Combine(dlg.FolderName, "Driver " + DateTime.Now.ToString("yyyy-MM-dd HHmm"));
+			Directory.CreateDirectory(folder);
+			// Strumento di Windows: copia i pacchetti già installati, non cambia niente.
+			(int code, string output) = await Cmd.RunAsync(Path.Combine(Environment.SystemDirectory, "pnputil.exe"), "/export-driver * \"" + folder + "\"");
+			int n = await Task.Run(() => Directory.EnumerateFiles(folder, "*.inf", SearchOption.AllDirectories).Count());
+			string last = output.Split('\n').Select((string l) => l.Trim()).LastOrDefault((string l) => l.Length > 0) ?? "";
+			InstalledStatus.Text = code == 0 && n > 0 ? "Copiati " + n + " driver in " + folder + ". Per reinstallarne uno: Gestione dispositivi, «Aggiorna driver», «Cerca i driver nel computer»."
+				: "Copia non completa (codice " + code + ", " + n + " driver copiati). " + last;
+			History.Add(PageTitle, "Copia dei driver installati: " + n + " in " + folder);
+		}
+		catch (Exception ex)
+		{
+			InstalledStatus.Text = "Copia non riuscita: " + ex.Message;
+		}
+		ExportBusy.Visibility = Visibility.Collapsed;
+		ExportBtn.IsEnabled = true;
 	}
 
 	private async void Tool_Click(object sender, RoutedEventArgs e)

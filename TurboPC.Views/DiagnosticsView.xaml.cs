@@ -1,15 +1,21 @@
 using System;
+using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using TurboPC.Core;
 
 namespace TurboPC.Views;
 
+public sealed record CountRow(string Label, string Value, Brush Brush);
+
+/// <summary>Gestione PC › Stabilità e diagnosi: con una sola lettura dei registri conta gli episodi e spiega i problemi.</summary>
 public partial class DiagnosticsView : UserControl, IPage
 {
-	private const string PageTitle = "Diagnosi problemi";
+	private const string PageTitle = "Stabilità e diagnosi";
 
 	private bool _analyzed;
 
@@ -40,7 +46,7 @@ public partial class DiagnosticsView : UserControl, IPage
 
 	private void Days_Changed(object sender, RoutedEventArgs e)
 	{
-		if (_ready && _analyzed)
+		if (_ready && _analyzed && !_scanning)
 		{
 			_ = AnalyzeAsync();
 		}
@@ -54,12 +60,13 @@ public partial class DiagnosticsView : UserControl, IPage
 		}
 		_scanning = true;
 		_analyzed = true;
-		AnalyzeBtn.IsEnabled = false;
+		AnalyzeBtn.IsEnabled = Days7.IsEnabled = Days30.IsEnabled = Days90.IsEnabled = false;
 		StatusText.Text = "Lettura del registro eventi…";
-		int days = (Days7.IsChecked == true) ? 7 : 30;
+		int days = (Days7.IsChecked == true) ? 7 : (Days90.IsChecked == true) ? 90 : 30;
 		try
 		{
 			DiagReport r = await Task.Run(() => EventDiagnostics.Analyze(days, CancellationToken.None, (string msg) => Dispatcher.InvokeAsync(() => StatusText.Text = msg)));
+			ShowStability(r.Stability);
 			FindingsList.ItemsSource = r.Findings;
 			SummaryCard.Visibility = Visibility.Visible;
 			VerdictText.Text = r.Verdict;
@@ -68,7 +75,7 @@ public partial class DiagnosticsView : UserControl, IPage
 				VerdictIcon.Text = "";
 				VerdictIcon.Foreground = Palette.Danger;
 			}
-			else if (r.Warn > 0)
+			else if (r.Warn > 0 || r.Unreadable.Count > 0)
 			{
 				VerdictIcon.Text = "";
 				VerdictIcon.Foreground = Palette.Warn;
@@ -79,7 +86,7 @@ public partial class DiagnosticsView : UserControl, IPage
 				VerdictIcon.Foreground = Palette.Ok;
 			}
 			VerdictSub.Text = $"Ultimi {days} giorni: " + ((r.Grave == 1) ? "1 problema grave" : $"{r.Grave} problemi gravi") + $", {r.Warn} da controllare" + ((r.Harmless > 0) ? $", {r.Harmless:N0} errori innocui che puoi ignorare." : ".") + " I problemi sono ordinati dal più importante.";
-			StatusText.Text = $"Letti {r.Scanned:N0} eventi del registro di Windows.";
+			StatusText.Text = $"Letti {r.Scanned:N0} eventi del registro di Windows." + (r.Unreadable.Count > 0 ? " " + string.Join(" ", r.Unreadable) : "");
 			History.Add(PageTitle, $"Analisi del registro eventi ({days} giorni): {r.Grave} gravi, {r.Warn} da controllare");
 		}
 		catch (Exception ex)
@@ -87,8 +94,28 @@ public partial class DiagnosticsView : UserControl, IPage
 			StatusText.Text = "Analisi non riuscita: " + ex.Message;
 		}
 		_scanning = false;
-		AnalyzeBtn.IsEnabled = true;
+		AnalyzeBtn.IsEnabled = Days7.IsEnabled = Days30.IsEnabled = Days90.IsEnabled = true;
 		UpdateRestoreButton();
+	}
+
+	private void ShowStability(StabilityReport? r)
+	{
+		StabilityCard.Visibility = r == null ? Visibility.Collapsed : Visibility.Visible;
+		if (r == null)
+		{
+			return;
+		}
+		CultureInfo it = CultureInfo.GetCultureInfo("it-IT");
+		CoverageText.Text = r.Coverage;
+		CountList.ItemsSource = Enum.GetValues<StabilityKind>().Select((StabilityKind k) => new CountRow(StabilityReport.Name(k), r.Count(k)?.ToString(it) ?? "n.d.",
+			r.Count(k) switch
+			{
+				null => Palette.Sub,
+				0 => Palette.Ok,
+				_ => k is StabilityKind.Bsod or StabilityKind.Whea or StabilityKind.Disk ? Palette.Danger : Palette.Warn
+			})).ToList();
+		EventList.ItemsSource = r.Events.Take(30).Select((StabilityEvent x) => new EnvRow(x.Time.ToString("dd/MM/yyyy HH:mm", it), StabilityReport.Name(x.Kind) + (x.Detail.Length > 0 ? ": " + x.Detail : ""))).ToList();
+		EventsExpander.Visibility = r.Events.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 	}
 
 	private void UpdateRestoreButton()
@@ -168,6 +195,11 @@ public partial class DiagnosticsView : UserControl, IPage
 	{
 		if (!(sender is Button { DataContext: ActionItem action } button))
 		{
+			return;
+		}
+		if (action.Page != null)
+		{
+			(Window.GetWindow(this) as MainWindow)?.Navigate(action.Page);
 			return;
 		}
 		if (_running && !action.IsQuick)

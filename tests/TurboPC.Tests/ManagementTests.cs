@@ -208,7 +208,7 @@ public class DriverVerificationTests
 	[Fact]
 	public void Windows_Update_che_tace_non_vuol_dire_aggiornato()
 	{
-		DriverVerdict v = V(DriverVerification.Evaluate(Installed, new List<DriverUpdate>(), null, Now), "Realtek")!;
+		DriverVerdict v = V(DriverVerification.Evaluate(Installed, new List<UpdateItem>(), null, Now), "Realtek")!;
 		Assert.Equal(DriverStatus.NothingOffered, v.Status);
 		Assert.Null(v.Latest);
 	}
@@ -216,7 +216,7 @@ public class DriverVerificationTests
 	[Fact]
 	public void Offerta_abbinata_per_ID_hardware_e_mai_piu_vecchia()
 	{
-		DriverUpdate Offer(string hw, string title) => new DriverUpdate { HardwareId = hw, Title = title, Date = new DateTime(2026, 6, 1) };
+		UpdateItem Offer(string hw, string title) => new UpdateItem { Source = UpdateSource.Driver, HardwareId = hw, Title = title, Date = new DateTime(2026, 6, 1) };
 		var r = DriverVerification.Evaluate(Installed, new[] { Offer("hdaudio\\x", "Realtek - MEDIA - 6.0.9.9"), Offer("PCI\\ALTRO", "Boh - 99.0.0.0") }, null, Now);
 		Assert.Equal((DriverStatus.UpdateAvailable, "6.0.9.9"), (V(r, "Realtek")!.Status, V(r, "Realtek")!.Latest));
 		Assert.Equal(DriverStatus.NothingOffered, V(r, "NVIDIA")!.Status);

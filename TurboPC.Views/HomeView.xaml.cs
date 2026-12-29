@@ -509,7 +509,7 @@ public partial class HomeView : UserControl, IPage, IComponentConnector, IStyleC
 				Title = $"SSD caldo: {hotDisk.Name} a {hotDisk.LiveTemp} °C",
 				Detail = "Sopra i 70 °C l'SSD rallenta per proteggersi e invecchia prima. Aggiungi un dissipatore sull'SSD (spesso la scheda madre ne ha uno da montare) o migliora il ricircolo d'aria nel case.",
 				ButtonText = "Salute dischi",
-				Target = "bench"
+				Target = "disks"
 			});
 		}
 		StressInterruption? stress = StressMarker.Interrupted();

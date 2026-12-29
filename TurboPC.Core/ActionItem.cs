@@ -22,6 +22,9 @@ public class ActionItem
 
 	public bool IsQuick { get; init; }
 
+	/// <summary>Scheda di TurboPC da aprire al posto di eseguire un comando (chiave di SiteMap).</summary>
+	public string? Page { get; init; }
+
 	public Func<Action<string>, Task> Run { get; init; } = (Action<string> _) => Task.CompletedTask;
 
 	public string RiskText => Risk.ToString();

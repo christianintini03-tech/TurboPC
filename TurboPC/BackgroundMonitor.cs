@@ -318,7 +318,7 @@ public sealed class BackgroundMonitor
 			{
 				DiskHealthReport r = bad[0];
 				string detail = r.Problems.FirstOrDefault() ?? (r.LifeLeft.HasValue ? "Vita residua stimata: " + r.LifeLeft + "%." : "Stato: " + r.Health + ".");
-				Alert("ssd-health", "Attenzione alla salute di " + r.Name, detail + " Copia i dati importanti; i dettagli sono in Benchmark e salute.", "bench", warning: true);
+				Alert("ssd-health", "Attenzione alla salute di " + r.Name, detail + " Copia i dati importanti; i dettagli sono in Gestione PC, Salute dei dischi.", "disks", warning: true);
 			}
 			s.SsdAlerted = _test ? s.SsdAlerted : signature;
 			s.Save();
@@ -341,13 +341,13 @@ public sealed class BackgroundMonitor
 		AppSettings s = AppSettings.Current;
 		try
 		{
-			var (items, error) = await UpdateCenter.SearchWindowsAsync();
-			if (error != null)
+			WindowsSearch windows = await UpdateCenter.SearchWindowsAsync();
+			if (windows.Error != null)
 			{
 				return; // niente rete o Windows Update occupato: riprova al prossimo giro
 			}
 			// Le definizioni dell'antivirus arrivano ogni giorno e Windows le installa da solo: non meritano un avviso.
-			List<UpdateItem> found = items.Where((UpdateItem i) => i.IsSelected && !IsDefinitionUpdate(i.Title)).ToList();
+			List<UpdateItem> found = windows.Items.Where((UpdateItem i) => i.IsSelected && !IsDefinitionUpdate(i.Title)).ToList();
 			try
 			{
 				var (nvidia, _) = await UpdateCenter.SearchNvidiaAsync();

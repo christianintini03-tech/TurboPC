@@ -50,8 +50,10 @@ public static class SiteMap
 		new SitePage("hardware", "Hardware e sensori", "\uE977", "pc", "gestione pc inventario hardware versioni bios sensori temperature consumi rapporto"),
 		new SitePage("drivers", "Driver e aggiornamenti", "\uE895", "pc", "windows update aggiornamenti driver nvidia winget store gestione dispositivi aggiorna programmi app"),
 		new SitePage("diagnosis", "Stabilità e diagnosi", "\uE9D9", "pc", "diagnosi problemi errori registro eventi crash whea schermata blu blocchi"),
+		new SitePage("disks", "Salute dei dischi", "\uEDA2", "pc", "smart ssd vita residua temperatura disco errori"),
 		new SitePage("game", "Modalità gioco", "\uE7FC", "pc", "gioco giochi gaming partita chiudi programmi"),
 		new SitePage("gameprofiles", "Profili per gioco", "\uE7FC", "pc", "profilo gaming singolo gioco scheda video hz frequenza schermo"),
+		new SitePage("backup", "Copie e ripristino", "\uE777", "pc", "backup copia dati annulla tornare indietro rollback punto di ripristino"),
 
 		new SitePage("repair", "Protezione e riparazione", "\uE83D", "windows", "sfc dism antivirus defender ripara stampa spooler punto di ripristino"),
 		new SitePage("network", "Rete", "\uE774", "windows", "internet wifi dns connessione ip"),

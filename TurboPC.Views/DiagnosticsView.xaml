@@ -8,8 +8,8 @@
     <DockPanel>
       <Border DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
         <StackPanel>
-        <TextBlock Text="Diagnosi problemi" Style="{StaticResource H1}" />
-        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Legge il registro eventi di Windows, riconosce i problemi più comuni (crash, spegnimenti, disco, driver, aggiornamenti) e ti spiega cosa fare. Gli errori innocui vengono separati, così non ti spaventano." />
+        <TextBlock Text="Stabilità e diagnosi" Style="{StaticResource H1}" />
+        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Legge i registri di Windows, conta crash, spegnimenti ed errori hardware, riconosce i problemi più comuni e ti spiega cosa fare. Gli errori innocui vengono separati, così non ti spaventano." />
         </StackPanel>
       </Border>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -25,7 +25,8 @@
           </Grid.ColumnDefinitions>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <RadioButton Name="Days7" Content="Ultimi 7 giorni" Style="{StaticResource Chip}" GroupName="DiagDays" Margin="0,0,8,0" Checked="Days_Changed" />
-            <RadioButton Name="Days30" Content="Ultimi 30 giorni" Style="{StaticResource Chip}" GroupName="DiagDays" IsChecked="True" Margin="0,0,14,0" Checked="Days_Changed" />
+            <RadioButton Name="Days30" Content="Ultimi 30 giorni" Style="{StaticResource Chip}" GroupName="DiagDays" IsChecked="True" Margin="0,0,8,0" Checked="Days_Changed" />
+            <RadioButton Name="Days90" Content="Ultimi 90 giorni" Style="{StaticResource Chip}" GroupName="DiagDays" Margin="0,0,14,0" Checked="Days_Changed" ToolTip="Può richiedere più tempo: legge tutti gli eventi di tre mesi." />
             <Button Name="AnalyzeBtn" Content="Analizza di nuovo" Style="{StaticResource Primary}" Click="Analyze_Click" />
           </StackPanel>
           <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0">
@@ -49,6 +50,43 @@
             </StackPanel>
           </Grid>
         </Border>
+      <Border Name="StabilityCard" Visibility="Collapsed" Style="{StaticResource Card}" Margin="0,0,0,14" Padding="20,16,20,18">
+        <StackPanel>
+          <TextBlock Text="Quante volte è successo" Style="{StaticResource H2}" />
+          <TextBlock Name="CoverageText" Style="{StaticResource Sub}" FontSize="12.5" Margin="0,8,0,4" TextWrapping="Wrap" />
+          <ItemsControl Name="CountList">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Width="205" Margin="0,8,12,0">
+                  <TextBlock Text="{Binding Value}" FontSize="22" FontWeight="SemiBold" Foreground="{Binding Brush}" />
+                  <TextBlock Text="{Binding Label}" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Expander Name="EventsExpander" Margin="0,12,0,0" Header="Gli ultimi episodi" Visibility="Collapsed">
+            <ItemsControl Name="EventList" Margin="4,4,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="150" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource SubBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+        </StackPanel>
+      </Border>
+
+        <TextBlock Text="Problemi e soluzioni" Style="{StaticResource H2}" FontSize="17" Margin="0,6,0,10" />
         <ItemsControl Name="FindingsList">
           <ItemsControl.ItemTemplate>
             <DataTemplate>

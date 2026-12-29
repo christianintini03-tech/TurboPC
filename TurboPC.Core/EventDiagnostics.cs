@@ -83,9 +83,18 @@ public class DiagReport
 
 	public int Scanned { get; set; }
 
+	/// <summary>Registri che non si sono potuti leggere: senza di loro «nessun problema» non si può dire.</summary>
+	public List<string> Unreadable { get; } = new List<string>();
+
 	public int Days { get; set; }
 
 	public bool Cancelled { get; set; }
+
+	/// <summary>Quando è stata fatta la lettura.</summary>
+	public DateTime At { get; set; }
+
+	/// <summary>Conteggi di crash, spegnimenti ed errori hardware, dalla stessa lettura. Null se la lettura è stata interrotta.</summary>
+	public StabilityReport? Stability { get; set; }
 
 	public int Grave => Findings.Count((DiagFinding f) => f.Severity == DiagSeverity.Grave);
 
@@ -105,7 +114,7 @@ public class DiagReport
 			{
 				return "Nessun problema grave, ma " + (Warn == 1 ? "c'è una cosa" : $"ci sono {Warn} cose") + " da tenere d'occhio";
 			}
-			return "Il PC è in salute: nessun problema rilevante";
+			return Unreadable.Count > 0 ? "I registri di Windows non sono leggibili del tutto: non posso dire come sta il PC" : "Il PC è in salute: nessun problema rilevante";
 		}
 	}
 }
@@ -216,11 +225,20 @@ public static class EventDiagnostics
 
 	private static readonly string[] GpuModules = new string[] { "nvwgf2um", "nvd3dum", "nvoglv", "nvlddmkm", "atiumd", "atidxx", "amdxc", "amdxx", "aticfx", "atio6axx", "igd10", "igd11", "igd12", "igdumd", "igxelpicd", "ig9icd", "ig75icd", "igc64" };
 
+	/// <summary>Ultima lettura completa fatta da quando TurboPC è aperto (la usa anche il rapporto, senza rileggere tutto).</summary>
+	public static DiagReport? Last { get; private set; }
+
+	/// <summary>
+	/// Legge una volta sola i registri «Sistema» e «Applicazioni» (sola lettura) e ne ricava sia i problemi spiegati sia i conteggi di stabilità.
+	/// I problemi eliminati dall'elenco restano nei conteggi: quelli dicono cosa è successo davvero.
+	/// </summary>
 	public static DiagReport Analyze(int days, CancellationToken ct, Action<string>? progress = null)
 	{
-		DiagReport report = new DiagReport { Days = days };
+		DiagReport report = new DiagReport { Days = days, At = DateTime.Now };
 		_dismissed = LoadDismissed();
 		Dictionary<string, Acc> accs = new Dictionary<string, Acc>(StringComparer.OrdinalIgnoreCase);
+		var stability = new List<StabilityEvent>();
+		var since = new Dictionary<string, DateTime?>();
 		long ms = (long)TimeSpan.FromDays(days).TotalMilliseconds;
 		string xpath = $"*[System[(Level=1 or Level=2 or Level=3) and TimeCreated[timediff(@SystemTime) <= {ms}]]]";
 		foreach (string log in new string[] { "System", "Application" })
@@ -228,6 +246,7 @@ public static class EventDiagnostics
 			progress?.Invoke("Lettura del registro «" + (log == "System" ? "Sistema" : "Applicazioni") + "»…");
 			try
 			{
+				DateTime oldest = StabilityReport.Oldest(log);
 				using EventLogReader reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, xpath) { ReverseDirection = true });
 				for (EventRecord rec = reader.ReadEvent(); rec != null; rec = reader.ReadEvent())
 				{
@@ -243,13 +262,19 @@ public static class EventDiagnostics
 						{
 							progress?.Invoke($"Analizzati {report.Scanned:N0} eventi…");
 						}
+						if (StabilityReport.Of(rec.TimeCreated, rec.ProviderName ?? "", rec.Id, rec.Level ?? 4, (int i) => P(rec, i)) is StabilityEvent se)
+						{
+							stability.Add(se);
+						}
 						Classify(log, rec, accs);
 					}
 				}
+				// Solo adesso: un registro letto a metà non deve sembrare «zero problemi».
+				since[log] = oldest;
 			}
 			catch (Exception ex) when (!(ex is OperationCanceledException))
 			{
-				progress?.Invoke("Registro «" + log + "» non leggibile: " + ex.Message);
+				report.Unreadable.Add("Registro «" + (log == "System" ? "Sistema" : "Applicazioni") + "» non leggibile: " + ex.Message);
 			}
 			if (report.Cancelled)
 			{
@@ -257,6 +282,11 @@ public static class EventDiagnostics
 			}
 		}
 		Build(report, accs);
+		if (!report.Cancelled)
+		{
+			report.Stability = StabilityReport.Build(stability, days, report.At, since.GetValueOrDefault("System"), since.GetValueOrDefault("Application"));
+			Last = report;
+		}
 		return report;
 	}
 
@@ -856,7 +886,7 @@ public static class EventDiagnostics
 		{
 			DiagFinding f = From(lowdisk, DiagSeverity.Attenzione, "\uea99", "Disco quasi pieno");
 			f.Meaning = "Windows ha segnalato che un disco è quasi pieno.";
-			f.Cause = "Con meno del 10% di spazio libero Windows rallenta e gli aggiornamenti falliscono. Usa la pagina Pulizia di TurboPC o Analisi cartella.";
+			f.Cause = "Con meno del 10% di spazio libero Windows rallenta e gli aggiornamenti falliscono. Usa Pulizia e spazio di TurboPC.";
 			f.Fixes.Add(Fixes.StorageSense());
 			list.Add(f);
 		}
@@ -983,24 +1013,29 @@ public static class Fixes
 		};
 	}
 
+	private static ActionItem OpenPage(string label, string what, string page)
+	{
+		return new ActionItem { Title = label, ButtonText = label, WhatItDoes = what, IsQuick = true, Page = page };
+	}
+
 	public static ActionItem Sfc()
 	{
-		return Make("Ripara file di sistema (SFC)", "Controlla i file di Windows e sostituisce quelli danneggiati. 5-15 minuti.", ActionCatalog.Exec("sfc.exe", "/scannow", System.Text.Encoding.Unicode), quick: false);
+		return Make("Ripara file di sistema (SFC)", "Controlla i file di Windows e sostituisce quelli danneggiati. 5-15 minuti.", ActionCatalog.Sfc, quick: false);
 	}
 
 	public static ActionItem Dism()
 	{
-		return Make("Ripara l'immagine (DISM)", "Scarica da Microsoft le parti di Windows danneggiate. Serve Internet; 10-20 minuti.", ActionCatalog.Exec("dism.exe", "/Online /Cleanup-Image /RestoreHealth"), quick: false);
+		return Make("Ripara l'immagine (DISM)", "Scarica da Microsoft le parti di Windows danneggiate. Serve Internet; 10-20 minuti.", ActionCatalog.DismRestore, quick: false);
 	}
 
 	public static ActionItem Chkdsk()
 	{
-		return Make("Controlla il disco", "Cerca errori nel file system del disco di sistema senza riavviare (chkdsk /scan).", ActionCatalog.Exec("chkdsk.exe", SystemInfo.SystemDrive + " /scan"), quick: false);
+		return Make("Controlla il disco", "Cerca errori nel file system del disco di sistema senza riavviare (chkdsk /scan).", ActionCatalog.CheckDisk, quick: false);
 	}
 
 	public static ActionItem DiskHealth()
 	{
-		return Make("Stato di salute dei dischi", "Mostra lo stato SMART dei dischi: salute, usura, temperatura ed errori di lettura.", ActionCatalog.Ps("Get-PhysicalDisk | ForEach-Object { $r = $_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; [pscustomobject]@{ Disco=$_.FriendlyName; Tipo=$_.MediaType; Salute=$_.HealthStatus; Stato=($_.OperationalStatus -join ','); 'Usura %'=$r.Wear; 'Temp °C'=$r.Temperature; 'Errori lettura'=$r.ReadErrorsUncorrected; 'Ore accensione'=$r.PowerOnHours } } | Format-Table -AutoSize | Out-String -Width 220; 'Salute «Healthy» = disco in buono stato. «Warning» o «Unhealthy» = fai subito un backup e valuta la sostituzione.'"), quick: false);
+		return OpenPage("Salute dei dischi", "Apre Gestione PC › Salute dei dischi: vita residua, temperatura, dati scritti ed errori (dati SMART).", "disks");
 	}
 
 	public static ActionItem MemoryTest()
@@ -1010,7 +1045,7 @@ public static class Fixes
 
 	public static ActionItem OptionalDrivers()
 	{
-		return Make("Aggiorna i driver", "Apre Windows Update › Aggiornamenti facoltativi, dove ci sono i driver aggiornati per il tuo PC.", ActionCatalog.Open("ms-settings:windowsupdate-optionalupdates"), quick: true);
+		return OpenPage("Aggiorna i driver", "Apre Gestione PC › Driver e aggiornamenti: cerca driver più nuovi e, se vuoi, li installa.", "drivers");
 	}
 
 	public static ActionItem DeviceManager()
@@ -1045,7 +1080,7 @@ public static class Fixes
 
 	public static ActionItem Winget()
 	{
-		return Make("Aggiorna tutti i programmi", "Aggiorna con winget tutti i programmi che hanno una versione nuova.", ActionCatalog.Open("cmd.exe", "/k winget upgrade --all"), quick: true);
+		return OpenPage("Aggiorna i programmi", "Apre Gestione PC › Driver e aggiornamenti: cerca i programmi con una versione nuova e scegli quali aggiornare.", "drivers");
 	}
 
 	public static ActionItem AppsSettings()

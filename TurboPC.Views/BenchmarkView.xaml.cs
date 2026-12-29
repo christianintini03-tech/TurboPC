@@ -226,7 +226,6 @@ public partial class BenchmarkView : UserControl, IPage
 		RamBtn.IsEnabled = !busy;
 		GpuBtn.IsEnabled = !busy;
 		DiskBtn.IsEnabled = !busy;
-		HealthBtn.IsEnabled = !busy;
 		ExportBtn.IsEnabled = !busy;
 		CompareBtn.IsEnabled = !busy;
 		CopyBtn.IsEnabled = !busy;
@@ -370,18 +369,6 @@ public partial class BenchmarkView : UserControl, IPage
 		DiskResult.Text = text + cmp;
 		History.Add(PageTitle, $"Benchmark disco {letter}: lettura {r.SeqReadMBs:N0} MB/s, scrittura {r.SeqWriteMBs:N0} MB/s");
 		await AddToLabAsync(key, LabRunner.Disk(r), sensors, conditions);
-	}
-
-	private async Task HealthAsync()
-	{
-		Progress("Lettura dei dati SMART dei dischi…");
-		HealthStatus.Text = "Lettura dei dati di salute…";
-		List<DiskHealthReport> list = await DiskHealth.CheckAsync();
-		HealthList.ItemsSource = list;
-		int bad = list.Count((DiskHealthReport d) => d.Level == 2);
-		int warn = list.Count((DiskHealthReport d) => d.Level == 1);
-		HealthStatus.Text = (list.Count == 0) ? "Nessun disco trovato." : ((bad > 0) ? $"Attenzione: {bad} dischi con problemi seri." : ((warn > 0) ? ((warn == list.Count) ? "Tutti i dischi funzionano, ma ci sono avvisi da leggere." : $"{warn} dischi da tenere d'occhio, gli altri sono sani.") : $"Tutti i {list.Count} dischi sono in buona salute.")) + "  Controllato alle " + DateTime.Now.ToString("HH:mm") + ".";
-		History.Add(PageTitle, "Controllo salute dischi: " + string.Join(", ", list.Select((DiskHealthReport d) => d.Name + " " + d.LifeText + " vita, " + d.Verdict.ToLowerInvariant())));
 	}
 
 	// ---------------- Esporta / confronta ----------------
@@ -763,11 +750,6 @@ public partial class BenchmarkView : UserControl, IPage
 		await RunAsync(DiskAsync);
 	}
 
-	private async void Health_Click(object sender, RoutedEventArgs e)
-	{
-		await RunAsync((CancellationToken _) => HealthAsync(), checkConditions: false);
-	}
-
 	private async void All_Click(object sender, RoutedEventArgs e)
 	{
 		await RunAsync(async (CancellationToken ct) =>
@@ -789,10 +771,6 @@ public partial class BenchmarkView : UserControl, IPage
 					DiskCombo.SelectedItem = letters.First((string l) => l.Equals(sys, StringComparison.OrdinalIgnoreCase));
 				}
 				await DiskAsync(ct);
-			}
-			if (!ct.IsCancellationRequested)
-			{
-				await HealthAsync();
 			}
 		});
 	}

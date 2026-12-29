@@ -79,7 +79,11 @@ public partial class MainWindow : Window, IComponentConnector
 		case "results":
 			return new LabView();
 		case "hardware":
-			return new ManageView();
+			return new HardwareView();
+		case "disks":
+			return new DisksView();
+		case "backup":
+			return new BackupView();
 		case "stress":
 			return new StressView();
 		case "slow":

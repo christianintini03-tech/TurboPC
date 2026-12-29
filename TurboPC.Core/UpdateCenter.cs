@@ -40,6 +40,11 @@ public class UpdateItem : INotifyPropertyChanged
 	/// <summary>Solo per il driver NVIDIA: indirizzo del pacchetto da scaricare.</summary>
 	public string Url { get; init; } = "";
 
+	/// <summary>Solo per i driver di Windows Update: data del driver e dispositivo a cui è destinato.</summary>
+	public DateTime? Date { get; init; }
+
+	public string HardwareId { get; init; } = "";
+
 	public string SourceLabel => Source switch
 	{
 		UpdateSource.Windows => "WINDOWS UPDATE",
@@ -71,6 +76,18 @@ public class UpdateItem : INotifyPropertyChanged
 
 	public event PropertyChangedEventHandler? PropertyChanged;
 }
+
+/// <summary>Risposta di Windows Update: ciò che TurboPC può installare da solo e ciò che chiede qualcosa all'utente (va fatto da Windows Update).</summary>
+public sealed record WindowsSearch(List<UpdateItem> Items, List<UpdateItem> NeedUser, string? Error)
+{
+	/// <summary>Tutti i driver proposti, per dire lo stato di quelli installati. Null se Windows Update non ha risposto.</summary>
+	public List<UpdateItem>? Drivers => Error != null ? null : Items.Concat(NeedUser).Where((UpdateItem u) => u.Source == UpdateSource.Driver).ToList();
+
+	public static WindowsSearch Failed(string error) => new WindowsSearch(new List<UpdateItem>(), new List<UpdateItem>(), error);
+}
+
+/// <summary>Programmi con una versione nuova secondo winget. Excluded: Sunshine e Moonlight, mai proposti.</summary>
+public sealed record AppsSearch(List<UpdateItem> Items, List<string> Excluded, string? Error);
 
 /// <summary>
 /// Cerca e installa tutti gli aggiornamenti senza aprire altri programmi:
@@ -105,64 +122,72 @@ public static class UpdateCenter
 
 	private const string WuSession = "$s=New-Object -ComObject Microsoft.Update.Session; $s.ClientApplicationID='TurboPC'; $se=$s.CreateUpdateSearcher(); $se.ServerSelection=2; $se.Online=$true; $res=$se.Search(\"IsInstalled=0 and IsHidden=0\"); ";
 
-	public static async Task<(List<UpdateItem> Items, string? Error)> SearchWindowsAsync()
+	/// <summary>Una ricerca sola per tutto: aggiornamenti di Windows e driver.</summary>
+	public static async Task<WindowsSearch> SearchWindowsAsync()
 	{
 		try
 		{
-			JsonElement? root = await DriverManager.PsJsonAsync("try { " + WuSession + "$r=@(foreach($u in $res.Updates){ [pscustomobject]@{ Id=$u.Identity.UpdateID; Title=$u.Title; Type=[int]$u.Type; Browse=[bool]$u.BrowseOnly; Input=[bool]$u.InstallationBehavior.CanRequestUserInput; Size=[int64]$u.MaxDownloadSize; Class=[string]$u.DriverClass } }); ConvertTo-Json -InputObject @{ ok=$true; items=$r } -Depth 4 -Compress | Out-File -Encoding utf8 $out } catch { ConvertTo-Json -InputObject @{ ok=$false; err=$_.Exception.Message; code=('0x{0:X8}' -f $_.Exception.HResult) } -Compress | Out-File -Encoding utf8 $out }");
-			if (root == null)
-			{
-				return (new List<UpdateItem>(), "Windows Update non ha risposto.");
-			}
-			JsonElement r = root.Value;
-			if (!r.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
-			{
-				return (new List<UpdateItem>(), $"Windows Update: ricerca non riuscita ({Str(r, "code")}). {Str(r, "err").Trim()}".Trim());
-			}
-			List<UpdateItem> list = new List<UpdateItem>();
-			if (r.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
-			{
-				foreach (JsonElement e in items.EnumerateArray())
-				{
-					// Aggiornamenti che durante l'installazione chiedono qualcosa all'utente: non si possono fare senza finestre.
-					if (Str(e, "Input") == "true")
-					{
-						continue;
-					}
-					bool driver = Str(e, "Type") == "2";
-					bool optional = Str(e, "Browse") == "true";
-					long.TryParse(Str(e, "Size"), out var size);
-					string cls = Str(e, "Class");
-					List<string> details = new List<string>();
-					if (driver)
-					{
-						details.Add(string.IsNullOrEmpty(cls) ? "Driver" : DriverManager.ClassLabel(cls));
-					}
-					if (optional)
-					{
-						details.Add("facoltativo (anteprima o aggiornamento di funzionalità)");
-					}
-					// MaxDownloadSize è il pacchetto completo (anche decine di GB), non quanto si scarica davvero: solo per i driver è attendibile.
-					if (driver && size > 0)
-					{
-						details.Add(Fmt.Bytes(size));
-					}
-					list.Add(new UpdateItem
-					{
-						Source = driver ? UpdateSource.Driver : UpdateSource.Windows,
-						Id = Str(e, "Id"),
-						Title = Str(e, "Title"),
-						Details = string.Join("  •  ", details),
-						IsSelected = !optional
-					});
-				}
-			}
-			return (list, null);
+			JsonElement? root = await DriverManager.PsJsonAsync("try { " + WuSession + "$r=@(foreach($u in $res.Updates){ $drv=([int]$u.Type -eq 2); [pscustomobject]@{ Id=$u.Identity.UpdateID; Title=$u.Title; Type=[int]$u.Type; Browse=[bool]$u.BrowseOnly; Input=[bool]$u.InstallationBehavior.CanRequestUserInput; Size=[int64]$u.MaxDownloadSize; Class=[string]$u.DriverClass; Date=$(if($drv -and $u.DriverVerDate){([datetime]$u.DriverVerDate).ToString('yyyy-MM-dd')}else{''}); Hw=$(if($drv){[string]$u.DriverHardwareID}else{''}) } }); ConvertTo-Json -InputObject @{ ok=$true; items=$r } -Depth 4 -Compress | Out-File -Encoding utf8 $out } catch { ConvertTo-Json -InputObject @{ ok=$false; err=$_.Exception.Message; code=('0x{0:X8}' -f $_.Exception.HResult) } -Compress | Out-File -Encoding utf8 $out }");
+			return root == null ? WindowsSearch.Failed("Windows Update non ha risposto.") : ParseWindows(root.Value);
 		}
 		catch (Exception ex)
 		{
-			return (new List<UpdateItem>(), "Windows Update: " + ex.Message);
+			return WindowsSearch.Failed("Windows Update: " + ex.Message);
 		}
+	}
+
+	/// <summary>Legge la risposta di Windows Update. Separata dalla ricerca per poterla provare.</summary>
+	public static WindowsSearch ParseWindows(JsonElement r)
+	{
+		if (!r.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+		{
+			string code = Str(r, "code");
+			string hint = (code is "0x8024002E" or "0x8024401C" or "0x80244022" or "0x80072EE2" or "0x80072EFD") ? " Controlla la connessione a Internet." : ((code is "0x8024500C" or "0x8024402C") ? " Sui PC aziendali l'accesso diretto a Windows Update può essere bloccato dall'IT." : "");
+			return WindowsSearch.Failed($"Windows Update: ricerca non riuscita ({code}).{hint} {Str(r, "err").Trim()}".Trim());
+		}
+		var result = new WindowsSearch(new List<UpdateItem>(), new List<UpdateItem>(), null);
+		if (!r.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+		{
+			return result;
+		}
+		foreach (JsonElement e in items.EnumerateArray())
+		{
+			bool driver = Str(e, "Type") == "2";
+			bool optional = Str(e, "Browse") == "true";
+			long.TryParse(Str(e, "Size"), out var size);
+			string cls = Str(e, "Class");
+			DateTime? date = DateTime.TryParseExact(Str(e, "Date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime d) ? d : null;
+			List<string> details = new List<string>();
+			if (driver)
+			{
+				details.Add(string.IsNullOrEmpty(cls) ? "Driver" : DriverManager.ClassLabel(cls));
+				if (date != null)
+				{
+					details.Add("driver del " + date.Value.ToString("dd/MM/yyyy"));
+				}
+			}
+			if (optional)
+			{
+				details.Add("facoltativo (anteprima o aggiornamento di funzionalità)");
+			}
+			// MaxDownloadSize è il pacchetto completo (anche decine di GB), non quanto si scarica davvero: solo per i driver è attendibile.
+			if (driver && size > 0)
+			{
+				details.Add(Fmt.Bytes(size));
+			}
+			// Aggiornamenti che durante l'installazione chiedono qualcosa all'utente: non si possono fare senza finestre.
+			(Str(e, "Input") == "true" ? result.NeedUser : result.Items).Add(new UpdateItem
+			{
+				Source = driver ? UpdateSource.Driver : UpdateSource.Windows,
+				Id = Str(e, "Id"),
+				Title = Str(e, "Title"),
+				Details = string.Join("  •  ", details),
+				Date = date,
+				HardwareId = Str(e, "Hw"),
+				IsSelected = !optional
+			});
+		}
+		return result;
 	}
 
 	/// <summary>Scarica e installa gli aggiornamenti di Windows scelti: dice se sono riusciti e se serve il riavvio.</summary>
@@ -235,9 +260,11 @@ public static class UpdateCenter
 		}
 	}
 
-	public static async Task<(UpdateItem? Item, string? Note)> SearchNvidiaAsync()
+	public static async Task<(UpdateItem? Item, string? Note)> SearchNvidiaAsync() => NvidiaItem(await CheckNvidiaAsync());
+
+	/// <summary>Voce da installare (o nota) a partire dalla risposta del sito NVIDIA: così il sito si interroga una volta sola.</summary>
+	public static (UpdateItem? Item, string? Note) NvidiaItem(NvidiaCheck? c)
 	{
-		NvidiaCheck? c = await CheckNvidiaAsync();
 		if (c == null)
 		{
 			return (null, null);
@@ -416,19 +443,26 @@ public static class UpdateCenter
 		return t.Length == 0 || t is "-" or "\\" or "|" or "/" || t.Any((char c) => c is '█' or '▒' or '░');
 	}
 
-	public static async Task<(List<UpdateItem> Items, string? Error)> SearchAppsAsync()
+	public static async Task<AppsSearch> SearchAppsAsync()
 	{
 		(int code, string output) = await Cmd.RunAsync("winget", "upgrade --accept-source-agreements --disable-interactivity", null, Encoding.UTF8);
 		if (code == -1)
 		{
-			return (new List<UpdateItem>(), "App: winget non è disponibile su questo PC (si installa con «Programma di installazione app» dal Microsoft Store).");
+			return new AppsSearch(new List<UpdateItem>(), new List<string>(), "App: winget non è disponibile su questo PC (si installa con «Programma di installazione app» dal Microsoft Store).");
 		}
+		return ParseApps(output);
+	}
+
+	/// <summary>Legge la tabella di «winget upgrade». Sunshine e Moonlight non entrano nell'elenco.</summary>
+	public static AppsSearch ParseApps(string output)
+	{
+		List<string> excluded = new List<string>();
 		List<string> lines = output.Replace("\r", "\n").Split('\n').Where((string l) => !IsNoise(l)).ToList();
 		int sep = lines.FindIndex((string l) => l.Trim().Length > 20 && l.Trim().All((char c) => c == '-'));
 		List<UpdateItem> list = new List<UpdateItem>();
 		if (sep <= 0)
 		{
-			return (list, null);
+			return new AppsSearch(list, excluded, null);
 		}
 		// Colonne prese dalle posizioni dell'intestazione: i nomi delle colonne cambiano con la lingua.
 		string header = lines[sep - 1];
@@ -442,7 +476,7 @@ public static class UpdateCenter
 		}
 		if (starts.Count < 4)
 		{
-			return (list, null);
+			return new AppsSearch(list, excluded, null);
 		}
 		string Col(string l, int k)
 		{
@@ -466,6 +500,11 @@ public static class UpdateCenter
 			{
 				break;
 			}
+			if (StreamingApps.Is(Col(l, 0), id))
+			{
+				excluded.Add(Col(l, 0).TrimEnd('…'));
+				continue;
+			}
 			string current = Col(l, 2);
 			string available = Col(l, 3);
 			list.Add(new UpdateItem
@@ -476,12 +515,17 @@ public static class UpdateCenter
 				Details = $"{current} → {available}  •  {id}"
 			});
 		}
-		return (list, null);
+		return new AppsSearch(list, excluded, null);
 	}
 
 	/// <summary>Aggiorna una app con winget, senza finestre. True se riuscito.</summary>
 	public static async Task<bool> InstallAppAsync(UpdateItem item, Action<string> log)
 	{
+		if (StreamingApps.Is(item.Title, item.Id))
+		{
+			log(item.Title + ": non aggiornato. " + StreamingApps.Reason + ".");
+			return false;
+		}
 		log("App: aggiorno " + item.Title + "…");
 		(int code, string _) = await Cmd.RunAsync("winget", $"upgrade --id \"{item.Id.Replace("\"", "")}\" --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", (string l) =>
 		{

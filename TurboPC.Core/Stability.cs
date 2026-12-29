@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.Eventing.Reader;
 using System.Globalization;
-using System.IO;
 using System.Linq;
-using System.Threading;
 
 namespace TurboPC.Core;
 
@@ -147,59 +145,16 @@ public sealed class StabilityReport
 		_ => ""
 	};
 
-	private const string SystemQuery = "*[System[(Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] or Provider[@Name='Microsoft-Windows-Kernel-Power'] or Provider[@Name='EventLog'] or Provider[@Name='Microsoft-Windows-WHEA-Logger'] or Provider[@Name='Display'] or Provider[@Name='nvlddmkm'] or Provider[@Name='amdkmdag'] or Provider[@Name='amdkmdap'] or Provider[@Name='igfx'] or Provider[@Name='igfxn'] or Provider[@Name='disk'] or Provider[@Name='Ntfs'] or Provider[@Name='Microsoft-Windows-Ntfs']) and (Level=1 or Level=2 or Level=3) and TimeCreated[timediff(@SystemTime) <= {0}]]]";
+	/// <summary>Un evento di Windows come episodio di stabilità, o null se non lo riguarda.</summary>
+	public static StabilityEvent? Of(DateTime? time, string provider, int id, int level, Func<int, string> property) =>
+		time is DateTime t && Classify(provider, id, level, property) is StabilityKind k ? new StabilityEvent(t, k, Detail(k, id, property)) : null;
 
-	private const string ApplicationQuery = "*[System[(Provider[@Name='Application Error'] or Provider[@Name='Application Hang']) and TimeCreated[timediff(@SystemTime) <= {0}]]]";
-
-	/// <summary>Legge i registri di Windows (sola lettura): solo gli eventi che servono, non tutto il registro.</summary>
-	public static StabilityReport Read(int days, CancellationToken ct)
+	/// <summary>Data del primo evento rimasto nel registro: prima di allora non si sa niente. Un registro vuoto è leggibile ma copre solo da adesso.</summary>
+	public static DateTime Oldest(string log)
 	{
-		var raw = new List<StabilityEvent>();
-		long ms = (long)TimeSpan.FromDays(days).TotalMilliseconds;
-		DateTime? sys = ReadLog("System", string.Format(CultureInfo.InvariantCulture, SystemQuery, ms), raw, ct);
-		DateTime? app = ReadLog("Application", string.Format(CultureInfo.InvariantCulture, ApplicationQuery, ms), raw, ct);
-		return Build(raw, days, DateTime.Now, sys, app);
-	}
-
-	private static DateTime? ReadLog(string log, string xpath, List<StabilityEvent> into, CancellationToken ct)
-	{
-		try
-		{
-			DateTime? oldest;
-			using (var first = new EventLogReader(new EventLogQuery(log, PathType.LogName)))
-			using (EventRecord? r = first.ReadEvent())
-			{
-				// Registro vuoto: è leggibile ma copre solo da adesso.
-				oldest = r?.TimeCreated ?? DateTime.Now;
-			}
-			using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, xpath) { ReverseDirection = true });
-			for (EventRecord? rec = reader.ReadEvent(); rec != null && !ct.IsCancellationRequested; rec = reader.ReadEvent())
-			{
-				using (rec)
-				{
-					string P(int i)
-					{
-						try
-						{
-							return rec.Properties.Count > i ? (Convert.ToString(rec.Properties[i].Value, CultureInfo.InvariantCulture) ?? "").Trim() : "";
-						}
-						catch
-						{
-							return "";
-						}
-					}
-					if (rec.TimeCreated is DateTime t && Classify(rec.ProviderName ?? "", rec.Id, rec.Level ?? 4, P) is StabilityKind k)
-					{
-						into.Add(new StabilityEvent(t, k, Detail(k, rec.Id, P)));
-					}
-				}
-			}
-			return oldest;
-		}
-		catch
-		{
-			return null;
-		}
+		using var first = new EventLogReader(new EventLogQuery(log, PathType.LogName));
+		using EventRecord? r = first.ReadEvent();
+		return r?.TimeCreated ?? DateTime.Now;
 	}
 
 	public static string Name(StabilityKind k) => k switch

@@ -53,6 +53,13 @@ public static class ActionCatalog
 		};
 	}
 
+	// Comandi usati sia qui sia nella diagnosi: scritti una volta sola.
+	internal static Func<Action<string>, Task> Sfc => Exec("sfc.exe", "/scannow", Encoding.Unicode);
+
+	internal static Func<Action<string>, Task> DismRestore => Exec("dism.exe", "/Online /Cleanup-Image /RestoreHealth");
+
+	internal static Func<Action<string>, Task> CheckDisk => Exec("chkdsk.exe", SystemInfo.SystemDrive + " /scan");
+
 	public static async Task CreateRestorePointAsync(Action<string> log)
 	{
 		log("Creazione del punto di ripristino in corso (può richiedere un minuto)…");
@@ -82,16 +89,6 @@ public static class ActionCatalog
 			},
 			new ActionItem
 			{
-				Icon = "\ue777",
-				Title = "Windows Update",
-				WhatItDoes = "Apre la pagina degli aggiornamenti di Windows.",
-				Benefit = "Aggiornamenti di sicurezza, correzioni e driver: tenere Windows aggiornato evita molti problemi.",
-				ButtonText = "Apri",
-				IsQuick = true,
-				Run = Open("ms-settings:windowsupdate")
-			},
-			new ActionItem
-			{
 				Icon = "\ue81c",
 				Title = "Crea un punto di ripristino",
 				WhatItDoes = "Salva lo stato attuale di impostazioni e file di sistema.",
@@ -104,7 +101,7 @@ public static class ActionCatalog
 				Title = "Verifica i file di sistema (SFC)",
 				WhatItDoes = "Controlla tutti i file protetti di Windows e sostituisce quelli danneggiati o modificati.",
 				Benefit = "Risolve crash, errori strani e funzioni di Windows che hanno smesso di funzionare. Richiede 5-15 minuti.",
-				Run = Exec("sfc.exe", "/scannow", Encoding.Unicode)
+				Run = Sfc
 			},
 			new ActionItem
 			{
@@ -112,7 +109,7 @@ public static class ActionCatalog
 				Title = "Ripara l'immagine di Windows (DISM)",
 				WhatItDoes = "Confronta l'archivio dei componenti di Windows con quello ufficiale e scarica le parti corrotte.",
 				Benefit = "Sistema i casi in cui SFC non riesce a riparare e gli aggiornamenti che falliscono. Serve Internet; 10-20 minuti.",
-				Run = Exec("dism.exe", "/Online /Cleanup-Image /RestoreHealth")
+				Run = DismRestore
 			},
 			new ActionItem
 			{
@@ -130,7 +127,7 @@ public static class ActionCatalog
 				Title = "Controlla il disco di sistema",
 				WhatItDoes = "Analizza il file system del disco di sistema alla ricerca di errori, senza riavviare (chkdsk /scan).",
 				Benefit = "Scopre in anticipo errori del disco che causano blocchi, file corrotti e rallentamenti.",
-				Run = Exec("chkdsk.exe", SystemInfo.SystemDrive + " /scan")
+				Run = CheckDisk
 			},
 			new ActionItem
 			{
@@ -271,16 +268,6 @@ public static class ActionCatalog
 		{
 			new ActionItem
 			{
-				Icon = "\ue896",
-				Title = "Aggiorna tutti i programmi (winget)",
-				WhatItDoes = "Apre una finestra che aggiorna in un colpo solo tutti i programmi installati usando il gestore pacchetti di Windows.",
-				Benefit = "Programmi aggiornati significano meno falle di sicurezza e meno bug, senza scaricare ogni installer a mano.",
-				ButtonText = "Avvia",
-				IsQuick = true,
-				Run = Open("cmd.exe", "/k winget upgrade --all")
-			},
-			new ActionItem
-			{
 				Icon = "\ue83f",
 				Title = "Report sulla batteria",
 				WhatItDoes = "Genera e apre il rapporto di Windows con capacità reale, cicli di carica e storico di utilizzo della batteria.",
@@ -305,7 +292,6 @@ public static class ActionCatalog
 			Tool("\uea99", "Pulizia disco di Windows", "Apre lo strumento classico di pulizia, incluse le vecchie installazioni di Windows (Windows.old).", "Dopo un grande aggiornamento può liberare 10-20 GB.", "cleanmgr.exe"),
 			Tool("\ueda2", "Sensore memoria", "Apre le impostazioni che fanno pulire a Windows i file temporanei in automatico.", "Il disco resta in ordine senza che tu debba ricordartene.", "ms-settings:storagesense"),
 			Tool("\ue7e8", "Opzioni risparmio energia", "Apre i piani di alimentazione e le impostazioni di sospensione.", "Scegli tra prestazioni e autonomia.", "control.exe", "powercfg.cpl"),
-			Tool("\ue950", "Gestione dispositivi", "Elenco di tutto l'hardware con stato dei driver.", "Individua driver mancanti o con errori (icona gialla).", "devmgmt.msc"),
 			Tool("\ue713", "Servizi", "Elenco completo dei servizi di Windows con stato e tipo di avvio.", "Per controllare o ripristinare manualmente un servizio.", "services.msc"),
 			Tool("\ue946", "Informazioni di sistema", "Riepilogo completo di hardware, driver e configurazione.", "Utile per assistenza, compatibilità e aggiornamenti.", "msinfo32.exe"),
 			Tool("\ue9d9", "Diagnostica memoria", "Pianifica un test della RAM al prossimo riavvio.", "Verifica se schermate blu e crash casuali dipendono da un modulo di RAM difettoso.", "mdsched.exe"),

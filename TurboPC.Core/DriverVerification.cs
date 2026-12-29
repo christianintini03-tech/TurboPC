@@ -53,7 +53,7 @@ public static class DriverVerification
 	public const string WindowsSource = "Windows Update";
 
 	/// <summary>Esito per ogni gruppo. Un gruppo senza voce non è stato verificato in questo controllo (fonte non raggiunta o assente).</summary>
-	public static Dictionary<string, DriverVerdict> Evaluate(IReadOnlyList<DriverGroup> installed, IReadOnlyList<DriverUpdate>? windows, UpdateCenter.NvidiaCheck? nvidia, DateTime now)
+	public static Dictionary<string, DriverVerdict> Evaluate(IReadOnlyList<DriverGroup> installed, IReadOnlyList<UpdateItem>? windows, UpdateCenter.NvidiaCheck? nvidia, DateTime now)
 	{
 		var result = new Dictionary<string, DriverVerdict>();
 		foreach (DriverGroup g in installed.Where((DriverGroup d) => !d.Virtual))
@@ -67,7 +67,7 @@ public static class DriverVerification
 			{
 				continue;
 			}
-			DriverUpdate? offer = windows.Where((DriverUpdate u) => u.HardwareId.Length > 0 && g.HardwareIds.Contains(u.HardwareId, StringComparer.OrdinalIgnoreCase)).OrderByDescending((DriverUpdate u) => u.Date ?? DateTime.MinValue).FirstOrDefault();
+			UpdateItem? offer = windows.Where((UpdateItem u) => u.HardwareId.Length > 0 && g.HardwareIds.Contains(u.HardwareId, StringComparer.OrdinalIgnoreCase)).OrderByDescending((UpdateItem u) => u.Date ?? DateTime.MinValue).FirstOrDefault();
 			string? version = offer == null ? null : VersionInTitle(offer.Title);
 			// Windows Update a volte ripropone un driver più vecchio: non è un aggiornamento.
 			bool newer = offer != null && IsNewer(version, offer.Date, g);

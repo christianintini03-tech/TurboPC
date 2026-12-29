@@ -15,8 +15,8 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
       <StackPanel>
-      <TextBlock Text="Benchmark e salute" Style="{StaticResource H1}" />
-      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Misura la velocità di processore, memoria RAM, scheda video e dischi, e controlla lo stato di salute degli SSD. Utile per confrontare il PC prima e dopo un'ottimizzazione o un aggiornamento." />
+      <TextBlock Text="Prove" Style="{StaticResource H1}" />
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Misura la velocità di processore, memoria RAM, scheda video e dischi. Utile per confrontare il PC prima e dopo un'ottimizzazione o un aggiornamento." />
       </StackPanel>
     </Border>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -164,42 +164,6 @@
         </StackPanel>
       </Border>
 
-      <Grid Margin="0,22,0,6">
-        <StackPanel Margin="0,0,160,0">
-          <TextBlock Text="Salute dei dischi" Style="{StaticResource H2}" FontSize="17" />
-          <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" Text="Legge dal controller di ogni disco vita residua, dati scritti, ore di accensione, temperatura ed errori (dati SMART), e ti dice se il disco è sano." />
-        </StackPanel>
-        <Button Name="HealthBtn" Content="Controlla salute" Style="{StaticResource Primary}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="Health_Click" />
-      </Grid>
-      <TextBlock Name="HealthStatus" Foreground="{DynamicResource SubBrush}" Margin="0,4,0,8" />
-      <ItemsControl Name="HealthList">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="0">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="4" />
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="170" />
-                </Grid.ColumnDefinitions>
-                <Border Background="{Binding VerdictBrush}" CornerRadius="4,0,0,4" />
-                <StackPanel Grid.Column="1" Margin="16,14,10,14">
-                  <TextBlock Style="{StaticResource H2}" Text="{Binding Name}" />
-                  <TextBlock Foreground="{DynamicResource SubBrush}" FontSize="12" Margin="0,3,0,0" Text="{Binding Header}" />
-                  <TextBlock FontWeight="SemiBold" Margin="0,8,0,0" Foreground="{Binding VerdictBrush}" Text="{Binding Verdict}" />
-                  <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="20" Text="{Binding StatsText}" />
-                  <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Text="{Binding ProblemsText}" Visibility="{Binding HasProblems, Converter={StaticResource BoolVis}}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Margin="0,14,18,14" VerticalAlignment="Center" Visibility="{Binding HasLife, Converter={StaticResource BoolVis}}">
-                  <TextBlock Text="Vita residua" Foreground="{DynamicResource SubBrush}" FontSize="12" HorizontalAlignment="Right" />
-                  <TextBlock Text="{Binding LifeText}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{Binding LifeBrush}" />
-                  <ProgressBar Maximum="100" Value="{Binding LifeBar, Mode=OneWay}" Margin="0,6,0,0" />
-                </StackPanel>
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
     </StackPanel>
   </ScrollViewer>
   </DockPanel>
