@@ -83,7 +83,7 @@ public partial class FolderView : UserControl, IPage
 	private long MinBytes() => Min50.IsChecked == true ? 50L << 20 : Min100.IsChecked == true ? 100L << 20 : Min500.IsChecked == true ? 500L << 20 : Min1000.IsChecked == true ? 1L << 30 : 0;
 
 	/// <summary>La soglia filtra i file già trovati: non serve un'altra scansione.</summary>
-	private void MinSize_Click(object sender, RoutedEventArgs e) => ShowLargest();
+	private void MinSize_Changed(object sender, RoutedEventArgs e) => ShowLargest();
 
 	private void ShowLargest()
 	{

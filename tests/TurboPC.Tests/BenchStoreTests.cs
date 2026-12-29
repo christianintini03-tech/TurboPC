@@ -138,7 +138,8 @@ public class BenchStoreTests
 		// Lo stesso «prima» usato in un secondo confronto non si ripete.
 		var again = new SavedComparison { Date = c.Date.AddHours(1), Before = Cap(100), After = Cap(110) };
 		List<LabRun> r = LabService.FromComparisons(new[] { c, again }, Array.Empty<LabRun>());
-		Assert.Equal(new[] { "prima", "driver nuovo", "dopo" }, r.Select((LabRun x) => x.Label));
+		Assert.Equal(new[] { "driver nuovo", "prima", "dopo" }, r.Select((LabRun x) => x.Label));
+		Assert.Equal(new[] { "driver nuovo", "prima" }, LabSeries.Group(r.Take(2)).Select((LabSeries s) => s.Last.Label));
 		Assert.All(r, (LabRun x) => Assert.Equal(("fps:cod", "2560x1440", "Alto"), (x.TestId, x.Conditions.Resolution, x.Conditions.Preset)));
 		Assert.All(LabSeries.Group(r), (LabSeries s) => Assert.True(s.ReadOnly));
 		Assert.Single(LabService.FromComparisons(new[] { c }, new[] { r[0] }));

@@ -7,7 +7,7 @@
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <StackPanel>
-      <TextBlock Text="Pulizia" Style="{StaticResource H1}" />
+      <TextBlock Text="File inutili" Style="{StaticResource H1}" />
       <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,18" Text="Scegli cosa eliminare: per ogni voce trovi cosa contiene e cosa ci guadagni. Documenti, foto, programmi e password non vengono mai toccati." />
     </StackPanel>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

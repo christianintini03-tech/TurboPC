@@ -7,7 +7,7 @@ using System.Runtime.Versioning;
 [assembly: AssemblyConfiguration("Release")]
 [assembly: AssemblyDescription("Pulizia e ottimizzazione di Windows")]
 [assembly: AssemblyFileVersion("2.9.0.0")]
-[assembly: AssemblyInformationalVersion("2.9.0-collaudo.1")]
+[assembly: AssemblyInformationalVersion("2.9.0-collaudo.2")]
 [assembly: AssemblyProduct("TurboPC")]
 [assembly: AssemblyTitle("TurboPC")]
 [assembly: TargetPlatform("Windows7.0")]

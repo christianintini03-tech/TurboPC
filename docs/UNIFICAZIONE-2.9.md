@@ -1,6 +1,6 @@
 # TurboPC 2.9 – unificazione delle sezioni
 
-Questo documento è la mappa usata per riunire le sezioni simili di TurboPC. «Prima» è la 2.9.0-collaudo.1 (22 voci nel menu), «dopo» è la 2.9.0-collaudo.2 (8 voci nel menu, più Impostazioni).
+Questo documento è la mappa usata per riunire le sezioni simili di TurboPC. «Prima» è la 2.9.0-collaudo.1 (22 voci nel menu), «dopo» è la 2.9.0-collaudo.2 (7 voci nel menu, più Impostazioni).
 
 Regole seguite:
 
@@ -22,8 +22,8 @@ Regole seguite:
 | Avvio automatico | Prestazioni | Avvio automatico |
 | Processi | Prestazioni | Programmi aperti |
 | Cosa rallenta il PC | Prestazioni | Programmi aperti |
-| Modalità gioco | Giochi | Modalità gioco |
-| Profili per gioco | Giochi | Profili per gioco |
+| Modalità gioco | Gestione PC | Modalità gioco |
+| Profili per gioco | Gestione PC | Profili per gioco |
 | Benchmark e salute | Benchmark Lab | Prove |
 | – i dischi, «Salute dei dischi» | Gestione PC | Salute dei dischi |
 | – «Andamento nel tempo» | Benchmark Lab | Storico e confronto |
@@ -46,6 +46,10 @@ Regole seguite:
 
 La ricerca rapida (Ctrl+K) continua a trovare ogni scheda e ogni azione anche con i nomi vecchi.
 
+I collegamenti e gli avvisi delle versioni precedenti (chiavi `storage`, `slow`, `lab`, `pc`…) aprono la scheda che li sostituisce.
+
+Dove si vede la protezione di Sunshine e Moonlight: in «Programmi aperti», «Avvio automatico» e «App installate» restano in elenco ma con il comando spento; non compaiono tra i programmi da chiudere della modalità gioco e dei profili; sono esclusi dagli aggiornamenti delle app; «Reinstalla da un elenco salvato» li salta se sul PC ci sono già.
+
 ## 2. Doppioni trovati e scelta fatta
 
 | Doppione | Tenuto | Tolto | Perché |
@@ -54,10 +58,10 @@ La ricerca rapida (Ctrl+K) continua a trovare ogni scheda e ogni azione anche co
 | Due ricerche su Windows Update (solo driver, tutto) | ricerca completa di `UpdateCenter` | `DriverManager.SearchUpdatesAsync`, `InstallAsync` | una ricerca sola dà sia gli aggiornamenti da installare sia lo stato di ogni driver |
 | Due letture del registro eventi (diagnosi e stabilità) | un solo passaggio in `EventDiagnostics` | `StabilityReport.Read` | stessi eventi: ora si leggono una volta e danno sia i conteggi sia le spiegazioni |
 | Due scansioni delle cartelle | `FolderAnalyzer` | `FileScanner.FindLarge`, `FindDuplicates`, pagina Archiviazione | fa tutto in un passaggio, propone la copia da tenere e la riorganizzazione si annulla |
-| Due modi di avviare i benchmark (pagina e serie) | `LabRunner` | percorso separato della pagina Benchmark | condizioni, sensori e fotografia del PC sono registrati sempre |
+| Due modi di avviare i benchmark (pagina e serie) | `LabRunner` e `BenchStore` | percorso separato della pagina Benchmark | condizioni, sensori e fotografia del PC sono registrati sempre |
 | Due grafici dello storico | quello del Lab | «Andamento nel tempo» | sa separare metodi diversi e confrontare; il punteggio complessivo è diventato una voce dello storico |
-| Due letture di MSI Afterburner per la temperatura CPU | quella dei sensori (`AfterburnerSource`) | lettura dentro `CpuTemperature` | scarta i valori vecchi se Afterburner è bloccato |
-| Due elenchi «programmi da chiudere» (modalità gioco e profili) | una sola classe per le righe | `CloseChoice` | stesso contenuto; le scelte restano separate, generali e per gioco |
+| Due letture di MSI Afterburner per la temperatura CPU | quella dei sensori (`AfterburnerSource`) | lettura dentro `CpuTemperature` | scarta i valori vecchi se Afterburner è bloccato; se manca il valore di tutto il processore usa il core più caldo e lo scrive |
+| Due elenchi «programmi da chiudere» (modalità gioco e profili) | una sola classe per le righe (`CloseChoice`) | `GameProgram` | stesso contenuto; le scelte restano separate, generali e per gioco |
 | Risoluzione e preset scritti due volte (FPS e Lab) | campi della pagina FPS | – | dal confronto passano da soli alle registrazioni nel Lab |
 | Comandi SFC, DISM, chkdsk scritti due volte | catalogo (`ActionCatalog`) | copie nella diagnosi | un solo comando da mantenere |
 | «Aggiorna tutti i programmi (winget)» in una finestra nera | «Cerca tutti gli aggiornamenti» | comando `winget upgrade --all` | il comando aggiornava anche Sunshine e Moonlight; la pagina mostra l'elenco, li esclude e fa scegliere |
@@ -89,8 +93,8 @@ Ogni comando della versione precedente e dove si trova adesso.
 | Attiva o disattiva all'avvio | Avvio automatico | Prestazioni › Avvio automatico |
 | Programmi aperti, memoria, termina | Processi | Prestazioni › Programmi aperti |
 | Misura CPU e disco 15/30/60 secondi, verdetto, consumi all'avvio | Cosa rallenta il PC | Prestazioni › Programmi aperti |
-| Modalità gioco, opzioni, programmi da chiudere | Modalità gioco | Giochi › Modalità gioco |
-| Profili, anteprima, applica, ripristino, scheda video, Hz | Profili per gioco | Giochi › Profili per gioco |
+| Modalità gioco, opzioni, programmi da chiudere | Modalità gioco | Gestione PC › Modalità gioco |
+| Profili, anteprima, applica, ripristino, scheda video, Hz | Profili per gioco | Gestione PC › Profili per gioco |
 | Test CPU, RAM, GPU, disco, tutti insieme, punteggio | Benchmark e salute | Benchmark Lab › Prove |
 | Prove ripetute 1/3/5 con etichetta | Benchmark Lab | Benchmark Lab › Prove |
 | Esporta, confronta con altri PC, copia risultati | Benchmark e salute | Benchmark Lab › Prove |

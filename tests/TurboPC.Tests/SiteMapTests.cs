@@ -41,6 +41,25 @@ public class SiteMapTests
 		Assert.All(SiteMap.OldKeys, (KeyValuePair<string, string> k) => Assert.Contains(SiteMap.Pages, (SitePage p) => p.Key == k.Value));
 	}
 
+	[Theory]
+	[InlineData("Pulizia", "clean")]
+	[InlineData("Archiviazione", "folder")]
+	[InlineData("Analisi cartella", "folder")]
+	[InlineData("Processi", "processes")]
+	[InlineData("Cosa rallenta il PC", "processes")]
+	[InlineData("Benchmark e salute", "bench")]
+	[InlineData("Confronto FPS", "fps")]
+	[InlineData("Benchmark Lab", "results")]
+	[InlineData("Gestione PC", "hardware")]
+	[InlineData("Diagnosi problemi", "diagnosis")]
+	[InlineData("Strumenti", "tools")]
+	[InlineData("Snapshot", "snapshots")]
+	public void La_ricerca_trova_le_schede_anche_con_il_nome_vecchio(string old, string key)
+	{
+		SitePage p = SiteMap.Pages.First((SitePage x) => x.Key == key);
+		Assert.Contains(old.ToLowerInvariant(), (p.Title + " " + p.Keywords).ToLowerInvariant());
+	}
+
 	[Fact]
 	public void Una_chiave_sconosciuta_non_trova_niente()
 	{

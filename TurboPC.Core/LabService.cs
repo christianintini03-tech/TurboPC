@@ -186,7 +186,8 @@ public static class LabService
 		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		foreach (SavedComparison c in saved)
 		{
-			foreach ((SavedCapture s, string label) in new[] { (c.Before, "prima"), (c.After, "dopo") })
+			// Hanno la stessa data: «dopo» va per primo, come la serie più recente nell'elenco e nel confronto.
+			foreach ((SavedCapture s, string label) in new[] { (c.After, "dopo"), (c.Before, "prima") })
 			{
 				LabRun r = FromStats(s.Application, s.Info, s.Stats, s.Format, s.File, DataOrigin.Imported, new LabConditions(), c.Date);
 				r.Id = HistoryId + "fps:" + c.Date.Ticks + ":" + label;

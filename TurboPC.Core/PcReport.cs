@@ -6,7 +6,7 @@ using System.Text;
 
 namespace TurboPC.Core;
 
-/// <summary>Rapporto di testo della pagina «Gestione PC»: solo dati letti, senza nome del PC, utente o numeri di serie.</summary>
+/// <summary>Rapporto di testo della scheda «Hardware e sensori»: solo dati letti, senza nome del PC, utente o numeri di serie.</summary>
 public static class PcReport
 {
 	private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");

@@ -936,7 +936,7 @@ public static class EventDiagnostics
 		string all = string.Join(" ", wu.Subs.Keys).ToUpperInvariant().Replace("0X", "0x");
 		if (all.Contains("0x80070070"))
 		{
-			return "Errore 0x80070070: spazio su disco insufficiente per installare l'aggiornamento. Libera spazio con la pagina Pulizia.";
+			return "Errore 0x80070070: spazio su disco insufficiente per installare l'aggiornamento. Libera spazio con «Pulizia e spazio».";
 		}
 		if (all.Contains("0x800F081F") || all.Contains("0x800F0922") || all.Contains("0x80073712") || all.Contains("0x800F0831"))
 		{

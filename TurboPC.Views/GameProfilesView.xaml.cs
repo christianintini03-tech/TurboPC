@@ -393,7 +393,7 @@ public partial class GameProfilesView : UserControl, IPage
 		ApplyResult.Text = "Applico…";
 		List<string> names = plan.ToClose.Select((GameCandidate c) => c.Name).ToList();
 		string result = await GameMode.ActivateAsync(_profile.ToOptions(), names);
-		ApplyResult.Text = "Fatto. Modalità gioco: " + result + ". Quando hai finito di giocare, disattivala dalla pagina «Modalità gioco» o dall'icona vicino all'orologio: torna tutto com'era.";
+		ApplyResult.Text = "Fatto. Modalità gioco: " + result + ". Quando hai finito di giocare, disattivala dalla scheda «Modalità gioco» o dall'icona vicino all'orologio: torna tutto com'era.";
 		UpdatePlan();
 	}
 

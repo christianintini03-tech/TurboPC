@@ -151,6 +151,11 @@ public partial class BenchmarkView : UserControl, IPage
 
 	private void UpdateChoice()
 	{
+		// Mentre la pagina si costruisce le caselle arrivano una alla volta.
+		if (DiskCheck == null || AllBtn == null)
+		{
+			return;
+		}
 		int n = new[] { CpuCheck, RamCheck, GpuCheck, DiskCheck }.Count((CheckBox c) => c.IsChecked == true);
 		AllBtn.Content = n == 4 ? "Avvia tutti i test" : "Avvia i test scelti";
 		AllBtn.IsEnabled = n > 0 && !_busy;

@@ -39,10 +39,10 @@
             <TextBlock Name="ConditionsText" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
             <StackPanel Name="ChoicePanel" Margin="0,12,0,0">
               <WrapPanel>
-                <CheckBox Name="CpuCheck" Content="Processore" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" />
-                <CheckBox Name="RamCheck" Content="RAM" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" />
-                <CheckBox Name="GpuCheck" Content="Scheda video" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" />
-                <CheckBox Name="DiskCheck" Content="Disco" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Click="Choice_Changed" ToolTip="Il disco scelto nel riquadro «Dischi» qui sotto" />
+                <CheckBox Name="CpuCheck" Content="Processore" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Checked="Choice_Changed" Unchecked="Choice_Changed" />
+                <CheckBox Name="RamCheck" Content="RAM" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Checked="Choice_Changed" Unchecked="Choice_Changed" />
+                <CheckBox Name="GpuCheck" Content="Scheda video" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Checked="Choice_Changed" Unchecked="Choice_Changed" />
+                <CheckBox Name="DiskCheck" Content="Disco" IsChecked="True" Margin="0,4,18,4" VerticalAlignment="Center" Checked="Choice_Changed" Unchecked="Choice_Changed" ToolTip="Il disco scelto nel riquadro «Dischi» qui sotto" />
               </WrapPanel>
               <WrapPanel Margin="0,6,0,0">
                 <TextBlock Text="Prove per ogni test" VerticalAlignment="Center" Margin="0,0,8,0" />

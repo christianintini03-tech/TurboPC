@@ -1,12 +1,15 @@
 # Novità di TurboPC
 
 ## 2.9.0 — in collaudo
-- **Benchmark Lab** (nuova pagina): prove ripetute con condizioni, sensori e fotografia del PC; confronto prima/dopo di prestazioni, temperature e consumi; risultati non confrontabili o non verificabili segnalati con il motivo; importazione da PresentMon, OCAT, FrameView, CrystalDiskMark, CSV e risultati scritti a mano. I test di «Benchmark e salute» e le registrazioni di «Confronto FPS» ci finiscono da soli; lo storico di prima si vede ancora.
+- **Menu più corto:** da 22 voci a 7, più Impostazioni. Le pagine simili sono diventate schede della stessa sezione: Pulizia e spazio, Prestazioni, Benchmark Lab, Gestione PC, Strumenti di Windows. Nessuna funzione tolta: la ricerca (Ctrl+K) trova anche i nomi vecchi e [docs/UNIFICAZIONE-2.9.md](docs/UNIFICAZIONE-2.9.md) dice dove è finita ogni cosa.
+- **Meno doppioni:** una sola scansione per file grandi e duplicati, una sola ricerca per aggiornamenti e driver, una sola lettura dei registri di Windows, un solo storico per benchmark e FPS.
+- **Benchmark Lab:** prove ripetute con condizioni, sensori e fotografia del PC; confronto prima/dopo di prestazioni, temperature e consumi; risultati non confrontabili o non verificabili segnalati con il motivo; importazione da PresentMon, OCAT, FrameView, CrystalDiskMark, CSV e risultati scritti a mano. Lo storico e i confronti FPS di prima si vedono ancora.
 - **Fotografie del PC prima e dopo gli aggiornamenti** di Windows e dei driver installati da TurboPC, con l'elenco di cosa è cambiato.
-- **Gestione PC** (nuova pagina, in sola lettura): hardware, driver con versione installata e ultima verificata da fonte ufficiale, stabilità dai registri di Windows, sensori con la fonte di ogni lettura, copia dei driver, rapporto di testo.
+- **Gestione PC:** hardware, sensori con la fonte di ogni lettura, driver con versione installata e ultima verificata da fonte ufficiale, stabilità dai registri di Windows, salute dei dischi, copia dei driver, rapporto di testo.
 - **Copia e ripristino dei dati di TurboPC** in un file .zip, con anteprima e copia di sicurezza automatica.
 - **Profili per gioco:** due opzioni reversibili, spente in partenza: schermo alla frequenza massima e scheda video dedicata. I nomi dei giochi con caratteri invisibili si leggono bene.
-- Anche Moonlight, come Sunshine, non viene mai chiuso dalla modalità gioco.
+- **Sunshine e Moonlight protetti ovunque:** TurboPC non li chiude, non li toglie dall'avvio, non li aggiorna e non li disinstalla. Il vecchio comando «Aggiorna tutti i programmi» li aggiornava: al suo posto c'è «Cerca tutti gli aggiornamenti», che li esclude.
+- Un test non riuscito non cancella più l'ultimo risultato buono, e un file dei risultati illeggibile viene messo da parte invece di essere sovrascritto.
 - Copia di collaudo con dati separati (vedi README).
 
 ## 2.8.1 — 15/12/2026

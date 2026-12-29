@@ -110,7 +110,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Style="{StaticResource Sub}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap" Text="TurboPC consiglia qualcosa solo se l'ha misurato: impostazioni dello schermo, piano energetico e, se l'hai fatta nelle ultime 2 ore, la misura di «Cosa rallenta il PC»." />
+                <TextBlock Style="{StaticResource Sub}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap" Text="TurboPC consiglia qualcosa solo se l'ha misurato: impostazioni dello schermo, piano energetico e, se l'hai fatta nelle ultime 2 ore, la misura dei consumi in «Programmi aperti»." />
                 <Button Name="MeasureButton" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource Ghost}" Padding="12,5" Content="Misura cosa rallenta il PC" Click="GoSlow_Click" />
               </StackPanel>
             </Border>
@@ -250,14 +250,14 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Name="NeverText" Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
-              <TextBlock Name="ActiveText" Foreground="{DynamicResource WarnBrush}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" Text="La modalità gioco è già attiva: disattivala dalla pagina «Modalità gioco» (o dall'icona vicino all'orologio) prima di applicare un profilo." />
+              <TextBlock Name="ActiveText" Foreground="{DynamicResource WarnBrush}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" Text="La modalità gioco è già attiva: disattivala dalla scheda «Modalità gioco» (o dall'icona vicino all'orologio) prima di applicare un profilo." />
               <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                 <Button Name="ApplyButton" Style="{StaticResource Primary}" Padding="22,9" Content="Applica" Click="Apply_Click" />
                 <Button Margin="8,0,0,0" Style="{StaticResource Ghost}" Padding="14,7" Content="Vai alla modalità gioco" Click="GoGame_Click" />
               </StackPanel>
               <TextBlock Name="ApplyResult" Margin="0,10,0,0" TextWrapping="Wrap" />
               <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap">
-                <Run Text="Vuoi sapere se il profilo aiuta davvero? Registra il gioco prima e dopo e confronta in " /><Hyperlink Click="GoFps_Click" Foreground="{DynamicResource AccentTextBrush}">Confronto FPS</Hyperlink><Run Text="." />
+                <Run Text="Vuoi sapere se il profilo aiuta davvero? Registra il gioco prima e dopo e confronta in " /><Hyperlink Click="GoFps_Click" Foreground="{DynamicResource AccentTextBrush}">FPS dei giochi</Hyperlink><Run Text="." />
               </TextBlock>
             </StackPanel>
           </StackPanel>

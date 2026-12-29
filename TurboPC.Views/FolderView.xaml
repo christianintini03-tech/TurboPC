@@ -192,11 +192,11 @@
         <TextBlock Text="File più grandi" Style="{StaticResource H2}" FontSize="17" Margin="0,18,0,8" />
         <WrapPanel>
           <TextBlock Text="Dimensione minima:" Foreground="{DynamicResource SubBrush}" VerticalAlignment="Center" Margin="0,0,12,8" />
-          <RadioButton Content="I più grandi" Style="{StaticResource Chip}" GroupName="MinSize" IsChecked="True" Click="MinSize_Click" />
-          <RadioButton Name="Min50" Content="50 MB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
-          <RadioButton Name="Min100" Content="100 MB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
-          <RadioButton Name="Min500" Content="500 MB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
-          <RadioButton Name="Min1000" Content="1 GB" Style="{StaticResource Chip}" GroupName="MinSize" Click="MinSize_Click" />
+          <RadioButton Content="I più grandi" Style="{StaticResource Chip}" GroupName="MinSize" IsChecked="True" Checked="MinSize_Changed" />
+          <RadioButton Name="Min50" Content="50 MB" Style="{StaticResource Chip}" GroupName="MinSize" Checked="MinSize_Changed" />
+          <RadioButton Name="Min100" Content="100 MB" Style="{StaticResource Chip}" GroupName="MinSize" Checked="MinSize_Changed" />
+          <RadioButton Name="Min500" Content="500 MB" Style="{StaticResource Chip}" GroupName="MinSize" Checked="MinSize_Changed" />
+          <RadioButton Name="Min1000" Content="1 GB" Style="{StaticResource Chip}" GroupName="MinSize" Checked="MinSize_Changed" />
         </WrapPanel>
         <TextBlock Name="LargeInfo" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap" />
         <ItemsControl Name="LargeList">
